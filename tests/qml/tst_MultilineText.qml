@@ -56,6 +56,43 @@ Item {
             return area && area.visible ? area : null;
         }
 
+        function test_inspectingAStructuredValueDoesNotEditTheSlot() {
+            const record = { ready: true, detections: [{ label: "gate", box: [0.2, 0.3] }] };
+            plain.instruction = { id: "p1", type: "TestSay", text: { kind: "Structured", value: record } };
+            const chip = named(plain, "structuredValueChip");
+            verify(chip && chip.visible && chip.width > 0);
+            compare(chip.children[0].text, "Record (2)");
+            verify(waitForRendering(chip));
+            mouseClick(chip);
+            tryVerify(() => openDialog());
+            const area = openDialog();
+            verify(area.readOnly);
+            tryCompare(area, "text", JSON.stringify(record, null, 2));
+            compare(area.cursorPosition, 0);
+            keyClick(Qt.Key_Backspace);
+            compare(area.text, JSON.stringify(record, null, 2));
+            keyClick(Qt.Key_Escape);
+            tryVerify(() => !named(Overlay.overlay, "textEditorArea"));
+            compare(plainEdits.count, 0);
+            compare(plain.instruction.text.kind, "Structured");
+        }
+
+        function test_largeStructuredListsHaveABoundedPreview() {
+            const list = ["x".repeat(10000)];
+            plain.instruction = { id: "p1", type: "TestSay", text: { kind: "Structured", value: list } };
+            const chip = named(plain, "structuredValueChip");
+            verify(chip && chip.visible);
+            compare(chip.children[0].text, "List (1)");
+            verify(waitForRendering(chip));
+            mouseClick(chip);
+            tryVerify(() => openDialog());
+            tryVerify(() => openDialog().text.endsWith("Preview truncated."));
+            verify(openDialog().text.length < list[0].length);
+            keyClick(Qt.Key_Escape);
+            tryVerify(() => !named(Overlay.overlay, "textEditorArea"));
+            compare(plainEdits.count, 0);
+        }
+
         function test_boxGetsALineUnderTheRow() {
             const boxes = named(block, "blockBoxes");
             verify(boxes && boxes.visible);
@@ -95,6 +132,7 @@ Item {
             verify(summary && summary.visible);
             const badge = named(summary, "multilineBadge");
             verify(badge.children[0].text.indexOf("2") >= 0);
+            verify(waitForRendering(summary));
             mouseClick(summary);
             tryVerify(() => openDialog());
             const area = openDialog();
@@ -108,6 +146,7 @@ Item {
 
         function test_shiftEnterOpensTheEditorWithANewLine() {
             const field = named(plain, "expandTextButton").parent;
+            verify(waitForRendering(field));
             mouseClick(field, 5, 5);
             verify(field.activeFocus);
             field.cursorPosition = field.length;
@@ -124,6 +163,7 @@ Item {
         function test_numberFieldHasNoBiggerBox() {
             plain.instruction = { id: "p1", type: "TestSay", text: { kind: "Number", value: 50 } };
             const field = named(plain, "expandTextButton").parent;
+            verify(waitForRendering(field));
             mouseClick(field, 5, 5);
             verify(field.activeFocus);
             verify(!named(plain, "expandTextButton").visible);

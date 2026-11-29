@@ -114,6 +114,28 @@ Item {
     property bool monospace: false
     readonly property string leafText: valueData && (valueData.kind === "Text" || valueData.kind === "Number") && valueData.value !== undefined ? String(valueData.value) : ""
     readonly property int leafLines: leafText.split("\n").length
+    readonly property bool structuredLiteral: !!valueData && valueData.kind === "Structured"
+    readonly property string structuredLabel: {
+        if (!structuredLiteral)
+            return "";
+        const value = valueData.value;
+        if (Array.isArray(value))
+            return qsTr("List (%1)").arg(value.length);
+        return qsTr("Record (%1)").arg(value ? Object.keys(value).length : 0);
+    }
+    function inspectStructured() {
+        if (!structuredLiteral)
+            return;
+        const json = JSON.stringify(valueData.value, null, 2) || "";
+        const limit = 8192;
+        const dialog = textEditorComponent.createObject(root, {
+            text: json.length > limit ? json.slice(0, limit) + "\n" + qsTr("Preview truncated.") : json,
+            readOnly: true,
+            monospace: true
+        });
+        if (dialog)
+            dialog.open();
+    }
     function commitText(text) {
         if (!root.valueData || text === root.leafText)
             return;
@@ -826,6 +848,35 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             sourceComponent: root.keyMode ? keycapLeaf : root.leafOptions !== null && root.valueData && root.valueData.kind === "Text" ? enumLeaf : root.activePick ? pickLeaf : root.multiline ? boxLeafComponent : root.leafLines > 1 ? summaryLeafComponent : textLeaf
         }
+        Rectangle {
+            objectName: "structuredValueChip"
+            visible: root.structuredLiteral
+            width: visible ? structuredText.implicitWidth + 16 : 0
+            height: visible ? 27 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            radius: 5
+            color: root.flatLeaf ? "transparent" : structuredHover.hovered ? root.fieldHoverColor : root.fieldColor
+            border.color: root.flatLeaf ? "transparent" : structuredHover.hovered ? Theme.accent : root.fieldBorderColor
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Inspect %1").arg(root.structuredLabel)
+            Accessible.onPressAction: root.inspectStructured()
+            Text {
+                id: structuredText
+                anchors.centerIn: parent
+                text: root.structuredLabel
+                color: Theme.text
+                font.pixelSize: Theme.blockText
+            }
+            HoverHandler {
+                id: structuredHover
+                enabled: !root.paletteMode && !root.dragPreview
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                enabled: structuredHover.enabled
+                onTapped: root.inspectStructured()
+            }
+        }
         Component {
             id: enumLeaf
             EnumLeaf {
@@ -868,7 +919,7 @@ Item {
         Component {
             id: textEditorComponent
             TextEditorDialog {
-                monospace: root.monospace
+                monospace: root.monospace || readOnly
                 onTextAccepted: text => root.commitText(text)
                 onClosed: destroy()
             }
