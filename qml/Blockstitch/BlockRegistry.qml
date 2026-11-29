@@ -240,7 +240,11 @@ QtObject {
             DictSize:{prefix:qsTr("size of"),result:n,enumArg:{index:0,source:"dicts"}},
             DictKeys:{prefix:qsTr("keys of"),result:t,enumArg:{index:0,source:"dicts"}},
             DictAsJson:{suffix:qsTr("as JSON"),result:t,enumArg:{index:0,source:"dicts"}},
-            DictIsEmpty:{prefix:qsTr("is"),suffix:qsTr("empty?"),result:b,enumArg:{index:0,source:"dicts"}}
+            DictIsEmpty:{prefix:qsTr("is"),suffix:qsTr("empty?"),result:b,enumArg:{index:0,source:"dicts"}},
+            RecordField:{prefix:qsTr("field"),infix:qsTr("of record"),result:"any"},
+            RecordHasField:{prefix:qsTr("has field"),infix:qsTr("in record"),result:b},
+            StructuredListItem:{prefix:qsTr("item"),infix:qsTr("of list value"),result:"any",oneBased:[0]},
+            StructuredListLength:{prefix:qsTr("length of list value"),result:n}
         };
     }
 
@@ -375,7 +379,11 @@ QtObject {
         {"kind":"DictSize","op":"DictSize","arity":1,"result":"number","args":[{"type":"text","default":{"kind":"Text","value":""},"names":"dict"}]},
         {"kind":"DictKeys","op":"DictKeys","arity":1,"result":"text","args":[{"type":"text","default":{"kind":"Text","value":""},"names":"dict"}]},
         {"kind":"DictAsJson","op":"DictAsJson","arity":1,"result":"text","args":[{"type":"text","default":{"kind":"Text","value":""},"names":"dict"}]},
-        {"kind":"DictIsEmpty","op":"DictIsEmpty","arity":1,"result":"bool","args":[{"type":"text","default":{"kind":"Text","value":""},"names":"dict"}]}
+        {"kind":"DictIsEmpty","op":"DictIsEmpty","arity":1,"result":"bool","args":[{"type":"text","default":{"kind":"Text","value":""},"names":"dict"}]},
+        {"kind":"RecordField","op":"RecordField","arity":2,"result":"any","args":[{"type":"text","default":{"kind":"Text","value":"field"}},{"type":"record","default":{"kind":"Structured","value":{}}}]},
+        {"kind":"RecordHasField","op":"RecordHasField","arity":2,"result":"bool","args":[{"type":"text","default":{"kind":"Text","value":"field"}},{"type":"record","default":{"kind":"Structured","value":{}}}]},
+        {"kind":"StructuredListItem","op":"StructuredListItem","arity":2,"result":"any","args":[{"type":"number","default":{"kind":"Number","value":1.0},"one_based":true},{"type":"list","default":{"kind":"Structured","value":[]}}]},
+        {"kind":"StructuredListLength","op":"StructuredListLength","arity":1,"result":"number","args":[{"type":"list","default":{"kind":"Structured","value":[]}}]}
     ]
     // END GENERATED operator descriptors
 

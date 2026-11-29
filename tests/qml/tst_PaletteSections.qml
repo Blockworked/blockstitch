@@ -57,9 +57,12 @@ Item {
             compare(sectionsOf("control")[0].title, "Waiting");
             // Built-in operators no section names land untitled at the end of Operators.
             const operators = sectionsOf("operators");
-            compare(operators.length, 1);
-            compare(operators[0].title, "");
-            verify(names(operators[0]).indexOf("Add") >= 0);
+            compare(operators.length, 2);
+            compare(operators[0].title, "Structured data");
+            compare(names(operators[0]), ["RecordField", "RecordHasField", "StructuredListItem", "StructuredListLength"]);
+            compare(BlockRegistry.freshValue("RecordField").args[1], { kind: "Structured", value: {} });
+            compare(operators[1].title, "");
+            verify(names(operators[1]).indexOf("Add") >= 0);
             compare(palette.categoryCount("input"), 1);
             palette.sections = [];
         }

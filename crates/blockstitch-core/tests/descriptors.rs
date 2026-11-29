@@ -17,7 +17,11 @@ use std::collections::HashMap;
 fn type_of(e: &Evaluated) -> ValueType {
     match e {
         Evaluated::Number(_) => ValueType::Number,
-        Evaluated::Text(_) | Evaluated::Structured(_) => ValueType::Text,
+        Evaluated::Text(_) => ValueType::Text,
+        Evaluated::Structured(blockstitch_core::value::StructuredValue::Record(_)) => {
+            ValueType::Record
+        }
+        Evaluated::Structured(blockstitch_core::value::StructuredValue::List(_)) => ValueType::List,
         Evaluated::Bool(_) => ValueType::Bool,
     }
 }
@@ -82,10 +86,18 @@ fn result_and_slot_types_match_what_the_evaluator_does() {
             value.eval()
         };
         match result {
+            Ok(_) if d.result == Some(ValueType::Any) => {}
             Ok(e) => assert_eq!(Some(type_of(&e)), d.result, "{}", d.kind),
             // 0 / 0, 0 mod 0, letter 1 of "": the defaults needn't evaluate.
             Err(_) => assert!(
-                ["Div", "Mod", "LetterOf"].contains(&d.kind.as_str()),
+                [
+                    "Div",
+                    "Mod",
+                    "LetterOf",
+                    "RecordField",
+                    "StructuredListItem"
+                ]
+                .contains(&d.kind.as_str()),
                 "{}",
                 d.kind
             ),

@@ -14,6 +14,9 @@ pub enum ValueType {
     Number,
     Text,
     Bool,
+    Record,
+    List,
+    Any,
 }
 
 /// The document names a slot picks from.
@@ -94,7 +97,7 @@ type Traits = (
 
 /// Result type and per-slot constraints of a built-in, by wire name.
 fn builtin_traits(op: &str) -> Traits {
-    use ValueType::*;
+    use ValueType::{Bool, Number, Text};
     match op {
         "Add" | "Sub" | "Mul" | "Div" | "Mod" | "Round" | "Random" | "IndexOf" | "LastIndexOf"
         | "Length" => (Number, &[], &[]),
@@ -111,6 +114,12 @@ fn type_of(value: &Value) -> ValueType {
     match value {
         Value::Number { .. } => ValueType::Number,
         Value::Bool => ValueType::Bool,
+        Value::Structured {
+            value: super::StructuredValue::Record(_),
+        } => ValueType::Record,
+        Value::Structured {
+            value: super::StructuredValue::List(_),
+        } => ValueType::List,
         Value::Op { op, .. } => op_result(op.name()).unwrap_or(ValueType::Text),
         _ => ValueType::Text,
     }
@@ -120,10 +129,24 @@ fn op_result(op: &str) -> Option<ValueType> {
     if BUILTIN_OPERATOR_KINDS.iter().any(|spec| spec.op == op) {
         return Some(builtin_traits(op).0);
     }
+    if super::structured::OPERATORS
+        .iter()
+        .any(|spec| spec.op == op)
+    {
+        return Some(structured_result(op));
+    }
     COLLECTION_REPORTERS
         .iter()
         .find(|reporter| reporter.0 == op)
         .map(|reporter| reporter.1)
+}
+
+fn structured_result(op: &str) -> ValueType {
+    match op {
+        "RecordHasField" => ValueType::Bool,
+        "StructuredListLength" => ValueType::Number,
+        _ => ValueType::Any,
+    }
 }
 
 /// The list and dict reporters the core resolves (see `graph::lists` and
@@ -133,7 +156,7 @@ fn op_result(op: &str) -> Option<ValueType> {
 type CollectionSlot = Option<(fn() -> Value, bool)>;
 const COLLECTION_REPORTERS: &[(&str, ValueType, NameSource, &[CollectionSlot])] = {
     use NameSource::*;
-    use ValueType::*;
+    use ValueType::{Bool, Number, Text};
     const NAME: CollectionSlot = None;
     const INDEX: CollectionSlot = Some((one, true));
     const THING: CollectionSlot = Some((thing, false));
@@ -228,7 +251,24 @@ pub fn builtin_operator_descriptors() -> Vec<OperatorDescriptor> {
                 host: false,
             }
         });
-    operators.chain(collections).collect()
+    let structured = super::structured::OPERATORS.iter().map(|operator| {
+        let mut args: Vec<_> = (operator.default_args)()
+            .into_iter()
+            .map(plain_arg)
+            .collect();
+        if operator.op == "StructuredListItem" {
+            args[0].one_based = true;
+        }
+        OperatorDescriptor {
+            kind: operator.kind.to_string(),
+            op: operator.op.to_string(),
+            arity: operator.arity,
+            result: Some(structured_result(operator.op)),
+            args,
+            host: false,
+        }
+    });
+    operators.chain(collections).chain(structured).collect()
 }
 
 /// Descriptors of the host's registered operators, in registration order.

@@ -4,6 +4,7 @@
 mod descriptor;
 mod eval;
 mod ops;
+mod structured;
 mod wire;
 
 pub use descriptor::{

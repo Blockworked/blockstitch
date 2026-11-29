@@ -436,8 +436,14 @@ pub fn register_operators(operators: &'static [ExtOperator]) {
     }
 }
 
-/// The host operator registered under `op`'s wire name, if any.
+/// A shared structured operator or the host operator registered under this wire name.
 pub fn ext_operator(op: &str) -> Option<&'static ExtOperator> {
+    if let Some(operator) = super::structured::OPERATORS
+        .iter()
+        .find(|operator| operator.op == op)
+    {
+        return Some(operator);
+    }
     let registry = match EXT_OPERATORS.read() {
         Ok(registry) => registry,
         Err(poisoned) => poisoned.into_inner(),
@@ -474,6 +480,17 @@ pub fn operator_kind(kind: &str) -> Option<OperatorKind> {
             op: Op::from_name(spec.op),
             arity: spec.arity,
             default_args: spec.default_args,
+        });
+    }
+    if let Some(operator) = super::structured::OPERATORS
+        .iter()
+        .find(|operator| operator.kind == kind)
+    {
+        return Some(OperatorKind {
+            kind: operator.kind.to_string(),
+            op: Op::from_name(operator.op),
+            arity: operator.arity,
+            default_args: operator.default_args,
         });
     }
     let registry = match EXT_OPERATORS.read() {
