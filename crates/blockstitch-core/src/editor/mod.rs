@@ -2,6 +2,7 @@
 //! canvas gesture performs on a [`crate::graph::BlockGraph`].
 
 mod branch_edit;
+mod canvas_edit;
 mod command;
 mod history;
 mod location;
@@ -10,6 +11,7 @@ mod path;
 mod reporter_branch;
 
 pub use branch_edit::{BRANCH_COMMANDS, BranchCodec, CANVAS_ARG_KEYS};
+pub use canvas_edit::{CANVAS_EDIT_ARGS, CANVAS_EDIT_COMMANDS, CanvasEdit, canvas_edit};
 pub use command::{
     BufferEffect, Created, EditCommand, EditContext, EditError, EditOutcome, NumberSpelling,
     PreparedEdit, ValueDestination, apply_buffer_effects,

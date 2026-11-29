@@ -228,6 +228,15 @@ and the palette files it under Events unless `sections` say otherwise.
 Reporters `Text`, `Number`, `Bool` and `Op` are the `Value` kinds from
 `blockstitch-core`.
 
+## Shared gestures
+
+`editor::canvas_edit(cmd, &args)` turns the canvas commands every host spells
+the same way (`CANVAS_EDIT_COMMANDS`) into an `EditCommand`. `run` hands that
+command to the host's own undo-and-save edit and gives the canvas its
+answer: a quiet gesture (a trash drop or keystroke aimed at a block
+that is gone) answers `null`, the others pass the refusal on.
+`edit_reporter_branch` uses the same translation inside a branch.
+
 ## Reporter branches
 
 A custom reporter with branches (`Value::Call { branches, .. }`) draws each
@@ -281,6 +290,7 @@ committing.
 | QML file lists in `build.rs` and the site's CMake | `qml/module.json` |
 | `blockstitch-ffi` ABI v1 (a fixed stand-in document) | ABI v2: `Host` + `export_abi!` |
 | `BlockRegistry.recordingTargets`, `BlockCanvas.recordingTargetId`, `recordingTargetRequested` | a host `blockMenu` item; `BlockCanvas.markedStrandId` + `BlockRegistry.strandMark` for the badge |
+| Each host parsing `remove_instruction`, `duplicate_instruction`, `edit_value_field` and `move_value` arguments | `editor::canvas_edit(cmd, &args)`: `run` it through the host's edit |
 
 Saved files are unchanged except that custom block definitions now always
 carry `identifier`, `description` and `icon` (empty when unset); files

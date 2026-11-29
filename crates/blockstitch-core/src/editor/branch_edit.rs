@@ -2,8 +2,9 @@
 //! Every host spells their arguments the same way (`strandId`, `path`,
 //! `targetId`, ...), so one runner serves all of them.
 
+use crate::editor::canvas_edit::canvas_edit;
 use crate::editor::reporter_branch::{BranchArgKeys, BranchReader, reporter_branch_ids};
-use crate::editor::{EditCommand, EditContext, PathStep, ValueDestination, ValueLocation};
+use crate::editor::{EditCommand, EditContext, PathStep};
 use crate::graph::{BlockGraph, BlockKind, Fragment, Instruction};
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
@@ -68,6 +69,12 @@ impl<K: BlockKind> BlockGraph<K> {
                 .map(|_| Json::Null)
                 .map_err(String::from)
         };
+        // Inside a branch every refusal is an error: the copy is dropped.
+        if let Some(shared) = canvas_edit::<K>(cmd, args) {
+            let result = edit(self, shared?.command)?;
+            self.close_reporter_branches(open, codec.write)?;
+            return Ok(result);
+        }
         let result = match cmd {
             "add_instruction" => {
                 let instruction = (codec.instruction)(&args["instruction"])?;
@@ -110,33 +117,11 @@ impl<K: BlockKind> BlockGraph<K> {
                 self.strands.retain(|s| s.id != id);
                 Json::Null
             }
-            "remove_instruction" => {
-                let command = EditCommand::RemoveInstructions {
-                    strand_id: strand()?,
-                    path: path()?,
-                    count: arg::<Option<usize>>(args, "count")?.unwrap_or(1),
-                };
-                edit(self, command)?
-            }
-            "duplicate_instruction" => {
-                let command = EditCommand::DuplicateInstruction {
-                    strand_id: strand()?,
-                    path: path()?,
-                };
-                edit(self, command)?
-            }
             "copy_instructions" => {
                 let fragment = self
                     .copy_fragment(&strand()?, &path()?, arg(args, "count")?)
                     .map_err(String::from)?;
                 (codec.fragment)(&fragment)?
-            }
-            "edit_value_field" => {
-                let command = EditCommand::EditFieldText {
-                    location: arg(args, "location")?,
-                    text: arg(args, "text")?,
-                };
-                edit(self, command)?
             }
             "put_value" => {
                 if !self.put_value(&arg(args, "location")?, arg(args, "value")?) {
@@ -146,20 +131,6 @@ impl<K: BlockKind> BlockGraph<K> {
             }
             "take_value" => serde_json::to_value(self.take_value(&arg(args, "location")?))
                 .map_err(|e| e.to_string())?,
-            "move_value" => {
-                let to = arg::<Option<ValueLocation>>(args, "to")?
-                    .map(ValueDestination::Slot)
-                    .unwrap_or(ValueDestination::Canvas {
-                        x: arg::<Option<i32>>(args, "x")?.unwrap_or(0),
-                        y: arg::<Option<i32>>(args, "y")?.unwrap_or(0),
-                        origin_block_id: arg(args, "originBlockId")?,
-                    });
-                let command = EditCommand::MoveValue {
-                    from: arg(args, "from")?,
-                    to,
-                };
-                edit(self, command)?
-            }
             _ => {
                 return Err(format!(
                     "Command '{cmd}' is unavailable inside a reporter branch"

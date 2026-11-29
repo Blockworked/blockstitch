@@ -2,8 +2,9 @@
 //! no-ops and rejections that leave the graph exactly as it was.
 
 use blockstitch_core::editor::{
-    BufferEffect, Created, EditCommand, EditContext, EditError, EditSession, History,
-    NumberSpelling, PathStep, ValueBuffers, ValueDestination, ValueLocation, apply_buffer_effects,
+    BRANCH_COMMANDS, BufferEffect, CANVAS_EDIT_COMMANDS, Created, EditCommand, EditContext,
+    EditError, EditSession, History, NumberSpelling, PathStep, ValueBuffers, ValueDestination,
+    ValueLocation, apply_buffer_effects, canvas_edit,
 };
 use blockstitch_core::graph::{BlockDef, BlockGraph, BlockKind, InputValueType, Instruction};
 use blockstitch_core::value::{Op, Value};
@@ -568,4 +569,101 @@ fn empty_boolean_slots_cannot_be_extracted_or_moved() {
     assert_eq!(snapshot(&g), before);
     assert_eq!(g.take_value(&location), Some(reporter));
     assert_eq!(g.value_at(&location), Some(Value::Bool));
+}
+
+/// Runs a canvas payload through the shared translation.
+fn gesture(
+    g: &mut BlockGraph<Block>,
+    cmd: &str,
+    args: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let edit = canvas_edit::<Block>(cmd, &args).expect("a shared gesture")?;
+    edit.run(|command| g.apply_edit(command, &ctx()))
+}
+
+#[test]
+fn canvas_payloads_translate_to_the_same_edits() {
+    let (mut by_hand, s) = graph();
+    let mut shared = by_hand.clone();
+    let say = serde_json::to_value(field(&s, 1, "Say", vec![])).unwrap();
+    let wait = serde_json::to_value(field(&s, 2, "Wait", vec![])).unwrap();
+    for (cmd, args, command) in [
+        (
+            "move_value",
+            serde_json::json!({"from": say, "to": wait}),
+            move_to(field(&s, 1, "Say", vec![]), field(&s, 2, "Wait", vec![])),
+        ),
+        (
+            "edit_value_field",
+            serde_json::json!({"location": wait, "text": "09"}),
+            EditCommand::EditFieldText {
+                location: field(&s, 2, "Wait", vec![]),
+                text: "09".into(),
+            },
+        ),
+        (
+            "remove_instruction",
+            serde_json::json!({"strandId": s, "path": [{"index": 3, "slot": null}]}),
+            EditCommand::RemoveInstructions {
+                strand_id: s.clone(),
+                path: vec![PathStep::at(3)],
+                count: 1,
+            },
+        ),
+    ] {
+        assert_eq!(gesture(&mut shared, cmd, args), Ok(serde_json::Value::Null));
+        by_hand.apply_edit(command, &ctx()).unwrap();
+        assert_eq!(snapshot(&shared), snapshot(&by_hand), "{cmd}");
+    }
+    // Duplicating mints ids, so compare shape.
+    let args = serde_json::json!({"strandId": s, "path": [{"index": 1, "slot": null}]});
+    gesture(&mut shared, "duplicate_instruction", args).unwrap();
+    assert_eq!(shared.strand(&s).unwrap().instructions.len(), 4);
+}
+
+#[test]
+fn a_moved_value_with_no_slot_lands_on_canvas() {
+    let (mut g, s) = graph();
+    let say = serde_json::to_value(field(&s, 1, "Say", vec![])).unwrap();
+    let args = serde_json::json!({"from": say, "x": 40, "y": 50, "originBlockId": null});
+    gesture(&mut g, "move_value", args).unwrap();
+    assert_eq!(g.floating_values.len(), 1);
+    assert_eq!((g.floating_values[0].x, g.floating_values[0].y), (40, 50));
+}
+
+#[test]
+fn quiet_gestures_answer_null_and_others_report_the_refusal() {
+    let (mut g, s) = graph();
+    let before = snapshot(&g);
+    let gone = serde_json::json!({"strandId": "nope", "path": [{"index": 0, "slot": null}]});
+    assert_eq!(
+        gesture(&mut g, "remove_instruction", gone.clone()),
+        Ok(serde_json::Value::Null)
+    );
+    assert!(gesture(&mut g, "duplicate_instruction", gone).is_err());
+    let missing = serde_json::json!({"floating_id": "nope", "path": [], "kind": "Floating"});
+    let wait = serde_json::to_value(field(&s, 2, "Wait", vec![])).unwrap();
+    let refused = gesture(
+        &mut g,
+        "move_value",
+        serde_json::json!({"from": missing, "to": wait}),
+    );
+    assert_eq!(refused, Err("Nothing to take at that location".into()));
+    assert_eq!(snapshot(&g), before);
+}
+
+#[test]
+fn a_bad_payload_names_the_argument() {
+    let err = canvas_edit::<Block>("duplicate_instruction", &serde_json::json!({"path": []}))
+        .unwrap()
+        .unwrap_err();
+    assert!(err.starts_with("invalid argument 'strandId'"), "{err}");
+    assert!(canvas_edit::<Block>("run_macro", &serde_json::json!({})).is_none());
+}
+
+#[test]
+fn shared_gestures_also_run_inside_reporter_branches() {
+    for cmd in CANVAS_EDIT_COMMANDS {
+        assert!(BRANCH_COMMANDS.contains(cmd), "{cmd}");
+    }
 }
