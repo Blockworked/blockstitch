@@ -66,48 +66,49 @@ pub struct BlockMarks {
 }
 
 impl BlockMarks {
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            active: BTreeMap::new(),
+            paused: BTreeMap::new(),
+            errors: BTreeMap::new(),
+        }
     }
 
     /// Folds one event in. Returns whether any canvas would change.
     pub fn apply(&mut self, event: BlockEvent) -> bool {
-        let before = self.clone();
+        fn set(map: &mut BTreeMap<RunStrand, String>, at: RunStrand, block_id: String) -> bool {
+            map.insert(at, block_id.clone()).as_ref() != Some(&block_id)
+        }
         match event {
-            BlockEvent::Started { document_id } => {
-                self.errors.remove(&document_id);
-            }
+            BlockEvent::Started { document_id } => self.errors.remove(&document_id).is_some(),
             BlockEvent::Active { at, block_id } => {
-                self.paused.remove(&at);
-                self.active.insert(at, block_id);
+                let resumed = self.paused.remove(&at).is_some();
+                set(&mut self.active, at, block_id) | resumed
             }
             BlockEvent::Paused { at, block_id } => {
-                self.active.insert(at.clone(), block_id.clone());
-                self.paused.insert(at, block_id);
+                let moved = set(&mut self.active, at.clone(), block_id.clone());
+                set(&mut self.paused, at, block_id) | moved
             }
-            BlockEvent::Resumed { at } => {
-                self.paused.remove(&at);
-            }
+            BlockEvent::Resumed { at } => self.paused.remove(&at).is_some(),
             BlockEvent::Error {
                 at,
                 block_id,
                 message,
             } => {
-                self.errors
-                    .entry(at.document_id)
-                    .or_default()
-                    .insert(block_id, message);
+                let marks = self.errors.entry(at.document_id).or_default();
+                marks.insert(block_id, message.clone()).as_ref() != Some(&message)
             }
             BlockEvent::Ended { at } => {
-                self.active.remove(&at);
-                self.paused.remove(&at);
+                let paused = self.paused.remove(&at).is_some();
+                self.active.remove(&at).is_some() | paused
             }
             BlockEvent::Stopped { document_id } => {
+                let before = self.active.len() + self.paused.len();
                 self.active.retain(|at, _| at.document_id != document_id);
                 self.paused.retain(|at, _| at.document_id != document_id);
+                self.active.len() + self.paused.len() != before
             }
         }
-        *self != before
     }
 
     /// [`Self::apply`] for each event in order.
@@ -135,6 +136,19 @@ impl BlockMarks {
             paused_ids: ids(&self.paused),
             block_marks: self.errors.get(document_id).cloned().unwrap_or_default(),
         }
+    }
+
+    /// The marks of every document that has any, by document id.
+    pub fn all(&self) -> BTreeMap<String, CanvasMarks> {
+        let documents = self
+            .active
+            .keys()
+            .map(|at| &at.document_id)
+            .chain(self.errors.keys());
+        documents
+            .map(|id| (id.clone(), self.canvas(id)))
+            .filter(|(_, marks)| *marks != CanvasMarks::default())
+            .collect()
     }
 
     /// Whether any strand of the document is running.

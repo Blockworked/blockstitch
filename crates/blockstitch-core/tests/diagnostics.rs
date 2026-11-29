@@ -29,6 +29,7 @@ fn strands_mark_the_block_they_are_on_until_they_end() {
     marks.apply(BlockEvent::Ended { at: at("m", "1") });
     assert_eq!(marks.canvas("m").running_ids, ["b2"]);
     assert!(marks.is_running("m"));
+    assert_eq!(marks.all().keys().collect::<Vec<_>>(), ["m", "other"]);
     marks.apply(BlockEvent::Stopped {
         document_id: "m".into(),
     });
@@ -80,6 +81,11 @@ fn errors_stay_after_the_strand_ends_and_clear_on_the_next_start() {
         .into();
     assert_eq!(marks.canvas("m").block_marks, want);
     assert!(marks.canvas("n").block_marks.is_empty());
+    assert!(
+        !marks.apply(error("b2", "other")),
+        "the same error is no change"
+    );
+    assert_eq!(marks.all().len(), 1);
     assert!(marks.apply(BlockEvent::Started {
         document_id: "m".into()
     }));
