@@ -2,6 +2,7 @@
 
 pub mod diagnostics;
 pub mod editor;
+pub mod execution;
 pub mod graph;
 pub mod sources;
 pub mod value;
