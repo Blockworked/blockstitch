@@ -31,6 +31,9 @@ pub(super) fn char_last_index_of(haystack: &str, needle: &str) -> usize {
 /// `Op::Eq`'s comparison rule: numeric if both sides parse as a number,
 /// otherwise a text comparison (mirrors Scratch's loose `=`).
 pub(super) fn values_equal(l: &Evaluated, r: &Evaluated) -> bool {
+    if matches!(l, Evaluated::Structured(_)) || matches!(r, Evaluated::Structured(_)) {
+        return l == r;
+    }
     match (l.as_number(), r.as_number()) {
         (Ok(ln), Ok(rn)) => ln == rn,
         _ => l.as_text() == r.as_text(),
@@ -44,6 +47,7 @@ impl Value {
             Value::Text { value } => Ok(Evaluated::Text(value.clone())),
             // The "nothing plugged in" state of a boolean slot acts as false.
             Value::Bool => Ok(Evaluated::Bool(false)),
+            Value::Structured { value } => Ok(Evaluated::Structured(value.clone())),
             // `resolve_vars` runs first at every real call site; reaching
             // here means that step was skipped, which is a bug.
             Value::Var { .. } => Err("unresolved variable reference".to_string()),

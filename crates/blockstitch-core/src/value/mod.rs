@@ -17,7 +17,7 @@ pub use ops::{
 };
 
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Recursive expression tree behind a value slot: a number, text, or an
 /// operator over nested `args`. `saved` holds whatever an operator displaced
@@ -30,6 +30,9 @@ pub enum Value {
     },
     Text {
         value: String,
+    },
+    Structured {
+        value: StructuredValue,
     },
     /// The "nothing plugged in here" state of a boolean slot, evaluating as
     /// `false` like Scratch's empty hexagon. Distinct from the standalone
@@ -61,6 +64,24 @@ pub enum Value {
     },
 }
 
+/// A serializable reporter result with named fields or ordered items. Nested
+/// values use ordinary JSON data, so hosts can share records without host types.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum StructuredValue {
+    Record(BTreeMap<String, serde_json::Value>),
+    List(Vec<serde_json::Value>),
+}
+
+impl StructuredValue {
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Record(fields) => fields.is_empty(),
+            Self::List(items) => items.is_empty(),
+        }
+    }
+}
+
 /// Result of evaluating a [`Value`] - also how a variable's current value
 /// is persisted, hence the extra derives.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,6 +90,7 @@ pub enum Evaluated {
     Number(f64),
     Text(String),
     Bool(bool),
+    Structured(StructuredValue),
 }
 
 /// Manual impl mirroring `Value`'s own - `f64` isn't `Hash`, so its bit
@@ -88,6 +110,10 @@ impl std::hash::Hash for Evaluated {
                 2u8.hash(state);
                 b.hash(state);
             }
+            Evaluated::Structured(value) => {
+                3u8.hash(state);
+                value.hash(state);
+            }
         }
     }
 }
@@ -103,6 +129,7 @@ impl Evaluated {
                 .parse::<f64>()
                 .map_err(|_| format!("\"{s}\" is not a number")),
             Evaluated::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
+            Evaluated::Structured(_) => Err("a record or list is not a number".into()),
         }
     }
 
@@ -111,6 +138,7 @@ impl Evaluated {
     pub fn as_bool(&self) -> bool {
         match self {
             Evaluated::Bool(b) => *b,
+            Evaluated::Structured(value) => !value.is_empty(),
             Evaluated::Number(n) => *n != 0.0,
             Evaluated::Text(s) => !s.is_empty() && s != "false",
         }
@@ -123,6 +151,9 @@ impl Evaluated {
             Evaluated::Text(s) => s.clone(),
             Evaluated::Number(n) => n.to_string(),
             Evaluated::Bool(b) => b.to_string(),
+            Evaluated::Structured(value) => {
+                serde_json::to_string(value).expect("structured values contain JSON data")
+            }
         }
     }
 
@@ -132,6 +163,7 @@ impl Evaluated {
         match self {
             Evaluated::Number(value) => Value::Number { value },
             Evaluated::Text(value) => Value::Text { value },
+            Evaluated::Structured(value) => Value::Structured { value },
             Evaluated::Bool(b) => Value::Op {
                 op: if b { Op::True } else { Op::False },
                 args: vec![],
@@ -213,7 +245,11 @@ impl Value {
                 }
                 saved.rename_var(old, new);
             }
-            Value::Number { .. } | Value::Text { .. } | Value::Bool | Value::Param { .. } => {}
+            Value::Number { .. }
+            | Value::Text { .. }
+            | Value::Structured { .. }
+            | Value::Bool
+            | Value::Param { .. } => {}
         }
     }
 
@@ -232,7 +268,11 @@ impl Value {
                 }
                 saved.rename_param(old, new);
             }
-            Value::Number { .. } | Value::Text { .. } | Value::Bool | Value::Var { .. } => {}
+            Value::Number { .. }
+            | Value::Text { .. }
+            | Value::Structured { .. }
+            | Value::Bool
+            | Value::Var { .. } => {}
         }
     }
 
@@ -246,6 +286,7 @@ impl Value {
         match self {
             Value::Number { .. }
             | Value::Text { .. }
+            | Value::Structured { .. }
             | Value::Bool
             | Value::Var { .. }
             | Value::Param { .. } => {}
@@ -278,6 +319,7 @@ impl Value {
         match self {
             Value::Number { .. }
             | Value::Text { .. }
+            | Value::Structured { .. }
             | Value::Bool
             | Value::Var { .. }
             | Value::Param { .. } => {}
@@ -309,6 +351,7 @@ impl Value {
         match self {
             Value::Number { .. }
             | Value::Text { .. }
+            | Value::Structured { .. }
             | Value::Bool
             | Value::Var { .. }
             | Value::Param { .. } => {}
@@ -339,6 +382,7 @@ impl Value {
         match self {
             Value::Number { .. }
             | Value::Text { .. }
+            | Value::Structured { .. }
             | Value::Bool
             | Value::Var { .. }
             | Value::Param { .. } => {}
@@ -390,6 +434,7 @@ impl Value {
             }
             Value::Number { .. }
             | Value::Text { .. }
+            | Value::Structured { .. }
             | Value::Bool
             | Value::Var { .. }
             | Value::Param { .. } => {}
@@ -405,6 +450,9 @@ impl Value {
                 value: value.clone(),
             },
             Value::Bool => Value::Bool,
+            Value::Structured { value } => Value::Structured {
+                value: value.clone(),
+            },
             Value::Op { op, args, saved } => Value::Op {
                 op: op.clone(),
                 args: args.iter().map(|a| a.resolve_vars(env)).collect(),

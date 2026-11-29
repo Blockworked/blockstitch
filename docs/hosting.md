@@ -247,6 +247,20 @@ name): `started`, `active`, `paused`, `resumed`, `error`, `ended`, `stopped`.
 JSON is what `BlockCanvas.runMarks` takes (`runningIds`, `pausedIds`,
 `blockMarks`). An error mark stays until the document starts again.
 
+## Structured reporter results
+
+Reporters can return `Evaluated::Structured` with a `StructuredValue::Record`
+or `StructuredValue::List`. The tagged wire form is
+`{"kind":"Structured","value":{"label":"button","confidence":0.9}}`. Lists use
+an array in `value`. Members use ordinary JSON data, so records can contain
+other records and lists without a host-specific schema.
+
+The runtime can substitute these results into value slots and pass them through
+variables and reporter returns. Text slots see compact JSON. Numeric coercion
+fails, empty collections are false, and equality compares structured data.
+Document list and dictionary items still accept numbers and text. Keep live
+resources such as frames, streams, and device handles in the host.
+
 ## Reporter branches
 
 A custom reporter with branches (`Value::Call { branches, .. }`) draws each

@@ -55,7 +55,7 @@ impl DictItem {
         match value {
             Evaluated::Number(value) => Some(Self::Number(value)),
             Evaluated::Text(value) => Some(Self::Text(value)),
-            Evaluated::Bool(_) => None,
+            Evaluated::Bool(_) | Evaluated::Structured(_) => None,
         }
     }
 
@@ -188,6 +188,7 @@ pub fn rename_dict_in_value(value: &mut Value, old: &str, new: &str) {
         }
         Value::Number { .. }
         | Value::Text { .. }
+        | Value::Structured { .. }
         | Value::Bool
         | Value::Var { .. }
         | Value::Param { .. } => {}

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 fn type_of(e: &Evaluated) -> ValueType {
     match e {
         Evaluated::Number(_) => ValueType::Number,
-        Evaluated::Text(_) => ValueType::Text,
+        Evaluated::Text(_) | Evaluated::Structured(_) => ValueType::Text,
         Evaluated::Bool(_) => ValueType::Bool,
     }
 }

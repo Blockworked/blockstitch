@@ -1,6 +1,32 @@
 use super::*;
 
 #[test]
+fn structured_reporters_round_trip_as_literals_and_variable_values() {
+    let record = serde_json::json!({"label": "player", "bounds": {"x": 12, "y": 8}});
+    for payload in [record.clone(), serde_json::json!([record])] {
+        let wire = serde_json::json!({"kind": "Structured", "value": payload});
+        let result: Evaluated = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&result).unwrap(), wire);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&result.as_text()).unwrap(),
+            payload
+        );
+        assert!(result.as_number().is_err());
+
+        let literal = result.clone().into_value();
+        let restored: Value = serde_json::from_value(wire).unwrap();
+        assert_eq!(literal, restored);
+        assert_eq!(restored.eval(), Ok(result.clone()));
+
+        let vars = HashMap::from([("observation".into(), result.clone())]);
+        let var = Value::Var {
+            name: "observation".into(),
+        };
+        assert_eq!(var.resolve_vars(&vars).eval(), Ok(result));
+    }
+}
+
+#[test]
 fn legacy_bare_number_deserializes_to_number() {
     let v: Value = serde_json::from_str("5.0").unwrap();
     assert_eq!(v, Value::number(5.0));

@@ -15,6 +15,10 @@ impl std::hash::Hash for Value {
                 1u8.hash(state);
                 value.hash(state);
             }
+            Value::Structured { value } => {
+                7u8.hash(state);
+                value.hash(state);
+            }
             Value::Bool => {
                 6u8.hash(state);
             }
@@ -71,6 +75,9 @@ impl<'de> Deserialize<'de> for Value {
                 value: String,
             },
             Bool,
+            Structured {
+                value: StructuredValue,
+            },
             Op {
                 op: Op,
                 args: Vec<Value>,
@@ -125,6 +132,7 @@ impl<'de> Deserialize<'de> for Value {
             ValueDe::Current(Tagged::Number { value }) => Value::Number { value },
             ValueDe::Current(Tagged::Text { value }) => Value::Text { value },
             ValueDe::Current(Tagged::Bool) => Value::Bool,
+            ValueDe::Current(Tagged::Structured { value }) => Value::Structured { value },
             ValueDe::Current(Tagged::Op { op, args, saved }) => Value::Op { op, args, saved },
             ValueDe::Current(Tagged::Var { name }) => Value::Var { name },
             ValueDe::Current(Tagged::Param { name }) => Value::Param { name },
