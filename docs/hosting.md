@@ -237,6 +237,16 @@ answer: a quiet gesture (a trash drop or keystroke aimed at a block
 that is gone) answers `null`, the others pass the refusal on.
 `edit_reporter_branch` uses the same translation inside a branch.
 
+## Run marks
+
+A host's scheduler reports what its strands do as
+`diagnostics::BlockEvent`s, keyed by the authored block id and a `RunStrand`
+(the document whose canvas holds the blocks, plus the host's own strand
+name): `started`, `active`, `paused`, `resumed`, `error`, `ended`, `stopped`.
+`BlockMarks` folds them in; `canvas(document_id)` is a `CanvasMarks` whose
+JSON is what `BlockCanvas.runMarks` takes (`runningIds`, `pausedIds`,
+`blockMarks`). An error mark stays until the document starts again.
+
 ## Reporter branches
 
 A custom reporter with branches (`Value::Call { branches, .. }`) draws each
@@ -290,6 +300,7 @@ committing.
 | QML file lists in `build.rs` and the site's CMake | `qml/module.json` |
 | `blockstitch-ffi` ABI v1 (a fixed stand-in document) | ABI v2: `Host` + `export_abi!` |
 | `BlockRegistry.recordingTargets`, `BlockCanvas.recordingTargetId`, `recordingTargetRequested` | a host `blockMenu` item; `BlockCanvas.markedStrandId` + `BlockRegistry.strandMark` for the badge |
+| Each host deriving running, paused and error marks for its canvas | `diagnostics::BlockMarks` from `BlockEvent`s; bind `BlockCanvas.runMarks` |
 | Each host parsing `remove_instruction`, `duplicate_instruction`, `edit_value_field` and `move_value` arguments | `editor::canvas_edit(cmd, &args)`: `run` it through the host's edit |
 
 Saved files are unchanged except that custom block definitions now always

@@ -32,11 +32,13 @@ Rectangle {
     // Run and debug marks from the host: instruction ids its strands are on,
     // with a breakpoint, or paused at, and id -> message markers (an error
     // from the last run, say). Clicking a breakpoint dot or a marker emits
-    // breakpointClicked / markClicked.
-    property var runningIds: []
+    // breakpointClicked / markClicked. `runMarks` sets running, paused and
+    // marks at once from blockstitch's diagnostics `CanvasMarks`.
+    property var runMarks: null
+    property var runningIds: runMarks ? runMarks.runningIds || [] : []
     property var breakpointIds: []
-    property var pausedIds: []
-    property var blockMarks: ({})
+    property var pausedIds: runMarks ? runMarks.pausedIds || [] : []
+    property var blockMarks: runMarks ? runMarks.blockMarks || ({}) : ({})
     signal markClicked(string instructionId)
     signal breakpointClicked(string instructionId)
     readonly property CanvasState canvasState: CanvasState {

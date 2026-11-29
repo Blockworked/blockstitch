@@ -156,6 +156,19 @@ Item {
             other.destroy();
         }
 
+        function test_runMarksFeedTheMarkers() {
+            const other = Qt.createQmlObject("import com.blockworked.Blockstitch 1.0; BlockCanvas {}", canvas.parent);
+            other.runMarks = { runningIds: ["a", "b"], pausedIds: ["b"], blockMarks: { a: "oops" } };
+            const state = other.canvasState;
+            verify(state.runningSet.a && state.runningSet.b);
+            verify(state.pausedSet.b && !state.pausedSet.a);
+            compare(state.marks.a, "oops");
+            other.runMarks = null;
+            verify(!state.runningSet.a && !state.pausedSet.b);
+            compare(Object.keys(state.marks).length, 0);
+            other.destroy();
+        }
+
         function test_aHoveredBlockStacksOverTheNext() {
             canvas.strands = [];
             wait(20);
