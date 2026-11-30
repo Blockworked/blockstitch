@@ -11,11 +11,13 @@ enum Event {
         response_until: Point,
     },
     ResponseAuthorized,
+    NeutralRequested,
     NeutralAcknowledged,
     ResumeAuthorized {
         sampled_at: Point,
     },
     EndGoal,
+    CancelGoal,
 }
 
 use Event::*;
@@ -29,17 +31,18 @@ enum Violation {
     IncompleteTrace,
 }
 
-fn check_trace(trace: &[Step]) -> Result<(), (Point, Violation)> {
+fn check_trace(trace: &[Step]) -> Result<Option<Point>, (Point, Violation)> {
     let mut last = 0;
     let mut response_deadline = None;
     let mut response_authorized = false;
     let mut neutral_at = None;
-    let mut ended = false;
+    let mut termination = None;
     for &(point, event) in trace {
         if point <= last {
             return Err((point, Violation::UnorderedTrace));
         }
         last = point;
+        let ended = termination.is_some();
         match event {
             Cue {
                 fresh_until,
@@ -59,6 +62,7 @@ fn check_trace(trace: &[Step]) -> Result<(), (Point, Violation)> {
                 }
                 response_authorized = true;
             }
+            NeutralRequested => {}
             NeutralAcknowledged => {
                 neutral_at.get_or_insert(point);
             }
@@ -68,13 +72,16 @@ fn check_trace(trace: &[Step]) -> Result<(), (Point, Violation)> {
                     return Err((point, Violation::InvalidResume));
                 }
             }
-            EndGoal => ended = true,
+            EndGoal | CancelGoal => {
+                termination.get_or_insert(event);
+            }
         }
     }
-    if !ended || neutral_at.is_none() {
-        return Err((last, Violation::IncompleteTrace));
+    match termination {
+        Some(CancelGoal) => Ok(neutral_at),
+        Some(EndGoal) if neutral_at.is_some() => Ok(neutral_at),
+        _ => Err((last, Violation::IncompleteTrace)),
     }
-    Ok(())
 }
 
 const FRESH_CUE: Event = Cue {
@@ -102,11 +109,26 @@ const LATE_CUE: &[Step] = &[
     (6, EndGoal),
 ];
 
-const CANCELLED: &[Step] = &[
-    (1, FRESH_CUE),
+// The host samples show a response took effect. Its admission limits are modeled.
+const CANCELLATION_CUE: Event = Cue {
+    fresh_until: 8,
+    response_until: 8,
+};
+
+// Blockwork eee406f, the cancelled entries in cue-kernel-{1,2,3}.json.
+const BLOCKWORK_CANCELLED: &[Step] = &[
+    (1, CANCELLATION_CUE),
     (2, ResponseAuthorized),
-    (3, EndGoal),
+    (3, CancelGoal),
     (5, NeutralAcknowledged),
+];
+
+// Blockloom 702033e, headless player Cancel in both execution engines.
+const BLOCKLOOM_CANCELLED: &[Step] = &[
+    (1, CANCELLATION_CUE),
+    (2, ResponseAuthorized),
+    (3, NeutralRequested),
+    (4, CancelGoal),
 ];
 
 const GOAL_LOST: &[Step] = &[
@@ -118,12 +140,12 @@ const GOAL_LOST: &[Step] = &[
 
 #[test]
 fn admits_a_fresh_response_then_resumes_with_post_cleanup_evidence() {
-    assert_eq!(check_trace(RESUMED), Ok(()));
+    assert_eq!(check_trace(RESUMED), Ok(Some(5)));
 }
 
 #[test]
 fn expired_cue_can_only_end_without_a_response() {
-    assert_eq!(check_trace(LATE_CUE), Ok(()));
+    assert_eq!(check_trace(LATE_CUE), Ok(Some(5)));
     let mut trace = LATE_CUE.to_vec();
     trace.insert(1, (4, ResponseAuthorized));
     assert_eq!(
@@ -153,41 +175,37 @@ fn an_admitted_cue_can_expire_before_effect_authorization() {
 }
 
 #[test]
-fn cancellation_closes_authorization_but_allows_cleanup() {
-    assert_eq!(check_trace(CANCELLED), Ok(()));
-    let trace = [
-        (
-            1,
-            Cue {
-                fresh_until: 8,
-                response_until: 8,
-            },
-        ),
-        (2, ResponseAuthorized),
-        (3, EndGoal),
-        (4, ResponseAuthorized),
-    ];
+fn terminal_cancellation_is_independent_of_cleanup_acknowledgment() {
+    assert_eq!(check_trace(BLOCKWORK_CANCELLED), Ok(Some(5)));
+    assert_eq!(check_trace(BLOCKLOOM_CANCELLED), Ok(None));
+
+    let mut trace = BLOCKLOOM_CANCELLED.to_vec();
+    trace.push((5, ResponseAuthorized));
     assert_eq!(
         check_trace(&trace),
-        Err((4, Violation::UnauthorizedResponse))
+        Err((5, Violation::UnauthorizedResponse))
     );
 
-    assert_eq!(
-        check_trace(&CANCELLED[..3]),
-        Err((3, Violation::IncompleteTrace))
-    );
+    for cancelled in [BLOCKWORK_CANCELLED, BLOCKLOOM_CANCELLED] {
+        let mut trace = cancelled.to_vec();
+        trace.push((7, ResumeAuthorized { sampled_at: 6 }));
+        assert_eq!(check_trace(&trace), Err((7, Violation::InvalidResume)));
+    }
+}
 
-    let mut trace = CANCELLED.to_vec();
-    trace.push((7, ResumeAuthorized { sampled_at: 6 }));
-    assert_eq!(check_trace(&trace), Err((7, Violation::InvalidResume)));
+#[test]
+fn a_regular_end_still_requires_acknowledged_cleanup() {
+    let trace = [(1, FRESH_CUE), (2, ResponseAuthorized), (3, EndGoal)];
+    assert_eq!(check_trace(&trace), Err((3, Violation::IncompleteTrace)));
 }
 
 #[test]
 fn resuming_requires_cleanup_and_new_evidence() {
-    assert_eq!(check_trace(GOAL_LOST), Ok(()));
+    assert_eq!(check_trace(GOAL_LOST), Ok(Some(5)));
     let trace = [
         (1, FRESH_CUE),
         (2, ResponseAuthorized),
+        (5, NeutralRequested),
         (7, ResumeAuthorized { sampled_at: 6 }),
     ];
     assert_eq!(check_trace(&trace), Err((7, Violation::InvalidResume)));
