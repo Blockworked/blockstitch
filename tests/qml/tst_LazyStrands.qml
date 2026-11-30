@@ -29,14 +29,51 @@ Item {
             wait(20);
         }
 
-        function test_revealBuildsTheStrandItNeeds() {
+        function test_revealLoadsTheRightDefinition() {
             canvas.strands = [];
-            // Blocks of an earlier test can outlive their strand by a pass.
-            tryVerify(() => !block("far-a"));
-            canvas.strands = [strand("near", 0, 0), strand("far", 0, 6000)];
-            verify(canvas.revealInstruction("far-a"));
-            verify(!!block("far-a"));
+            canvas.centerOnOrigin();
+            canvas.blockDefinitions = [
+                { id: "other", shape: "Normal", pieces: [{ kind: "Label", text: "other" }] },
+                { id: "target", shape: "Normal", pieces: [{ kind: "Label", text: "target" }] }
+            ];
+            const call = { id: "call", type: "CallBlock", block_id: "target", args: [] };
+            const definitions = canvas.blockDefinitions.map((definition, index) => ({
+                id: "strand-" + definition.id,
+                x: 0,
+                y: 6000 * (index + 1),
+                instructions: [
+                    { id: "header-" + definition.id, type: "BlockHeader", block_id: definition.id },
+                    { id: "body-" + definition.id, type: "Wait", ms: 1 }
+                ]
+            }));
+            canvas.strands = [{ id: "source", x: 0, y: 0, instructions: [call] }, ...definitions];
+
+            const source = canvas.findBlockItem(canvas.workspaceItem, call.id);
+            verify(source);
+            const header = canvas.strands.find(s => s.instructions[0].block_id === source.instruction.block_id
+                && s.instructions[0].type === "BlockHeader").instructions[0];
+            compare(header.id, "header-target");
+            compare(canvas.pendingStrands(), 2);
+            compare(canvas.findBlockItem(canvas.workspaceItem, header.id), null);
+
+            verify(canvas.revealInstruction(header.id));
+            const target = canvas.findBlockItem(canvas.workspaceItem, header.id);
+            verify(target);
+            compare(target.strandId, "strand-target");
+            compare(canvas.canvasState.flashId, header.id);
+            compare(canvas.pendingStrands(), 1);
+            compare(canvas.findBlockItem(canvas.workspaceItem, "header-other"), null);
+            compare(canvas.findBlockItem(canvas.workspaceItem, "body-target"), null);
+            tryVerify(() => {
+                const point = target.mapToItem(canvas, 10, 10);
+                return target.visible && point.x >= 0 && point.x < canvas.width
+                    && point.y >= 0 && point.y < canvas.height;
+            });
+            tryVerify(() => canvas.pendingBuilds() === 0);
+            verify(canvas.findBlockItem(canvas.workspaceItem, "header-other"));
+            verify(canvas.findBlockItem(canvas.workspaceItem, "body-target"));
             canvas.strands = [];
+            canvas.blockDefinitions = [];
             wait(20);
         }
 

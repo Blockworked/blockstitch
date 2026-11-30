@@ -77,10 +77,26 @@ medians and observed ranges in milliseconds.
 | Publish undo to canvas | 17 | 11–22 | 5 |
 | Publish redo to canvas | 14 | 10–19 | 5 |
 
-Cold reveal drained every pending build in all five runs. When the target
-item is missing, `BlockCanvas.revealInstruction` calls
-`StrandBuilder.buildAllStrands` synchronously. A first navigation change can
-resolve a custom call's definition header from the document and load only the
-destination strand and header slot. Keep ordinary background loading active.
-Check that the jump selects and reveals the correct header while unrelated
-strands remain pending, and measure the same cold/warm pair again.
+## Targeted strand-head reveal
+
+A cold reveal looks up a matching first instruction in the projected strands
+and loads that strand and its first block. Definition headers occupy this slot.
+Its position remains stable as the remaining blocks load in the background.
+Cold lookups for later slots, nested instructions and other unresolved IDs can
+still use the full-build fallback.
+
+Five fresh Qt Quick Test processes per version used the same fixture, machine
+and offscreen Qt version listed above. The cold and warm times cover the same
+operations defined in Timing boundaries.
+
+| Measurement | Before (0463aab) | With targeted reveal |
+| --- | ---: | ---: |
+| Cold reveal median (range), ms | 4853 (4673–4949) | 5 (4–28) |
+| Warm reveal median (range), ms | 0 (0–0) | 0 (0–0) |
+| Pending builds immediately after cold reveal | 0 in every run | 126 in every run |
+
+The shared QML regression checks that the matching header flashes and scrolls
+into view, with the other definition and the target's body still pending at
+the end of the reveal call. It also checks that background loading completes.
+The benchmark uses a command call. Host keyboard navigation, reporter
+callbacks and presentation latency are outside this timing sample.

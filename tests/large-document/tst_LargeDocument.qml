@@ -81,6 +81,8 @@ Item {
             const cold = Date.now() - coldStart;
             compare(header.id, fixture.header);
             verify(block(canvas, fixture.header));
+            compare(canvas.canvasState.flashId, fixture.header);
+            verify(canvas.pendingStrands() > 0);
             const pendingAfterReveal = canvas.pendingBuilds();
             const warmStart = Date.now();
             verify(canvas.revealInstruction(header.id));
