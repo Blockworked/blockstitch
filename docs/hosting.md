@@ -247,6 +247,28 @@ name): `started`, `active`, `paused`, `resumed`, `error`, `ended`, `stopped`.
 JSON is what `BlockCanvas.runMarks` takes (`runningIds`, `pausedIds`,
 `blockMarks`). An error mark stays until the document starts again.
 
+### Debugger trace
+
+Hosts can pass the same event to `diagnostics::BlockTrace::record` alongside
+the caller locations and the current scope's inspector values. Use the
+same runtime strand name for its checkpoints and errors, including when
+several strands execute the same authored block. Each `CallSite` gives the
+document id and authored instruction id of a caller, outermost first.
+
+Entries are JSON rows, oldest first. Each has the existing `BlockEvent`
+fields plus `callers` and `values`. Values use the tagged `Evaluated` form,
+including the structured values the record inspector can display. Supply
+redacted, JSON-compatible snapshots and keep live resources in the host.
+Use the event or caller's document id to select its canvas, then pass its
+block id to `revealInstruction`. Those authored ids survive saving and
+reopening the document.
+
+The host chooses the entry count and maximum UTF-8 bytes per entry. A row
+that exceeds the byte limit is skipped without evicting a previous row.
+The trace lives in memory and can be cleared independently of canvas
+marks. Breakpoint policy, pause, stepping, time and effect cleanup stay
+with the host.
+
 ## Structured reporter results
 
 Reporters can return `Evaluated::Structured` with a `StructuredValue::Record`

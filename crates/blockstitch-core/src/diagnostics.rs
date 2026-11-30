@@ -3,8 +3,10 @@
 //! own scheduler; [`BlockMarks`] folds them into what `BlockCanvas` shows
 //! (`runningIds`, `pausedIds`, `blockMarks`).
 
+use crate::value::Evaluated;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
+use std::io::{self, Write};
 
 /// One running strand: the document whose canvas holds its blocks (a macro,
 /// an actor) and the host's name for the strand within that run.
@@ -45,6 +47,104 @@ pub enum BlockEvent {
     Ended { at: RunStrand },
     /// Every strand of the document stopped at once (Stop, a reload).
     Stopped { document_id: String },
+}
+
+/// An authored call site in a host's runtime call stack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CallSite {
+    pub document_id: String,
+    pub block_id: String,
+}
+
+/// Opt-in JSON history for a host's debugger. Hosts supply the strand and
+/// caller identities and decide which values are safe to show.
+pub struct BlockTrace {
+    entries: VecDeque<Box<str>>,
+    max_entries: usize,
+    max_entry_bytes: usize,
+}
+
+impl BlockTrace {
+    pub fn new(max_entries: usize, max_entry_bytes: usize) -> Self {
+        Self {
+            entries: VecDeque::new(),
+            max_entries,
+            max_entry_bytes,
+        }
+    }
+
+    /// Records an event with its callers (outermost first) and the current
+    /// scope's inspector values. A disabled or oversized entry returns false.
+    pub fn record(
+        &mut self,
+        event: &BlockEvent,
+        callers: &[CallSite],
+        values: &BTreeMap<String, Evaluated>,
+    ) -> Result<bool, serde_json::Error> {
+        if self.max_entries == 0 || self.max_entry_bytes == 0 {
+            return Ok(false);
+        }
+
+        #[derive(Serialize)]
+        struct Entry<'a> {
+            #[serde(flatten)]
+            event: &'a BlockEvent,
+            callers: &'a [CallSite],
+            values: &'a BTreeMap<String, Evaluated>,
+        }
+
+        let mut buffer = TraceBuffer {
+            bytes: Vec::new(),
+            limit: self.max_entry_bytes,
+        };
+        match serde_json::to_writer(
+            &mut buffer,
+            &Entry {
+                event,
+                callers,
+                values,
+            },
+        ) {
+            Err(error) if error.io_error_kind() == Some(io::ErrorKind::WriteZero) => {
+                return Ok(false);
+            }
+            result => result?,
+        }
+        let json = String::from_utf8(buffer.bytes).expect("JSON is UTF-8");
+        if self.entries.len() == self.max_entries {
+            self.entries.pop_front();
+        }
+        self.entries.push_back(json.into_boxed_str());
+        Ok(true)
+    }
+
+    /// The retained JSON entries, oldest first, using the BlockEvent wire keys.
+    pub fn entries(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.entries.iter().map(Box::as_ref)
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+}
+
+struct TraceBuffer {
+    bytes: Vec<u8>,
+    limit: usize,
+}
+
+impl Write for TraceBuffer {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > self.limit - self.bytes.len() {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// What one canvas shows, named as `BlockCanvas` names it.
