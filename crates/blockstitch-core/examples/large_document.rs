@@ -20,13 +20,13 @@ const TARGET: &str = "procedure-127";
 
 #[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type")]
-enum Block {
+enum FixtureInstruction {
     BlockHeader {
         block_id: String,
     },
     Repeat {
         count: Value,
-        body: Vec<Instruction<Block>>,
+        body: Vec<Instruction<FixtureInstruction>>,
     },
     CallBlock {
         block_id: String,
@@ -34,7 +34,7 @@ enum Block {
     },
 }
 
-impl BlockKind for Block {
+impl BlockKind for FixtureInstruction {
     fn is_header(&self) -> bool {
         matches!(self, Self::BlockHeader { .. })
     }
@@ -84,7 +84,7 @@ impl BlockKind for Block {
     }
 }
 
-fn fixture() -> BlockGraph<Block> {
+fn fixture() -> BlockGraph<FixtureInstruction> {
     let mut graph = BlockGraph::new();
     for procedure in 0..PROCEDURES {
         let id = format!("procedure-{procedure}");
@@ -120,7 +120,7 @@ fn fixture() -> BlockGraph<Block> {
             (0..CALLS_PER_PROCEDURE)
                 .map(|index| Instruction {
                     id: format!("call-{procedure}-{index}"),
-                    kind: Block::CallBlock {
+                    kind: FixtureInstruction::CallBlock {
                         block_id: if index == 0 {
                             TARGET.to_owned()
                         } else {
@@ -138,15 +138,15 @@ fn fixture() -> BlockGraph<Block> {
             instructions: vec![
                 Instruction {
                     id: format!("header-{procedure}"),
-                    kind: Block::BlockHeader { block_id: id },
+                    kind: FixtureInstruction::BlockHeader { block_id: id },
                 },
                 Instruction {
                     id: format!("outer-{procedure}"),
-                    kind: Block::Repeat {
+                    kind: FixtureInstruction::Repeat {
                         count: Value::number(2.0),
                         body: vec![Instruction {
                             id: format!("inner-{procedure}"),
-                            kind: Block::Repeat {
+                            kind: FixtureInstruction::Repeat {
                                 count: Value::number(3.0),
                                 body: calls,
                             },
@@ -172,7 +172,7 @@ fn main() {
     let graph = fixture();
     let stored = serde_json::to_vec(&graph).unwrap();
     let front = to_frontend(&graph).unwrap();
-    let front_graph: BlockGraph<Block> = from_frontend(front.clone()).unwrap();
+    let front_graph: BlockGraph<FixtureInstruction> = from_frontend(front.clone()).unwrap();
     assert_eq!(serde_json::to_vec(&front_graph).unwrap(), stored);
     println!(
         "fixture: {} strands, {} instructions, {} definitions, {} persisted bytes",
@@ -198,7 +198,7 @@ fn main() {
     let mut edited_front = None;
     for sample in 0..SAMPLES {
         let (mut doc, load_ms) =
-            timed(|| serde_json::from_slice::<BlockGraph<Block>>(&stored).unwrap());
+            timed(|| serde_json::from_slice::<BlockGraph<FixtureInstruction>>(&stored).unwrap());
         let (_, project_ms) = timed(|| black_box(to_frontend(&doc).unwrap()));
 
         let ((definition, references), reference_ms) = timed(|| {
@@ -247,7 +247,7 @@ fn main() {
         let (doc, redo_ms) = timed(|| history.redo(doc).unwrap());
         assert_eq!(serde_json::to_vec(&doc).unwrap(), edited);
         let (save, save_ms) = timed(|| serde_json::to_vec(&doc).unwrap());
-        let reopened: BlockGraph<Block> = serde_json::from_slice(&save).unwrap();
+        let reopened: BlockGraph<FixtureInstruction> = serde_json::from_slice(&save).unwrap();
         assert_eq!(serde_json::to_vec(&reopened).unwrap(), edited);
         assert_eq!(reopened.instruction_ids(), graph.instruction_ids());
         assert_eq!(reopened.block_defs, graph.block_defs);
