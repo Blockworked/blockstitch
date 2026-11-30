@@ -557,9 +557,20 @@ Rectangle {
     }
     // Scrolls the block with this instruction id into view and outlines it.
     function revealInstruction(id) {
-        if (!findBlockItem(workspace, id))
+        let item = findBlockItem(workspace, id);
+        if (!item) {
+            // The first block has a stable position while the rest of its strand loads.
+            const index = (root.strands || []).findIndex(s => s.instructions?.[0]?.id === id);
+            if (index >= 0) {
+                builder.buildStrandHead(index);
+                item = findBlockItem(workspace, id);
+            }
+        }
+        if (!item) {
+            // Nested blocks and later slots may depend on preceding layout.
             buildAllStrands();
-        const item = findBlockItem(workspace, id);
+            item = findBlockItem(workspace, id);
+        }
         if (!item)
             return false;
         const p = item.mapToItem(workspace, 0, 0);

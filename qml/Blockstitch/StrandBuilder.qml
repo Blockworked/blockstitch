@@ -89,6 +89,23 @@ QtObject {
     function pendingBuilds() {
         return pendingStrands() + waitingSlots().length + incubatingSlots().length;
     }
+    function buildStrandHead(index) {
+        const strand = strands.itemAt(index);
+        if (!strand)
+            return;
+        buildStrand(strand);
+        const slot = strand.firstBlockSlot();
+        if (!slot)
+            return;
+        if (!slot.built) {
+            buildSlot(slot, false);
+            canvas.builtStrands++;
+        } else if (slot.status === Loader.Loading) {
+            slot.asynchronous = false;
+            finishSlot(slot);
+        }
+        strand.forceLayout();
+    }
     // Builds every strand now, for callers that need each block to exist.
     function buildAllStrands() {
         for (let i = 0; i < strands.count; ++i)

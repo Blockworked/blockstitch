@@ -55,6 +55,9 @@ Column {
         width: canvas.strandEstW
         height: Math.max(58, strand.blockList.length * 50)
     }
+    function firstBlockSlot() {
+        return blockRepeater.itemAt(0);
+    }
     Repeater {
         id: blockRepeater
         model: strandBlocks
