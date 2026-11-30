@@ -100,3 +100,37 @@ into view, with the other definition and the target's body still pending at
 the end of the reveal call. It also checks that background loading completes.
 The benchmark uses a command call. Host keyboard navigation, reporter
 callbacks and presentation latency are outside this timing sample.
+
+## Host qualification
+
+Use the `targeted-definition-host-qualification` branch for hosts that pin
+`efc9544`. It carries the same targeted reveal on that shared revision so
+the hosts can still use its run marks, execution and value APIs. The original
+timing samples above used the standalone reveal branch.
+
+The probe was exercised with Blockwork `8fba53f` and Blockloom `9bb017b`.
+Use isolated host worktrees. Point both at the qualification checkout with
+`just blockstitch-local /path/to/blockstitch`. Blockwork's source test runner
+expects its usual staged QML icons in `blockwork-qt/qml/Lucide`. In the
+Blockloom worktree, run `just prepare-patched-deps` if its Cargo patches
+have not been staged.
+
+```sh
+QMLTESTRUNNER=/usr/lib/qt6/bin/qmltestrunner tests/large-document/run-hosts.sh \
+    /path/to/Blockwork /path/to/Blockloom /tmp/host-reveal-new-run
+```
+
+The probe creates a versioned Blockwork macro and a Blockloom project with
+scene assets, reloads them through the hosts' file APIs, and feeds real
+frontend projections into their `EditorPage` components. Blockloom also
+opens, selects the actor, saves and reopens through its backend commands.
+The probe checks the persisted graph and the shared call-to-header IDs.
+
+The offscreen Blockwork test clicks an error link in the real Activity
+panel using a fixture log entry. Blockloom has no corresponding editor
+action, so the test calls the shared reveal method on its selected actor's
+canvas. Both check the header flash, scroll position, and an unrelated
+header that is still unloaded when the reveal returns. Both hosts can
+already have strand delegates in place with their block slots pending.
+The probe uses source QML with native bridge fixtures and covers neither
+native editor startup nor keyboard and on-screen presentation behavior.
