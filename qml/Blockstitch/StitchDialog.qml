@@ -6,6 +6,13 @@ import QtQuick.Controls
 Dialog {
     id: control
     property bool showClose: true
+    // Choose a width for the dialog, then wrap its content to availableWidth.
+    // Unwrapped text and footer hints must not determine the popup's width.
+    property real preferredWidth: 444
+    property real windowMargin: 16
+    width: parent && parent.width > 0
+        ? Math.min(preferredWidth, Math.max(0, parent.width - 2 * windowMargin))
+        : preferredWidth
     parent: Overlay.overlay
     anchors.centerIn: parent
     modal: true
