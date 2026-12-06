@@ -140,14 +140,19 @@ fn typing_into_every_field_matches_qml() {
         let mut all = geo.measures.clone();
         all.extend(geo.scene.measures.iter().cloned());
         // What QML measured the typed text at, from what it painted.
-        all.extend(t.scene.iter().filter(|i| i["input"] == true).map(|i| Measured {
-            kind: "input".into(),
-            text: i["text"].as_str().unwrap().into(),
-            size: i["size"].as_f64().unwrap(),
-            weight: i["weight"].as_u64().unwrap() as u16,
-            w: i["contentWidth"].as_f64().unwrap(),
-            h: 0.0,
-        }));
+        all.extend(
+            t.scene
+                .iter()
+                .filter(|i| i["input"] == true)
+                .map(|i| Measured {
+                    kind: "input".into(),
+                    text: i["text"].as_str().unwrap().into(),
+                    size: i["size"].as_f64().unwrap(),
+                    weight: i["weight"].as_u64().unwrap() as u16,
+                    w: i["contentWidth"].as_f64().unwrap(),
+                    h: 0.0,
+                }),
+        );
         let measure = Table::new(&all);
         let cx = Context {
             registry: &registry,
@@ -218,7 +223,13 @@ fn typing_into_every_field_matches_qml() {
         }
         let diffs = compare(&t.scene, &ours);
         if !diffs.is_empty() {
-            bad.push(format!("{} {:?} {:?} paints differently:\n{}", t.doc, t.at, t.typed, diffs.join("\n")));
+            bad.push(format!(
+                "{} {:?} {:?} paints differently:\n{}",
+                t.doc,
+                t.at,
+                t.typed,
+                diffs.join("\n")
+            ));
         }
         let sent: Vec<Value> = leaf
             .commit(&edit.text())
@@ -226,7 +237,10 @@ fn typing_into_every_field_matches_qml() {
             .map(|e| serde_json::to_value(e).unwrap())
             .collect();
         let agree = sent.len() == t.edits.len()
-            && sent.iter().zip(&t.edits).all(|(r, q)| same(r, q) && same(q, r));
+            && sent
+                .iter()
+                .zip(&t.edits)
+                .all(|(r, q)| same(r, q) && same(q, r));
         if !agree {
             bad.push(format!(
                 "{} {:?} {:?}\n  qml  {}\n  rust {}",
@@ -238,5 +252,11 @@ fn typing_into_every_field_matches_qml() {
             ));
         }
     }
-    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), trace.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of {} differ:\n{}",
+        bad.len(),
+        trace.len(),
+        bad.join("\n")
+    );
 }

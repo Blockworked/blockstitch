@@ -8,6 +8,7 @@ pub mod canvas;
 pub mod controls;
 pub mod popups;
 pub mod scene;
+mod text_input;
 pub use blockstitch_view::silhouette;
 
 use gpui::{

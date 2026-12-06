@@ -252,18 +252,22 @@ pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
                     if !*draggable {
                         return;
                     }
-                    top = Some(at.filter(|_| node.slot.is_some()).zip(node.held.as_deref()).and_then(|(at, value)| {
-                        Some(SlotRect {
-                            location: location(&ids, &at)?,
-                            at,
-                            x: nx,
-                            y: ny,
-                            w: node.w,
-                            h: node.h,
-                            draggable: true,
-                            value: value.clone(),
-                        })
-                    }));
+                    top = Some(
+                        at.filter(|_| node.slot.is_some())
+                            .zip(node.held.as_deref())
+                            .and_then(|(at, value)| {
+                                Some(SlotRect {
+                                    location: location(&ids, &at)?,
+                                    at,
+                                    x: nx,
+                                    y: ny,
+                                    w: node.w,
+                                    h: node.h,
+                                    draggable: true,
+                                    value: value.clone(),
+                                })
+                            }),
+                    );
                 }
                 k if over && takes_press(k) => top = Some(None),
                 _ => {}
@@ -617,7 +621,7 @@ fn left_behind(value: &Value, nested: bool) -> Value {
 }
 
 /// Applies a value edit to strands as JSON, for hosts that keep JSON: a
-/// move between slots, or a value dropped off the canvas. A value dropped on
+/// move between slots, a value dropped off the canvas, or typed text. A value dropped on
 /// the canvas becomes a floating value, which JSON strands don't hold, so
 /// that is false, as is an edit that no longer fits.
 pub fn apply(cx: &Context, strands: &mut [Value], edit: &ValueEdit) -> bool {
@@ -651,6 +655,19 @@ pub fn apply(cx: &Context, strands: &mut [Value], edit: &ValueEdit) -> bool {
                 None => false,
             }
         }
+        ValueEdit::ValueEdited { location, text } => match slot_mut(cx, strands, location) {
+            Some(v) => {
+                // A number slot keeps a number when the text reads as one.
+                *v = match text.trim().parse::<f64>() {
+                    Ok(n) if str_of(v, "kind") != "Text" => {
+                        serde_json::json!({"kind": "Number", "value": n})
+                    }
+                    _ => serde_json::json!({"kind": "Text", "value": text}),
+                };
+                true
+            }
+            None => false,
+        },
         ValueEdit::ValueDragOutside { location, .. } => match slot_mut(cx, strands, location) {
             Some(v) => {
                 *v = left_behind(&v.clone(), !location.path().is_empty());
