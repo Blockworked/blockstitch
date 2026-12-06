@@ -112,6 +112,7 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                 let v = match ev {
                     CanvasEvent::Edit(e) => serde_json::to_value(e),
                     CanvasEvent::Value(e) => serde_json::to_value(e),
+                    CanvasEvent::Menu(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -256,4 +257,144 @@ fn typing_into_fields_sends_what_qml_sent(cx: &mut TestAppContext) {
         bad.len(),
         bad.join("\n")
     );
+}
+
+#[derive(Deserialize)]
+struct Click {
+    doc: String,
+    origin: (f64, f64),
+    at: (f64, f64),
+    menus: Vec<Opened>,
+    picked: Option<usize>,
+    sent: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+struct Opened {
+    x: f64,
+    y: f64,
+    rows: Vec<Value>,
+}
+
+#[gpui::test]
+fn right_clicks_open_what_qml_opened(cx: &mut TestAppContext) {
+    use blockstitch_view::menus::{HostItem, MenuSetup};
+    let trace: Vec<Click> =
+        serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/menu/trace.json")).unwrap())
+            .unwrap();
+    let host = |id: &str, icon: &str, text: &str, danger: bool| HostItem {
+        id: id.into(),
+        icon: icon.into(),
+        text: text.into(),
+        danger,
+    };
+    let mut bad = vec![];
+    for name in ["basic", "pieces", "custom"] {
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{ROOT}/geometry/{name}.json")).unwrap(),
+        )
+        .unwrap();
+        let mut registry = Registry::default();
+        registry.register_rows(geo.document.rows.clone());
+        registry.register_operators(geo.document.operators.clone());
+        let registry = Rc::new(registry);
+        let mut all = geo.measures.clone();
+        all.extend(geo.scene.measures.iter().cloned());
+        let doc = Document {
+            strands: geo.document.strands.clone(),
+            variables: geo.document.variables.clone(),
+            lists: geo.document.lists.clone(),
+            definitions: geo.document.definitions.clone(),
+        };
+        let clicks: Vec<&Click> = trace.iter().filter(|t| t.doc == name).collect();
+        let fonts = geo.scene.fonts.clone();
+        let origin = clicks[0].origin;
+        let setup = MenuSetup {
+            block_menu: vec![
+                host("run", "play", "Run strand", false),
+                host("forget", "eraser", "Forget", true),
+            ],
+            canvas_menu: vec![host("tidy", "layout-grid", "Tidy up", false)],
+            can_paste: name == "pieces",
+            ..Default::default()
+        };
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            let kit = Rc::new(Kit::new(cx, false, Some(Table::new(&all)), fonts));
+            let mut c = StitchCanvas::new(kit, registry, doc.clone(), (900.0, 560.0), origin, cx);
+            c.set_menu_setup(setup);
+            c
+        });
+        // The QML test window, which keeps a menu inside it.
+        cx.simulate_resize(size(px(1000.0), px(560.0)));
+        let seen = Rc::new(RefCell::new(vec![]));
+        let s = seen.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&view, move |_, ev: &CanvasEvent, _| {
+                if let CanvasEvent::Menu(e) = ev {
+                    let mut v = serde_json::to_value(e).unwrap();
+                    // The trace keeps an instruction's id.
+                    if let Some(i) = v.get_mut("instruction") {
+                        *i = i["id"].clone();
+                    }
+                    s.borrow_mut().push(norm(&v));
+                }
+            })
+            .detach();
+        });
+        let at = |x: f64, y: f64| point(px(x as f32), px(y as f32));
+        let none = Modifiers::none();
+        for t in clicks {
+            cx.update(|_, cx| view.update(cx, |c, _| c.show_origin(t.origin)));
+            seen.borrow_mut().clear();
+            let p = at(t.at.0, t.at.1);
+            cx.simulate_mouse_move(p, None, none);
+            cx.simulate_mouse_down(p, MouseButton::Right, none);
+            cx.simulate_mouse_up(p, MouseButton::Right, none);
+            cx.run_until_parked();
+            let rows: Vec<Value> = cx.update(|_, cx| {
+                view.read(cx)
+                    .open_menu()
+                    .map(|m| {
+                        m.read(cx)
+                            .items
+                            .iter()
+                            .map(|i| {
+                                serde_json::json!({"text": i.text, "iconName": i.icon_name,
+                                    "danger": i.danger, "enabled": i.enabled})
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            });
+            let theirs: Vec<Value> = t.menus.iter().flat_map(|m| m.rows.clone()).collect();
+            if rows != theirs {
+                bad.push(format!(
+                    "{name} {:?} rows\n  qml  {theirs:?}\n  gpui {rows:?}",
+                    t.at
+                ));
+            }
+            if let (Some(k), Some(m)) = (t.picked, t.menus.first()) {
+                // QML's row, where QML stood it: a different placement misses.
+                let row = at(m.x + 110.0, m.y + 5.0 + 34.0 * k as f64 + 17.0);
+                cx.simulate_mouse_move(row, None, none);
+                cx.simulate_click(row, none);
+                cx.run_until_parked();
+                let want: Vec<Value> = t.sent.iter().map(norm).collect();
+                if *seen.borrow() != want {
+                    bad.push(format!(
+                        "{name} {:?} row {k}\n  qml  {want:?}\n  gpui {:?}",
+                        t.at,
+                        seen.borrow()
+                    ));
+                }
+            }
+            if cx.update(|_, cx| view.read(cx).open_menu().is_some()) {
+                cx.simulate_keystrokes("escape");
+                cx.run_until_parked();
+            }
+        }
+    }
+    let n = bad.len();
+    bad.truncate(8);
+    assert!(n == 0, "{n} right clicks differ:\n{}", bad.join("\n"));
 }
