@@ -59,6 +59,10 @@ pub enum Kind {
     Leaf {
         text: String,
         flat: bool,
+        /// It has the keyboard: an accent border.
+        focused: bool,
+        /// A focused text slot's button to the bigger editor.
+        expand: bool,
     },
     Combo {
         text: String,
@@ -1722,12 +1726,23 @@ impl Context<'_> {
             inner.y = centred(h, inner.h);
             return Ok(Node::new(Kind::Summary, w, h).with(vec![inner]));
         }
+        let here = self.here();
+        let editing = self
+            .look
+            .and_then(|l| l.editing.as_ref())
+            .filter(|e| here.as_ref() == Some(&e.at));
+        let text = editing.map_or(text, |e| e.text.clone());
+        let focused = editing.is_some();
+        // Room for the expand button while a text slot is typed into.
+        let expand = focused && is_text;
         let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
-        let w = 36.0_f64.max(600.0_f64.min(cw + 18.0));
+        let w = 36.0_f64.max(600.0_f64.min(cw + 18.0 + if expand { 20.0 } else { 0.0 }));
         Ok(Node::new(
             Kind::Leaf {
                 text,
                 flat: opts.flat_leaf,
+                focused,
+                expand,
             },
             w,
             27.0,

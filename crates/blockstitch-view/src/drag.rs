@@ -81,6 +81,15 @@ pub struct Look {
     pub target: Option<crate::layout::ChipAt>,
     /// A hovered chip.
     pub lit: Option<crate::layout::ChipAt>,
+    /// A one-line field being typed into, and its text so far.
+    pub editing: Option<Editing>,
+}
+
+/// A field with the keyboard (`TextLeaf` with active focus).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Editing {
+    pub at: crate::layout::ChipAt,
+    pub text: String,
 }
 
 /// The attach preview: the dragged block's silhouette where it would land.
