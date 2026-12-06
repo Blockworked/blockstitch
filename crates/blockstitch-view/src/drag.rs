@@ -452,7 +452,13 @@ impl BlockDrag {
             path: &p.path,
             whole,
         };
-        let containers = snap::containers(cx, board.strands, board.origin, Some(source))?;
+        let containers = snap::containers(
+            cx,
+            board.strands,
+            &crate::menus::branches(cx, board),
+            board.origin,
+            Some(source),
+        )?;
         Ok(Some(Self {
             strand: p.strand.clone(),
             path: p.path.clone(),
@@ -478,6 +484,59 @@ impl BlockDrag {
             strand_y: strand.y,
             containers,
         }))
+    }
+
+    /// A fresh block from the palette (`updatePaletteSnap`): no source in
+    /// the canvas, the ghost's own size and silhouette, picked up `offset`
+    /// from its corner. Its `strand` is empty.
+    pub fn palette(
+        cx: &Context,
+        board: &Board,
+        instruction: &Value,
+        ghost: &Node,
+        offset: (f64, f64),
+    ) -> Out<Self> {
+        let ty = str_of(instruction, "type");
+        let surface = match &ghost.kind {
+            Kind::Block { surface, .. } => surface.clone(),
+            _ => p_surface(&Picked {
+                strand: String::new(),
+                path: vec![],
+                x: 0.0,
+                y: 0.0,
+                w: ghost.w,
+                h: ghost.h,
+            }),
+        };
+        Ok(Self {
+            strand: String::new(),
+            path: vec![],
+            tail: 1,
+            whole: false,
+            start: (0.0, 0.0),
+            origin: (-offset.0, -offset.1),
+            d: (0.0, 0.0),
+            width: if ghost.w > 0.0 { ghost.w } else { 200.0 },
+            height: ghost.h,
+            tail_height: if ghost.h > 0.0 { ghost.h } else { 58.0 },
+            ends_cap: cx.is_cap(instruction),
+            connector: cx.registry.connector(ty).to_string(),
+            fixed: cx.registry.is_header(ty),
+            snap: None,
+            source_shrink: 0.0,
+            pickup: vec![],
+            surface,
+            doc_origin: board.origin,
+            strand_x: 0.0,
+            strand_y: 0.0,
+            containers: snap::containers(
+                cx,
+                board.strands,
+                &crate::menus::branches(cx, board),
+                board.origin,
+                None,
+            )?,
+        })
     }
 
     /// The dragged block's top-left now.
@@ -594,7 +653,7 @@ impl BlockDrag {
             .enumerate()
             .skip(last[0].index)
         {
-            if s.id == self.strand && self.dragged(base, i) {
+            if !self.path.is_empty() && s.id == self.strand && self.dragged(base, i) {
                 continue;
             }
             out.insert(str_of(b, "id").to_string(), shift);

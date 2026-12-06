@@ -32,6 +32,19 @@ pub struct Container {
     pub caps: Vec<bool>,
     pub header_first: bool,
     pub accepts: String,
+    /// For a reporter's branch, the blocks the reporter sits in.
+    pub owners: Vec<(String, Vec<Step>)>,
+}
+
+/// A reporter's branch on the canvas (`ValueChip`'s `branchItem`): a list
+/// addressed as its own strand, at view `(x, y)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BranchRef {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub list: Vec<Value>,
+    pub owners: Vec<(String, Vec<Step>)>,
 }
 
 /// The blocks being dragged out of the document, if any.
@@ -165,6 +178,7 @@ impl Measure<'_, '_> {
                     .first()
                     .is_some_and(|b| reg.is_header(str_of(b, "type"))),
             accepts: accepts.into(),
+            owners: vec![],
             base,
             x,
             y,
@@ -211,11 +225,12 @@ impl Measure<'_, '_> {
     }
 }
 
-/// `collectContainers` for strands at canvas `origin`, with `source`'s tail
-/// measured out. Reporter branches aren't containers here yet.
+/// `collectContainers` for strands at canvas `origin`, then reporters'
+/// `branches`, with `source`'s tail measured out.
 pub fn containers(
     cx: &Context,
     strands: &[StrandRef],
+    branches: &[BranchRef],
     origin: (f64, f64),
     source: Option<Source>,
 ) -> Out<Vec<Container>> {
@@ -252,6 +267,21 @@ pub fn containers(
             top += heights[j] - TAB_DEPTH;
         }
     }
+    for b in branches {
+        let mut c = m.container(&b.id, vec![], b.x, b.y, &b.list, "", true)?;
+        c.owners = b.owners.clone();
+        let heights = c.heights.clone();
+        out.push(c);
+        let mut top = b.y;
+        for (i, ins) in b.list.iter().enumerate() {
+            let path = [Step {
+                index: i,
+                slot: None,
+            }];
+            m.children(&b.id, ins, &path, b.x, top, &mut out)?;
+            top += heights[i] - TAB_DEPTH;
+        }
+    }
     Ok(out)
 }
 
@@ -275,6 +305,18 @@ pub fn find_snap(
         if source.is_some_and(|s| s.whole && c.strand == s.strand) {
             continue;
         }
+        // A branch inside the dragged tail goes with it.
+        if let Some(s) = source
+            && c.owners.iter().any(|(strand, path)| {
+                strand == s.strand
+                    && match s.path.split_last() {
+                        Some((last, parent)) => inside_tail(path, parent, last.index),
+                        None => inside_tail(path, &[], 0),
+                    }
+            })
+        {
+            continue;
+        }
         let mut len = c.heights.len();
         if let (Some(s), Some(parent), Some(idx)) = (src, parent, src_idx)
             && !s.whole
@@ -289,7 +331,8 @@ pub fn find_snap(
         if (gx - c.x).abs() > SNAP_THRESHOLD || c.accepts != stack.connector {
             continue;
         }
-        let top = c.base.is_empty();
+        // A reporter's branch takes a header first but never prepends.
+        let top = c.base.is_empty() && c.owners.is_empty();
         let header_first = c.header_first && len > 0;
         let mut y = c.y;
         for idx in 0..=len {
