@@ -55,9 +55,11 @@ MouseArea {
         if (!internal.armed) return;
         internal.armed = false;
         if (!internal.dragging) { if (mouse.button === Qt.LeftButton) area.tapped(); return; }
-        internal.dragging = false;
+        // Map and end while still dragging: a value chip relayouts once it
+        // stops, which would move the drop point and its own slot.
         const p = area.mapToItem(null, mouse.x, mouse.y);
         area.dragEnded(p.x, p.y);
+        internal.dragging = false;
     }
     onCanceled: {
         internal.armed = false;

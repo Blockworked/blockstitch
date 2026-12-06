@@ -161,6 +161,8 @@ pub struct Node {
     pub z: f64,
     /// The value slot this node is the chip of, if any.
     pub slot: Option<Slot>,
+    /// The value a slot's chip shows, which a value drag carries.
+    pub held: Option<Box<Value>>,
     pub children: Vec<Node>,
 }
 
@@ -182,6 +184,7 @@ impl Node {
             h,
             z: 0.0,
             slot: None,
+            held: None,
             children: vec![],
         }
     }
@@ -404,7 +407,9 @@ impl Context<'_> {
         self.trail.borrow_mut().push(Trail::Slot(slot.clone()));
         let chip = self.chip(value, opts);
         self.trail.borrow_mut().pop();
-        Ok(chip?.slot(slot))
+        let mut chip = chip?.slot(slot);
+        chip.held = Some(Box::new(value.clone()));
+        Ok(chip)
     }
 
     fn block_in(&self, ins: &Value) -> Out<Node> {
@@ -1299,10 +1304,14 @@ impl Context<'_> {
         if looked(|l| &l.vacated) {
             // What the slot shows while its value is away: the value it
             // displaced, Number 0 in a nested slot, or an empty box.
-            let restored = value.get("saved").filter(|v| truthy(v)).cloned().or_else(|| {
-                (!here.as_ref().unwrap().path.is_empty())
-                    .then(|| serde_json::json!({"kind": "Number", "value": 0}))
-            });
+            let restored = value
+                .get("saved")
+                .filter(|v| truthy(v))
+                .cloned()
+                .or_else(|| {
+                    (!here.as_ref().unwrap().path.is_empty())
+                        .then(|| serde_json::json!({"kind": "Number", "value": 0}))
+                });
             let blank = Kind::Chip {
                 boolean: false,
                 boxed: restored.is_none(),
@@ -1317,19 +1326,29 @@ impl Context<'_> {
                 return Ok(Node::new(blank, if boolean { 48.0 } else { 36.0 }, 27.0));
             };
             // Laid out one step deeper, so it isn't taken for the vacated chip.
-            self.trail.borrow_mut().push(Trail::Slot(Slot::Arg(usize::MAX)));
-            let inner = self.chip(&v, &ChipOptions {
-                boxed: false,
-                flat_leaf: opts.flat_leaf,
-                leaf_options: opts.leaf_options.clone(),
-                leaf_placeholder: opts.leaf_placeholder.clone(),
-                key_mode: opts.key_mode,
-                active_pick: opts.active_pick.clone(),
-                ..Default::default()
-            });
+            self.trail
+                .borrow_mut()
+                .push(Trail::Slot(Slot::Arg(usize::MAX)));
+            let inner = self.chip(
+                &v,
+                &ChipOptions {
+                    boxed: false,
+                    flat_leaf: opts.flat_leaf,
+                    leaf_options: opts.leaf_options.clone(),
+                    leaf_placeholder: opts.leaf_placeholder.clone(),
+                    key_mode: opts.key_mode,
+                    active_pick: opts.active_pick.clone(),
+                    ..Default::default()
+                },
+            );
             self.trail.borrow_mut().pop();
             let inner = inner?;
             let (w, h) = (inner.w, inner.h);
+            // The real canvas draws nothing for a restored empty boolean
+            // while the ghost is back over its own slot.
+            if str_of(&v, "kind") == "Bool" && edge == Edge::Target {
+                return Ok(Node::new(blank, w, h));
+            }
             return Ok(Node::new(blank, w, h).with(vec![inner]));
         }
 
