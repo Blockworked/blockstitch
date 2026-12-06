@@ -173,16 +173,22 @@ fn paint_items(
                 filled,
                 opacity,
                 name,
+                rotation,
             } => {
                 // The same SVG LucideIcon builds, drawn as a monochrome mask.
                 let svg = format!(
                     "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='{}' stroke='#000' stroke-width='{}' stroke-linecap='round' stroke-linejoin='round'>{}</svg>",
                     if *filled { "#000" } else { "none" },
                     stroke_width,
-                    body
+                    if *rotation == 0.0 {
+                        body.clone()
+                    } else {
+                        format!("<g transform='rotate({rotation} 12 12)'>{body}</g>")
+                    }
                 );
                 let bounds = Bounds::new(p(ox + x, oy + y), size(px(*w as f32), px(*h as f32)));
-                let key: SharedString = format!("icon:{name}:{stroke_width}:{filled}").into();
+                let key: SharedString =
+                    format!("icon:{name}:{stroke_width}:{filled}:{rotation}").into();
                 let _ = window.paint_svg(
                     bounds,
                     key,

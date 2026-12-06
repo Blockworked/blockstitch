@@ -180,6 +180,8 @@ pub struct Combo {
     #[serde(default = "yes")]
     pub enabled: bool,
     pub part_style: bool,
+    /// Its list is showing, which holds it down and turns the chevron.
+    pub open: bool,
     #[serde(flatten)]
     pub state: State,
 }
@@ -212,7 +214,7 @@ const FIELD_TEXT: f64 = 13.0;
 const BASIC_PADDING: f64 = 6.0;
 
 impl Painter<'_> {
-    fn label(
+    pub(crate) fn label(
         &self,
         text: &str,
         size: f64,
@@ -247,7 +249,7 @@ impl Painter<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn glyph(
+    pub(crate) fn glyph(
         &self,
         name: &str,
         x: f64,
@@ -268,6 +270,7 @@ impl Painter<'_> {
             stroke_width: stroke,
             filled,
             opacity: 1.0,
+            rotation: 0.0,
         }
     }
 
@@ -333,7 +336,15 @@ impl Painter<'_> {
         }
     }
 
-    fn paint_button(&self, b: &Button, x: f64, y: f64, w: f64, h: f64, out: &mut Vec<Item>) {
+    pub(crate) fn paint_button(
+        &self,
+        b: &Button,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        out: &mut Vec<Item>,
+    ) {
         let s = &b.state;
         let color = if s.down {
             if b.primary {
@@ -593,7 +604,8 @@ impl Painter<'_> {
     }
 
     fn paint_combo(&self, c: &Combo, x: f64, y: f64, w: f64, h: f64, out: &mut Vec<Item>) {
-        let st = &c.state;
+        let mut st = c.state.clone();
+        st.down |= c.open;
         let color = if c.part_style {
             self.c(if st.hovered && !st.down {
                 "partFieldHover"
@@ -626,7 +638,7 @@ impl Painter<'_> {
             opacity: 1.0,
         });
         let ink = self.c(if c.enabled { "text" } else { "textDim" });
-        out.push(self.glyph(
+        let mut chevron = self.glyph(
             "chevron-down",
             x + w - 15.0 - 9.0,
             y + (h - 15.0) / 2.0,
@@ -634,7 +646,13 @@ impl Painter<'_> {
             ink.clone(),
             2.0,
             false,
-        ));
+        );
+        if let Item::Icon { rotation, .. } = &mut chevron
+            && c.open
+        {
+            *rotation = 180.0;
+        }
+        out.push(chevron);
         let line = self.line(FIELD_TEXT, NORMAL);
         let mut t = self.label(
             c.display_text(),

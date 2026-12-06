@@ -1,0 +1,222 @@
+{
+"mode": "light",
+"which": "page",
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 420,
+"h": 320,
+"color": "#f3f4f6",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 22,
+"y": 95,
+"w": 376,
+"h": 203
+},
+{
+"kind": "clip",
+"x": 22,
+"y": 95,
+"w": 376,
+"h": 203
+},
+{
+"kind": "rect",
+"x": 22,
+"y": 98,
+"w": 38,
+"h": 21,
+"color": "#006fc9",
+"radius": 11,
+"border": "#005eae",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 41,
+"y": 100,
+"w": 17,
+"h": 17,
+"color": "#f4f4f5",
+"radius": 9,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 69,
+"y": 99,
+"w": 75.609375,
+"h": 19,
+"text": "Snap to grid",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 14,
+"weight": 400,
+"italic": false,
+"baseline": 13.765625,
+"hAlign": 1,
+"contentWidth": 75.609375,
+"contentHeight": 19,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 22,
+"y": 135,
+"w": 376,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 22,
+"y": 135,
+"w": 376,
+"h": 34,
+"text": "Untitled",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 45.359375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 22,
+"y": 22,
+"w": 376,
+"h": 29,
+"text": "Settings",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 22,
+"weight": 700,
+"italic": false,
+"baseline": 21.640625,
+"hAlign": 1,
+"contentWidth": 85.65625,
+"contentHeight": 29,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 22,
+"y": 57,
+"w": 376,
+"h": 16,
+"text": "How the canvas looks and behaves.",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 185.9375,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+}
+],
+"fonts": [
+{
+"size": 14,
+"weight": 400,
+"ascent": 13.765625,
+"height": 18.1875,
+"descent": 4.421875
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 22,
+"weight": 700,
+"ascent": 21.640625,
+"height": 28.578125,
+"descent": 6.9375
+},
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+}
+],
+"measures": [
+{
+"kind": "text",
+"text": "Snap to grid",
+"size": 14,
+"weight": 400,
+"w": 75.609375,
+"h": 19
+},
+{
+"kind": "input",
+"text": "Untitled",
+"size": 13,
+"weight": 400,
+"w": 45.359375
+},
+{
+"kind": "text",
+"text": "Settings",
+"size": 22,
+"weight": 700,
+"w": 85.65625,
+"h": 29
+},
+{
+"kind": "text",
+"text": "How the canvas looks and behaves.",
+"size": 12,
+"weight": 400,
+"w": 185.9375,
+"h": 16
+}
+]
+}

@@ -9,6 +9,7 @@ pub mod layout;
 pub mod measure;
 pub mod paint;
 pub mod palette;
+pub mod popups;
 pub mod rows;
 pub mod scene;
 pub mod scroll;

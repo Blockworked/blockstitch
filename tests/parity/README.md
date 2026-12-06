@@ -21,6 +21,7 @@ rasterizing and text, not layout.
 | `canvas.sh` | G2: the GPUI canvas against the QML canvas on the same document, zoomed too, plus the large document's frame times |
 | `fixtures/large/` | 360 strands (basic tiled 12 by 10) for `canvas <fixture> bench` |
 | `Gallery.qml`, `controls.sh`, `fixtures/controls/` | G3: every Stitch control in a spread of states (Basic style), which `blockstitch-view`'s controls test must paint item for item |
+| `Popups.qml`, `popups.sh`, `fixtures/popups/` | G3: the combo list, a menu, a dialog and a page, each open, which `blockstitch-view`'s popups test must paint item for item |
 | `gallery.sh` | G3: `blockstitch-gpui`'s live controls (`bin/gallery`) screenshotted against `Gallery.qml`, dark and light at 1x and 2x |
 | `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
 
