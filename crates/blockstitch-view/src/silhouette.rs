@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 /// What `BlockSurface` is given: its shape and, for a wrap block, its bars and mouths.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Surface {
     pub shape: String,
@@ -200,7 +200,7 @@ pub fn outline(s: &Surface) -> Vec<Cmd> {
 }
 
 /// JavaScript's `Math.round(v * 100) / 100`, printed the way JS prints numbers.
-fn js(v: f64) -> String {
+pub fn js(v: f64) -> String {
     let rounded = (v * 100.0 + 0.5).floor() / 100.0;
     let text = format!("{rounded}");
     if text == "-0" { "0".into() } else { text }

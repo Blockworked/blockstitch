@@ -5,14 +5,15 @@
 // pixel for pixel without depending on either side's layout.
 
 function kindOf(item) {
-    const s = String(item);
+    // By what an item can do rather than its type name: a QML type built on
+    // a Rectangle, Text or Shape (BoxLeaf, BooleanSlot) names itself.
     if (item.outlinePath !== undefined && item.mouthHeights !== undefined) return "surface";
     if (item.name !== undefined && item.strokeWidth !== undefined && item.filled !== undefined && item.bodyFor) return "icon";
-    if (s.startsWith("QQuickRectangle")) return "rect";
-    if (s.startsWith("QQuickText(") || s.startsWith("QQuickText_")) return "text";
+    if (item.border !== undefined && item.border.width !== undefined && item.radius !== undefined) return "rect";
     if (item.cursorPosition !== undefined && item.selectedText !== undefined && item.font !== undefined) return "input";
-    if (s.startsWith("QQuickShape")) return "shape";
-    if (s.startsWith("QQuickImage")) return "image";
+    if (item.elide !== undefined && item.baselineOffset !== undefined && item.textFormat !== undefined) return "text";
+    if (item.preferredRendererType !== undefined && item.containsMode !== undefined) return "shape";
+    if (item.fillMode !== undefined && item.sourceSize !== undefined && item.mipmap !== undefined) return "image";
     return "";
 }
 
@@ -25,10 +26,10 @@ function textItem(item, p, opacity) {
     return { kind: "text", x: p.x, y: p.y, w: item.width, h: item.height, text: item.text, color: col(item.color),
         opacity: opacity, family: f.family, size: f.pixelSize > 0 ? f.pixelSize : f.pointSize * 96 / 72,
         weight: weightOf(f), italic: !!f.italic, baseline: item.baselineOffset,
-        hAlign: item.horizontalAlignment, contentWidth: item.contentWidth, leftPadding: item.leftPadding || 0 };
+        hAlign: item.horizontalAlignment, contentWidth: item.contentWidth, contentHeight: item.contentHeight, leftPadding: item.leftPadding || 0 };
 }
 
-function scene(root, win) {
+function scene(root, win, starts) {
     const out = [];
     function walk(item, opacity) {
         if (!item || !item.visible) return;
@@ -55,9 +56,13 @@ function scene(root, win) {
                 filled: item.filled, opacity: opacity });
             return;
         } else if (kind === "rect") {
-            if (item.color.a > 0 || (item.border.width > 0 && item.border.color.a > 0))
+            if (item.color.a > 0 || (item.border.width > 0 && item.border.color.a > 0)) {
+                // An unset border reads as 1 px black but isn't drawn; no theme border is black.
+                const unset = String(item.border.color) === "#000000";
                 out.push({ kind: "rect", x: p.x, y: p.y, w: item.width, h: item.height, color: col(item.color),
-                    radius: item.radius, border: col(item.border.color), borderWidth: item.border.width, opacity: opacity });
+                    radius: item.radius, border: unset ? null : col(item.border.color), borderWidth: unset ? 0 : item.border.width,
+                    opacity: opacity });
+            }
         } else if (kind === "text") {
             if (item.text.length) out.push(textItem(item, p, opacity));
         } else if (kind === "input") {
@@ -92,9 +97,43 @@ function scene(root, win) {
         for (const k of kids) if (k.c.z >= 0 || !kind) walk(k.c, opacity);
         if (item.clip) out.push({ kind: "unclip" });
     }
-    walk(root, 1);
+    if (starts) for (const s of starts) walk(s, 1);
+    else walk(root, 1);
     return { width: win.width, height: win.height, dpr: win.screen ? win.screen.devicePixelRatio : 1,
         background: col(win.color), items: out };
+}
+
+// What the strands alone paint, in scene coordinates, plus the font
+// metrics behind every text baseline in it.
+function strandScene(root, win) {
+    const starts = [];
+    (function find(item) {
+        if (!item || !item.visible) return;
+        if (item.sid !== undefined && item.blockList !== undefined) { starts.push(item); return; }
+        for (let i = 0; i < item.children.length; ++i) find(item.children[i]);
+    })(root);
+    const s = scene(root, win, starts);
+    const fonts = [], seen = {};
+    const fm = Qt.createQmlObject("import QtQuick; FontMetrics {}", root);
+    for (const it of s.items) {
+        if (it.kind !== "text") continue;
+        const key = it.size + "/" + it.weight;
+        if (seen[key]) continue;
+        seen[key] = true;
+        fm.font.pixelSize = it.size;
+        fm.font.weight = it.weight;
+        fonts.push({ size: it.size, weight: it.weight, ascent: fm.ascent, height: fm.height, descent: fm.descent });
+    }
+    fm.destroy();
+    // How Qt measured every painted string, for texts the geometry skips.
+    const measures = [], had = {};
+    for (const it of s.items) {
+        if (it.kind !== "text" || it.input) continue;
+        const m = { kind: "text", text: it.text, size: it.size, weight: it.weight, w: it.contentWidth, h: it.contentHeight };
+        const key = JSON.stringify(m);
+        if (!had[key]) { had[key] = true; measures.push(m); }
+    }
+    return { items: s.items, fonts: fonts, measures: measures };
 }
 
 // The layout the Rust engine reproduces: every block, mouth, value chip,

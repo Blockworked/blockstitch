@@ -2,10 +2,13 @@
 //! block silhouettes, layout, snapping and drag rules. No UI toolkit, and it
 //! builds for wasm, so the QML canvas, the GPUI canvas and the website share it.
 
+pub mod icons;
 pub mod layout;
 pub mod measure;
+pub mod paint;
 pub mod palette;
 pub mod rows;
+pub mod scene;
 pub mod scroll;
 pub mod silhouette;
 pub mod snap;

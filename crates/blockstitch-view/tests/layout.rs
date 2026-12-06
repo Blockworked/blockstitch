@@ -70,7 +70,7 @@ fn boxes(strand: &Node) -> Vec<Rect> {
         let mut surface = None;
         let (ty, id, name, text) = match &n.kind {
             Kind::Block { id, .. } => ("InstructionBlock", Some(id.clone()), None, None),
-            Kind::Surface { surface: s } => {
+            Kind::Surface { surface: s, .. } => {
                 surface = Some(s.clone());
                 ("BlockSurface", None, None, None)
             }
@@ -144,6 +144,7 @@ fn check(path: &std::path::Path) -> Result<(), String> {
         lists: &dump.document.lists,
         dicts: &[],
         definitions: &dump.document.definitions,
+        origin: Default::default(),
     };
 
     // Strands sit at their document position plus the canvas's pan, which is

@@ -42,6 +42,10 @@ pub enum Kind {
         boolean: bool,
         boxed: bool,
         flat: bool,
+        /// A custom reporter call: its color (or None for the accent).
+        call: Option<Option<String>>,
+        /// It holds branches, so it draws as a big rounded box.
+        branches: bool,
     },
     Leaf {
         text: String,
@@ -80,9 +84,11 @@ pub enum Kind {
     },
     /// The text boxes under a block's row.
     Boxes,
-    /// A `BlockSurface`: a block's silhouette, or a preview's.
+    /// A `BlockSurface`: a block's silhouette, or a preview's. `fill` names
+    /// the theme color when it isn't its block's.
     Surface {
         surface: Surface,
+        fill: Option<&'static str>,
     },
     /// One group of a definition header's pieces; a component's is boxed.
     DefinitionGroup {
@@ -91,13 +97,35 @@ pub enum Kind {
     Icon {
         name: String,
         size: f64,
+        tone: Tone,
     },
+    /// A reporter definition's preview shell: a pill, or a hexagon for a
+    /// boolean, edged in the definition's color.
+    Pill {
+        boolean: bool,
+        edge: Tone,
+    },
+    /// A QML Text: `top` is its top padding, and `centre` centres its line
+    /// in a height set from outside.
     Text {
         text: String,
         size: f64,
         weight: u16,
-        dim: bool,
+        tone: Tone,
+        top: f64,
+        centre: bool,
     },
+}
+
+/// Which theme color text or an icon takes.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Tone {
+    #[default]
+    Text,
+    Dim,
+    Accent,
+    /// A color given as text (a custom block's own).
+    Color(String),
 }
 
 /// A laid-out item; `x`/`y` are relative to its parent, as in QML.
@@ -226,6 +254,9 @@ pub struct Context<'a> {
     pub dicts: &'a [String],
     /// The custom block definitions, as the canvas gets them.
     pub definitions: &'a [Value],
+    /// The definition whose parameters the strand being laid out reads
+    /// (`BlockCanvas.parameterOrigin`): its header's.
+    pub origin: std::cell::RefCell<Option<String>>,
 }
 
 /// What a variable dropdown offers when there are none.
@@ -239,7 +270,9 @@ impl Context<'_> {
                 text: text.into(),
                 size,
                 weight,
-                dim: false,
+                tone: Tone::Text,
+                top: 0.0,
+                centre: false,
             },
             w,
             h,
@@ -251,6 +284,7 @@ impl Context<'_> {
             Kind::Icon {
                 name: name.into(),
                 size,
+                tone: Tone::Text,
             },
             size,
             size,
@@ -259,11 +293,17 @@ impl Context<'_> {
 
     /// One strand at `(x, y)`: its blocks stacked, each tab over the next.
     pub fn strand(&self, id: &str, x: f64, y: f64, blocks: &[Value]) -> Out<Node> {
+        let header = blocks
+            .first()
+            .filter(|b| str_of(b, "type") == "BlockHeader")
+            .map(|b| str_of(b, "block_id").to_string());
+        let outer = self.origin.replace(header);
         let blocks = blocks
             .iter()
             .map(|b| self.block(b))
-            .collect::<Out<Vec<_>>>()?;
-        let mut col = column(STACK_SPACING, blocks);
+            .collect::<Out<Vec<_>>>();
+        self.origin.replace(outer);
+        let mut col = column(STACK_SPACING, blocks?);
         col.kind = Kind::Strand { id: id.into() };
         Ok(col.at(x, y))
     }
@@ -293,10 +333,19 @@ impl Context<'_> {
             .and_then(|d| d.get("icon"))
             .and_then(Value::as_str)
             .filter(|i| !i.is_empty());
-        let icon = (
-            self.icon(icon_name.unwrap_or_else(|| reg.icon_for(ty)), 16.0),
-            Anchor::Centre,
-        );
+        let icon = self.icon(icon_name.unwrap_or_else(|| reg.icon_for(ty)), 16.0);
+        // InstructionBlock: a custom block's own color, else the accent on headers.
+        let custom_color = def
+            .and_then(|d| d.get("color"))
+            .and_then(Value::as_str)
+            .filter(|c| !c.is_empty());
+        let tone = match (custom, custom_color) {
+            (true, Some(c)) => Tone::Color(c.into()),
+            (true, None) => Tone::Accent,
+            _ if ty == "RunBranch" || (header && !wrap) => Tone::Accent,
+            _ => Tone::Text,
+        };
+        let icon = (toned(icon, tone.clone()), Anchor::Centre);
         let id = ins.get("id").map(value_text).unwrap_or_default();
         let blk = &BlockInfo {
             ins,
@@ -347,7 +396,7 @@ impl Context<'_> {
             let mut children = vec![];
             if let Some(pv) = &branch_header {
                 let (preview, outer_w, outer_h, pad_x, pad_y) =
-                    self.branch_preview(pv, fields.w)?;
+                    self.branch_preview(pv, fields.w, &tone)?;
                 w = w.max(outer_w + 28.0);
                 h = PV_TOP + outer_h + 8.0 + TAB_DEPTH;
                 fx = 32.0 + pad_x;
@@ -365,8 +414,9 @@ impl Context<'_> {
                     } = p
                     {
                         let mut caption = self.text(label, BLOCK_TEXT - 1.0, NORMAL);
-                        if let Kind::Text { dim, .. } = &mut caption.kind {
-                            *dim = true;
+                        if let Kind::Text { tone, top, .. } = &mut caption.kind {
+                            *tone = Tone::Dim;
+                            *top = 6.0;
                         }
                         caption.w = self
                             .measure
@@ -397,6 +447,7 @@ impl Context<'_> {
                 Node::new(
                     Kind::Surface {
                         surface: surface.clone(),
+                        fill: None,
                     },
                     w,
                     h,
@@ -476,6 +527,7 @@ impl Context<'_> {
             Node::new(
                 Kind::Surface {
                     surface: surface.clone(),
+                    fill: None,
                 },
                 w,
                 h,
@@ -674,7 +726,12 @@ impl Context<'_> {
     }
 
     /// `BranchHeaderPreview`: the preview node, its outer size and padding.
-    fn branch_preview(&self, pv: &BranchHeader, fields_w: f64) -> Out<(Node, f64, f64, f64, f64)> {
+    fn branch_preview(
+        &self,
+        pv: &BranchHeader,
+        fields_w: f64,
+        tone: &Tone,
+    ) -> Out<(Node, f64, f64, f64, f64)> {
         let reporter = pv.shape == "ReturnsValue" || pv.shape == "ReturnsBool";
         let boolean = pv.shape == "ReturnsBool";
         let no_tab = reporter || pv.shape == "Ending";
@@ -694,7 +751,10 @@ impl Context<'_> {
         let mut pieces = vec![];
         let mut piece_max = 0.0_f64;
         for (i, (name, _)) in pv.branches.iter().enumerate() {
-            let icon = (self.icon("git-branch", 16.0), Anchor::Centre);
+            let icon = (
+                toned(self.icon("git-branch", 16.0), tone.clone()),
+                Anchor::Centre,
+            );
             let label = (self.text(name, BLOCK_TEXT, DEMI_BOLD), Anchor::Centre);
             let r = row(6.0, vec![icon, label]);
             let pw = 150.0_f64.max(r.w + 28.0);
@@ -714,7 +774,14 @@ impl Context<'_> {
                 Node::new(Kind::Group, pw, PV_MOUTH + TAB_DEPTH)
                     .at(SPINE, y)
                     .with(vec![
-                        Node::new(Kind::Surface { surface }, pw, PV_MOUTH + TAB_DEPTH),
+                        Node::new(
+                            Kind::Surface {
+                                surface,
+                                fill: Some("panelRaised"),
+                            },
+                            pw,
+                            PV_MOUTH + TAB_DEPTH,
+                        ),
                         r.at(14.0, ry),
                     ]),
             );
@@ -732,7 +799,14 @@ impl Context<'_> {
         );
         shell.head_notch = !reporter;
         shell.head_height = PV_HEAD;
-        let mut inner = vec![Node::new(Kind::Surface { surface: shell }, width, height)];
+        let mut inner = vec![Node::new(
+            Kind::Surface {
+                surface: shell,
+                fill: None,
+            },
+            width,
+            height,
+        )];
         for (i, (_, sep)) in pv.branches.iter().enumerate() {
             if i + 1 < pv.branches.len() && !sep.is_empty() {
                 let t = self.text(sep, BLOCK_TEXT, NORMAL);
@@ -744,7 +818,15 @@ impl Context<'_> {
             }
         }
         inner.extend(pieces);
-        let node = Node::new(Kind::Group, outer_w, outer_h)
+        let outer = if reporter {
+            Kind::Pill {
+                boolean,
+                edge: tone.clone(),
+            }
+        } else {
+            Kind::Group
+        };
+        let node = Node::new(outer, outer_w, outer_h)
             .at(14.0, PV_TOP)
             .with(vec![
                 Node::new(Kind::Group, width, height)
@@ -857,12 +939,12 @@ impl Context<'_> {
                 Node::new(Kind::Capsule, w, h).with(vec![inner])
             }
             Item::Add => {
-                let icon = self.icon("plus", 13.0);
+                let icon = toned(self.icon("plus", 13.0), Tone::Dim);
                 let c = centred(22.0, 13.0);
                 Node::new(Kind::AddComponent, 22.0, 22.0).with(vec![icon.at(c, c)])
             }
             Item::Remove => {
-                let icon = self.icon("x", 12.0);
+                let icon = toned(self.icon("x", 12.0), Tone::Dim);
                 Node::new(Kind::RemoveComponent, 24.0, 22.0).with(vec![
                     icon.at(centred(24.0, 12.0) + 3.0, centred(22.0, 12.0)),
                 ])
@@ -879,9 +961,7 @@ impl Context<'_> {
                 } else {
                     (BLOCK_TEXT, NORMAL)
                 };
-                let mut t = self.text(text, size, weight);
-                t.h = 30.0;
-                Ok(t)
+                Ok(tall(self.text(text, size, weight), 30.0))
             }
             Piece::Value {
                 key,
@@ -933,8 +1013,8 @@ impl Context<'_> {
                 let chip = self.chip(&value, &opts)?;
                 let Some(unit) = unit else { return Ok(chip) };
                 let mut label = self.text(unit, BLOCK_TEXT, NORMAL);
-                if let Kind::Text { dim, .. } = &mut label.kind {
-                    *dim = true;
+                if let Kind::Text { tone, .. } = &mut label.kind {
+                    *tone = Tone::Dim;
                 }
                 let h = 27.0_f64.max(chip.h + 4.0);
                 let w = label.w + chip.w + 21.0;
@@ -1051,13 +1131,32 @@ impl Context<'_> {
             || (kind == "Op" && reg.is_bool_op(str_of(value, "op")))
             || call_def.is_some_and(|d| str_of(d, "shape") == "ReturnsBool");
         let is_ref = matches!(kind, "Op" | "Var" | "Param" | "Call");
+        let call_color = call_def
+            .and_then(|d| d.get("color"))
+            .and_then(Value::as_str)
+            .filter(|c| !c.is_empty())
+            .map(String::from);
         let show_box = opts.boxed || is_ref || boolean;
         let word = |t: &str, weight| (self.text(t, BLOCK_TEXT, weight), Anchor::Centre);
 
         let mut items = vec![];
         match kind {
             "Number" | "Text" => items.push((self.leaf(value, opts)?, Anchor::Centre)),
-            "Var" | "Param" => items.push(word(str_of(value, "name"), DEMI_BOLD)),
+            "Var" | "Param" => {
+                let mut name = self.text(str_of(value, "name"), BLOCK_TEXT, DEMI_BOLD);
+                // ValueChip.referenceColor: a parameter takes its definition's color.
+                let origin = self.origin.borrow();
+                let color = (kind == "Param")
+                    .then(|| origin.as_deref().and_then(|o| self.definition(o)))
+                    .flatten()
+                    .and_then(|d| d.get("color"))
+                    .and_then(Value::as_str)
+                    .filter(|c| !c.is_empty());
+                if let Kind::Text { tone, .. } = &mut name.kind {
+                    *tone = color.map_or(Tone::Accent, |c| Tone::Color(c.into()));
+                }
+                items.push((name, Anchor::Centre));
+            }
             "Bool" => {}
             "Call" => match call_def {
                 Some(def) => {
@@ -1066,7 +1165,8 @@ impl Context<'_> {
                         .and_then(Value::as_str)
                         .filter(|i| !i.is_empty())
                         .unwrap_or("blocks");
-                    items.push((self.icon(icon, 14.0), Anchor::Centre));
+                    let tone = call_color.clone().map_or(Tone::Accent, Tone::Color);
+                    items.push((toned(self.icon(icon, 14.0), tone), Anchor::Centre));
                     for piece in self.call_pieces(value, def)? {
                         items.push((piece, Anchor::Centre));
                     }
@@ -1152,6 +1252,8 @@ impl Context<'_> {
             boolean,
             boxed: show_box,
             flat: opts.flat_leaf,
+            call: (kind == "Call").then(|| call_color.clone()),
+            branches: !branches.is_empty(),
         };
         if branches.is_empty() {
             let pad = if boolean {
@@ -1209,7 +1311,14 @@ impl Context<'_> {
         );
         shell.head_notch = false;
         shell.head_height = head;
-        let mut body = vec![Node::new(Kind::Surface { surface: shell }, width, height)];
+        let mut body = vec![Node::new(
+            Kind::Surface {
+                surface: shell,
+                fill: None,
+            },
+            width,
+            height,
+        )];
         let heights: Vec<f64> = mouths.iter().map(|m| m.1).collect();
         for (k, (col, h, _)) in mouths.into_iter().enumerate() {
             body.push(
@@ -1381,8 +1490,8 @@ impl Context<'_> {
                 format!("+{} lines", lines - 1)
             };
             let mut label = self.text(&badge_text, 10.0, NORMAL);
-            if let Kind::Text { dim, .. } = &mut label.kind {
-                *dim = true;
+            if let Kind::Text { tone, .. } = &mut label.kind {
+                *tone = Tone::Dim;
             }
             let (bw, bh) = (label.w + 10.0, 17.0);
             let (lx, ly) = (centred(bw, label.w), centred(bh, label.h));
@@ -1730,6 +1839,23 @@ fn surface(
         part_tab,
         part_mouths,
     }
+}
+
+/// An icon or text in another theme color.
+fn toned(mut n: Node, to: Tone) -> Node {
+    if let Kind::Icon { tone, .. } | Kind::Text { tone, .. } = &mut n.kind {
+        *tone = to;
+    }
+    n
+}
+
+/// A text given a height of its own, its line centred in it.
+fn tall(mut t: Node, h: f64) -> Node {
+    t.h = h;
+    if let Kind::Text { centre, .. } = &mut t.kind {
+        *centre = true;
+    }
+    t
 }
 
 pub(crate) fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
