@@ -73,6 +73,8 @@ pub struct MouthLook {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Look {
     pub mouths: HashMap<(String, usize), MouthLook>,
+    /// Wrap blocks shown at another width than their own, while it eases.
+    pub widths: HashMap<String, f64>,
 }
 
 /// The attach preview: the dragged block's silhouette where it would land.
@@ -281,6 +283,20 @@ fn p_surface(p: &Picked) -> Surface {
         flat_ends: vec![],
         part_tab: false,
         part_mouths: vec![],
+    }
+}
+
+/// Moves every block down by what `shift` shows for it.
+fn shift_blocks(
+    node: &mut Node,
+    targets: &HashMap<String, f64>,
+    shift: &mut dyn FnMut(&str, f64) -> f64,
+) {
+    if let Kind::Block { id, .. } = &node.kind {
+        node.y += shift(id, targets.get(id).copied().unwrap_or(0.0));
+    }
+    for c in &mut node.children {
+        shift_blocks(c, targets, shift);
     }
 }
 
@@ -541,7 +557,43 @@ impl BlockDrag {
     /// Lays the canvas out as it looks now: mouths opened and closed, rows
     /// after the snap moved down, the tail under the pointer and outlined.
     pub fn frame(&self, cx: &Context, board: &Board) -> Out<Frame> {
-        let look = self.look(cx, board);
+        self.frame_with(cx, board, &self.look(cx, board), &mut |_, t| t)
+    }
+
+    /// How far each block after the snap point moves down, by id.
+    pub fn shifts(&self, cx: &Context, board: &Board) -> HashMap<String, f64> {
+        let mut out = HashMap::new();
+        let Some(snap) = &self.snap else {
+            return out;
+        };
+        let Some(s) = board.strand(&snap.target) else {
+            return out;
+        };
+        let (base, last) = snap.path.split_at(snap.path.len() - 1);
+        let shift = self.gap(snap).0;
+        for (i, b) in list_for(cx, s.blocks, base)
+            .iter()
+            .enumerate()
+            .skip(last[0].index)
+        {
+            if s.id == self.strand && self.dragged(base, i) {
+                continue;
+            }
+            out.insert(str_of(b, "id").to_string(), shift);
+        }
+        out
+    }
+
+    /// `frame` laid out with `look`, and each block's shift as `shift`
+    /// shows it (id, target): how a frontend eases the gap.
+    pub fn frame_with(
+        &self,
+        cx: &Context,
+        board: &Board,
+        look: &Look,
+        shift: &mut dyn FnMut(&str, f64) -> f64,
+    ) -> Out<Frame> {
+        let targets = self.shifts(cx, board);
         let cx = Context {
             registry: cx.registry,
             measure: cx.measure,
@@ -550,30 +602,13 @@ impl BlockDrag {
             dicts: cx.dicts,
             definitions: cx.definitions,
             origin: Default::default(),
-            look: Some(&look),
+            look: Some(look),
         };
         let mut below = vec![];
         let mut above = None;
         for s in board.strands {
             let mut node = cx.strand(s.id, s.x + board.origin.0, s.y + board.origin.1, s.blocks)?;
-            if let Some(snap) = &self.snap
-                && snap.target == s.id
-            {
-                let (base, last) = snap.path.split_at(snap.path.len() - 1);
-                let shift = self.gap(snap).0;
-                for (i, b) in list_for(&cx, s.blocks, base)
-                    .iter()
-                    .enumerate()
-                    .skip(last[0].index)
-                {
-                    if s.id == self.strand && self.dragged(base, i) {
-                        continue;
-                    }
-                    place(&mut node, 0.0, 0.0, str_of(b, "id"), &mut |n, _, _| {
-                        n.y += shift
-                    });
-                }
-            }
+            shift_blocks(&mut node, &targets, shift);
             if s.id == self.strand {
                 // The blocks holding the tail sit over their later siblings.
                 for k in 1..self.path.len() {
