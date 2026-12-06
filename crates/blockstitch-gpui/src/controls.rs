@@ -120,9 +120,10 @@ impl TextMeasure for Measure {
         // A recorded text wraps where Qt wrapped it, and one never recorded
         // wrapping by GPUI's widths.
         match &self.table {
-            Some(t) if t.lookup("input", text, size, weight).is_some() => {
+            Some(t) if t.breaks(text, size, weight).is_some() => {
                 t.breaks(text, size, weight).unwrap_or_default()
             }
+            Some(t) if t.lookup("input", text, size, weight).is_some() => vec![],
             _ => self.wrap_by_width(text, size, weight, width),
         }
     }

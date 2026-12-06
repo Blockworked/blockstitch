@@ -111,24 +111,18 @@ pub enum AreaKey {
     Newline,
 }
 
-#[derive(Debug, Clone, Default)]
+/// What a text area keeps beyond its line edit: the x Up and Down hold to,
+/// from the first of a run of them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Area {
-    pub edit: LineEdit,
-    /// The x Up and Down keep to, from the first of a run of them.
     goal: Option<f64>,
 }
 
 impl Area {
-    pub fn new(text: &str) -> Self {
-        Area {
-            edit: LineEdit::new(text),
-            goal: None,
-        }
-    }
-
     /// A click on `line` at `x`.
     pub fn press(
         &mut self,
+        edit: &mut LineEdit,
         lines: &Lines,
         line: usize,
         x: f64,
@@ -137,11 +131,18 @@ impl Area {
     ) {
         let line = line.min(lines.count() - 1);
         self.goal = None;
-        self.edit.move_cursor(lines.at_x(line, x, width), mark);
+        edit.move_cursor(lines.at_x(line, x, width), mark);
     }
 
-    pub fn key(&mut self, key: AreaKey, shift: bool, lines: &Lines, width: &dyn Fn(&str) -> f64) {
-        let c = self.edit.cursor().min(self.edit.len());
+    pub fn key(
+        &mut self,
+        edit: &mut LineEdit,
+        key: AreaKey,
+        shift: bool,
+        lines: &Lines,
+        width: &dyn Fn(&str) -> f64,
+    ) {
+        let c = edit.cursor().min(edit.len());
         let line = lines.line_of(c);
         match key {
             AreaKey::Up | AreaKey::Down => {
@@ -155,24 +156,29 @@ impl Area {
                     Some(lines.at_x(line + 1, x, width))
                 } else {
                     // Down on the last line goes to the end.
-                    Some(self.edit.len())
+                    Some(edit.len())
                 };
                 if let Some(to) = to {
-                    self.edit.move_cursor(to, shift);
+                    edit.move_cursor(to, shift);
                 }
                 return;
             }
-            AreaKey::Line(Key::Home) => self.edit.move_cursor(lines.start(line), shift),
-            AreaKey::Line(Key::End) => self.edit.move_cursor(lines.end(line), shift),
-            AreaKey::Start => self.edit.move_cursor(0, shift),
-            AreaKey::End => self.edit.move_cursor(self.edit.len(), shift),
+            AreaKey::Line(Key::Home) => edit.move_cursor(lines.start(line), shift),
+            AreaKey::Line(Key::End) => edit.move_cursor(lines.end(line), shift),
+            AreaKey::Start => edit.move_cursor(0, shift),
+            AreaKey::End => edit.move_cursor(edit.len(), shift),
             AreaKey::Newline => {
-                if !self.edit.read_only {
-                    self.edit.insert("\n");
+                if !edit.read_only {
+                    edit.insert("\n");
                 }
             }
-            AreaKey::Line(k) => self.edit.key(k, shift),
+            AreaKey::Line(k) => edit.key(k, shift),
         }
+        self.goal = None;
+    }
+
+    /// Anything but Up and Down lets go of the remembered x.
+    pub fn forget(&mut self) {
         self.goal = None;
     }
 }

@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
+use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
@@ -36,7 +37,7 @@ use serde_json::Value;
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
-use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
+use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 
 /// Room around the document, in world pixels, like the QML canvas pads it.
 pub const WORLD_PAD: f64 = 2000.0;
@@ -91,13 +92,46 @@ struct Held {
     at: (f64, f64),
 }
 
-/// A one-line value field being typed into.
+/// A value field or a comment's text being typed into.
 struct Typing {
-    leaf: LeafAt,
+    target: Writes,
     field: FieldState,
     /// Where the field is laid out now, in world pixels.
     rect: Option<(f64, f64, f64, f64)>,
+    /// Up and Down's remembered x, in a text box or a comment.
+    area: Area,
 }
+
+/// A box in view or world pixels.
+type Rect = (f64, f64, f64, f64);
+
+/// What typing edits.
+enum Writes {
+    Leaf(LeafAt),
+    /// A comment's text, and what it held before.
+    Comment {
+        id: String,
+        text: String,
+    },
+}
+
+impl Typing {
+    fn multiline(&self) -> bool {
+        match &self.target {
+            Writes::Leaf(l) => l.multiline,
+            Writes::Comment { .. } => true,
+        }
+    }
+}
+
+/// A text box's and a comment's text: size, wrap width and inset from the
+/// box (`BoxLeaf`'s TextEdit at 7, 6 in a Flickable inset by 1; the
+/// comment's TextArea padding).
+const BOX_TEXT: f64 = 13.0;
+const BOX_INSET: (f64, f64) = (8.0, 7.0);
+const NOTE_TEXT: f64 = 12.0;
+const NOTE_INSET: (f64, f64) = (11.0, 7.0);
+const NOTE_WRAP: f64 = comments::CARD_WIDTH - 18.0;
 
 /// The value fields' text size and padding (`TextLeaf`).
 const LEAF_TEXT: f64 = 13.0;
@@ -438,9 +472,12 @@ impl StitchCanvas {
         let look = Look {
             lit: self.hovered_chip.clone(),
             target: self.palette.as_ref().and_then(|p| p.target_at.clone()),
-            editing: self.typing.as_ref().map(|t| Editing {
-                at: t.leaf.at.clone(),
-                text: t.field.display(),
+            editing: self.typing.as_ref().and_then(|t| match &t.target {
+                Writes::Leaf(l) => Some(Editing {
+                    at: l.at.clone(),
+                    text: t.field.display(),
+                }),
+                Writes::Comment { .. } => None,
             }),
             ..Default::default()
         };
@@ -475,11 +512,15 @@ impl StitchCanvas {
         self.view.content_width = world.0;
         self.view.content_height = world.1;
         self.zoom.world = Some(world);
-        if let Some(t) = &mut self.typing {
+        if let Some(t) = &mut self.typing
+            && let Writes::Leaf(_) = t.target
+        {
             t.rect = None;
             for s in &strands {
                 s.node.walk(0.0, 0.0, &mut |n, x, y| {
-                    if let Kind::Leaf { focused: true, .. } = n.kind {
+                    if let Kind::Leaf { focused: true, .. } | Kind::BoxLeaf { focused: true, .. } =
+                        n.kind
+                    {
                         t.rect = Some((x, y, n.w, n.h));
                     }
                 });
@@ -498,6 +539,11 @@ impl StitchCanvas {
             ..kit.painter()
         };
         let layout = self.layout();
+        // The comment being typed into sizes to its live text, which it draws itself.
+        let writing = self.typing.as_ref().and_then(|t| match &t.target {
+            Writes::Comment { id, .. } => Some((id.clone(), t.field.display())),
+            Writes::Leaf(_) => None,
+        });
         let shown: Vec<Comment> = self
             .doc
             .comments
@@ -506,6 +552,9 @@ impl StitchCanvas {
                 let mut c = c.clone();
                 if let Some(d) = self.comment_drag.as_ref().filter(|d| d.id == c.id) {
                     (c.x, c.y) = d.at();
+                }
+                if let Some((_, text)) = writing.as_ref().filter(|(id, _)| *id == c.id) {
+                    c.text = text.clone();
                 }
                 c
             })
@@ -528,9 +577,22 @@ impl StitchCanvas {
         let connectors = comments::connectors(&painter, &cards, &nodes);
         let mut items = vec![];
         for (card, c) in &cards {
-            comments::paint_card(&layout, &painter, card, c, &mut items);
+            if writing.as_ref().is_some_and(|(id, _)| *id == c.id) {
+                let blank = Comment {
+                    text: String::new(),
+                    ..(*c).clone()
+                };
+                comments::paint_card(&layout, &painter, card, &blank, &mut items);
+            } else {
+                comments::paint_card(&layout, &painter, card, c, &mut items);
+            }
         }
-        let cards = cards.into_iter().map(|(c, _)| c).collect();
+        let cards: Vec<Card> = cards.into_iter().map(|(c, _)| c).collect();
+        if let Some(t) = &mut self.typing
+            && let Writes::Comment { id, .. } = &t.target
+        {
+            t.rect = cards.iter().find(|c| &c.id == id).and_then(|c| c.body);
+        }
         self.cards = cards;
         self.card_items = items;
         self.connector_items = connectors;
@@ -585,6 +647,14 @@ impl StitchCanvas {
 
     /// The text position nearest view point `at` in the field being typed into.
     fn leaf_position(&self, at: (f64, f64), window: &mut Window) -> usize {
+        if let Some((lines, origin, size)) = self.area_lines() {
+            let (x, y) = self.world(at);
+            let lh = self.kit.painter().line(size, NORMAL);
+            let line = (((y - origin.1) / lh).floor().max(0.0) as usize).min(lines.count() - 1);
+            let measure = self.kit.painter();
+            let width = |s: &str| measure.measure.advance(s, size, NORMAL);
+            return lines.at_x(line, x - origin.0, &width);
+        }
         let Some(t) = &self.typing else { return 0 };
         let Some((x, ..)) = t.rect else { return 0 };
         let text = t.field.display();
@@ -603,8 +673,21 @@ impl StitchCanvas {
             return;
         };
         t.field.commit_preedit();
-        if let Some(edit) = t.leaf.commit(&t.field.edit.text()) {
-            cx.emit(CanvasEvent::Value(edit));
+        let typed = t.field.edit.text();
+        match t.target {
+            Writes::Leaf(l) => {
+                if let Some(edit) = l.commit(&typed) {
+                    cx.emit(CanvasEvent::Value(edit));
+                }
+            }
+            Writes::Comment { id, text } => {
+                if typed != text {
+                    cx.emit(CanvasEvent::Note(NoteEdit::CommentEdited {
+                        comment: id,
+                        text: typed,
+                    }));
+                }
+            }
         }
         self.lay_out();
         cx.notify();
@@ -622,21 +705,32 @@ impl StitchCanvas {
     /// A press on a field: focus it, then place the caret or select.
     fn press_leaf(
         &mut self,
-        leaf: LeafAt,
+        target: Writes,
         at: (f64, f64),
         count: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.typing.as_ref().is_none_or(|t| t.leaf.at != leaf.at) {
+        let same = |t: &Typing| match (&t.target, &target) {
+            (Writes::Leaf(a), Writes::Leaf(b)) => a.at == b.at,
+            (Writes::Comment { id: a, .. }, Writes::Comment { id: b, .. }) => a == b,
+            _ => false,
+        };
+        if self.typing.as_ref().is_none_or(|t| !same(t)) {
             self.commit(cx);
+            let (text, multiline) = match &target {
+                Writes::Leaf(l) => (l.text.clone(), l.multiline),
+                Writes::Comment { text, .. } => (text.clone(), true),
+            };
             self.typing = Some(Typing {
                 field: FieldState {
-                    edit: LineEdit::new(&leaf.text),
+                    edit: LineEdit::new(&text),
+                    multiline,
                     ..FieldState::default()
                 },
-                leaf,
+                target,
                 rect: None,
+                area: Area::default(),
             });
             self.hovered = None;
             self.hovered_chip = None;
@@ -647,6 +741,7 @@ impl StitchCanvas {
         let shift = window.modifiers().shift;
         if let Some(t) = &mut self.typing {
             t.field.commit_preedit();
+            t.area.forget();
             match count {
                 2 => t.field.edit.select_word_at(pos),
                 n if n >= 3 => t.field.edit.key(Key::SelectAll, false),
@@ -658,6 +753,12 @@ impl StitchCanvas {
     }
 
     fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.typing.as_ref().is_some_and(Typing::multiline) {
+            if self.area_key(ev, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         let Some(t) = &mut self.typing else { return };
         if ev.keystroke.key == "enter" && t.field.preedit.is_none() {
             self.commit(cx);
@@ -805,6 +906,17 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } if self.card_at(at).is_some() => {
+                if let Some((i, Part::Body)) = self.card_at(at) {
+                    let id = self.cards[i].id.clone();
+                    if let Some(c) = self.doc.comments.iter().find(|c| c.id == id) {
+                        let target = Writes::Comment {
+                            id,
+                            text: c.text.clone(),
+                        };
+                        self.press_leaf(target, at, 1, window, cx);
+                    }
+                    return;
+                }
                 self.commit(cx);
                 let (x, y) = self.world(at);
                 match self.card_at(at) {
@@ -856,7 +968,7 @@ impl StitchCanvas {
                 button: MouseButton::Left,
             } => {
                 if let Some(leaf) = inside.then(|| self.pick_leaf(at)).flatten() {
-                    self.press_leaf(leaf, at, count, window, cx);
+                    self.press_leaf(Writes::Leaf(leaf), at, count, window, cx);
                     return;
                 }
                 // A press anywhere else finishes typing, as losing focus does.
@@ -1068,6 +1180,12 @@ impl StitchCanvas {
     pub fn set_size(&mut self, (w, h): (f64, f64)) {
         self.view.width = w;
         self.view.height = h;
+    }
+
+    /// The field being typed into: its cursor, selection and text.
+    pub fn typing_state(&self) -> Option<(usize, std::ops::Range<usize>, String)> {
+        let f = &self.typing.as_ref()?.field;
+        Some((f.edit.cursor(), f.edit.selection(), f.edit.text()))
     }
 
     /// The canvas's zoom, which a palette ghost over it takes on.
@@ -1291,7 +1409,7 @@ impl StitchCanvas {
 
     /// The field being typed into, scaled to the view, and its view box.
     fn field_paint(&self, window: &Window) -> Option<(FieldPaint, (f64, f64, f64, f64))> {
-        let t = self.typing.as_ref()?;
+        let t = self.typing.as_ref().filter(|t| !t.multiline())?;
         let (x, y, w, h) = t.rect?;
         let k = self.zoom.zoom;
         let fm = self.kit.font(LEAF_TEXT, NORMAL);
@@ -1426,6 +1544,7 @@ impl Render for StitchCanvas {
         };
         let background = theme("canvas", self.kit.dark);
         let field = self.field_paint(window);
+        let area = self.area_paint(window);
         let (entity, focus) = (cx.entity(), self.focus.clone());
         let typing = self.typing.is_some();
         let origin = self.window_origin.clone();
@@ -1465,6 +1584,17 @@ impl Render for StitchCanvas {
                                         },
                                     );
                                 }
+                                if let Some((a, (ox, oy), (x, y, w, h))) = &area {
+                                    let clip = Bounds::new(
+                                        bounds.origin + point(px(*x as f32), px(*y as f32)),
+                                        size(px(*w as f32), px(*h as f32)),
+                                    );
+                                    let at = bounds.origin + point(px(*ox as f32), px(*oy as f32));
+                                    window.with_content_mask(
+                                        Some(gpui::ContentMask { bounds: clip }),
+                                        |window| a.paint(at, window, cx),
+                                    );
+                                }
                                 if typing {
                                     window.handle_input(
                                         &focus,
@@ -1486,6 +1616,111 @@ impl Render for StitchCanvas {
 }
 
 impl StitchCanvas {
+    /// The visual lines of the box or comment being typed into, its text's
+    /// top left in world pixels, and its text size.
+    fn area_lines(&self) -> Option<(Lines, (f64, f64), f64)> {
+        let t = self.typing.as_ref().filter(|t| t.multiline())?;
+        let (x, y, _, _) = t.rect?;
+        let text = t.field.display();
+        let (size, inset, wrap) = match t.target {
+            Writes::Leaf(_) => (BOX_TEXT, BOX_INSET, None),
+            Writes::Comment { .. } => (NOTE_TEXT, NOTE_INSET, Some(NOTE_WRAP)),
+        };
+        let breaks = wrap.map_or_else(Vec::new, |w| {
+            self.kit.painter().measure.wrap(&text, size, NORMAL, w)
+        });
+        Some((Lines::new(&text, &breaks), (x + inset.0, y + inset.1), size))
+    }
+
+    /// A key in a text box or a comment. False if it isn't one they take.
+    fn area_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some((lines, _, size)) = self.area_lines() else {
+            return false;
+        };
+        let k = &ev.keystroke;
+        let m = k.modifiers;
+        let mac = cfg!(target_os = "macos");
+        let (cmd, shift) = (if mac { m.platform } else { m.control }, m.shift);
+        let Some(t) = &mut self.typing else {
+            return false;
+        };
+        if t.field.preedit.is_some() {
+            return false;
+        }
+        let key = match k.key.as_str() {
+            "up" if mac && m.platform => Some(AreaKey::Start),
+            "down" if mac && m.platform => Some(AreaKey::End),
+            "up" => Some(AreaKey::Up),
+            "down" => Some(AreaKey::Down),
+            "home" if cmd => Some(AreaKey::Start),
+            "end" if cmd => Some(AreaKey::End),
+            "home" => Some(AreaKey::Line(Key::Home)),
+            "end" => Some(AreaKey::Line(Key::End)),
+            "left" if mac && m.platform => Some(AreaKey::Line(Key::Home)),
+            "right" if mac && m.platform => Some(AreaKey::Line(Key::End)),
+            "enter" => Some(AreaKey::Newline),
+            // A text box lets go of the keyboard; a comment keeps Escape for nobody.
+            "escape" if matches!(t.target, Writes::Leaf(_)) => {
+                self.commit(cx);
+                return true;
+            }
+            // Page keys belong to the scroll view around the text.
+            "pageup" | "pagedown" => return true,
+            _ => None,
+        };
+        if let Some(key) = key {
+            let measure = self.kit.painter();
+            let width = |s: &str| measure.measure.advance(s, size, NORMAL);
+            t.area.key(&mut t.field.edit, key, shift, &lines, &width);
+        } else if t.field.key(ev, cx) {
+            t.area.forget();
+        } else {
+            return false;
+        }
+        self.typed(cx);
+        true
+    }
+
+    /// What the box or comment being typed into draws, and where it clips.
+    fn area_paint(&self, window: &Window) -> Option<(AreaPaint, (f64, f64), Rect)> {
+        let (lines, (ox, oy), size) = self.area_lines()?;
+        let t = self.typing.as_ref()?;
+        let (x, y, w, h) = t.rect?;
+        let k = self.zoom.zoom;
+        let fm = self.kit.font(size, NORMAL);
+        let blink_on = t
+            .field
+            .shown
+            .is_none_or(|s| (s.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2));
+        let focused = self.focus.is_focused(window);
+        let clip = match t.target {
+            Writes::Leaf(_) => (x + 1.0, y + 1.0, w - 25.0, h - 2.0),
+            Writes::Comment { .. } => (x, y, w, h),
+        };
+        let view = |(a, b): (f64, f64)| (a * k - self.view.content_x, b * k - self.view.content_y);
+        let (cx0, cy0) = view((clip.0, clip.1));
+        Some((
+            AreaPaint {
+                size: size * k,
+                text: t.field.display(),
+                starts: (0..lines.count()).map(|i| lines.start(i)).collect(),
+                line_height: self.kit.painter().line(size, NORMAL) * k,
+                ascent: fm.ascent * k,
+                selection: if t.field.preedit.is_some() {
+                    0..0
+                } else {
+                    t.field.edit.selection()
+                },
+                preedit: t.field.preedit_range(),
+                caret: (focused && blink_on).then(|| t.field.caret()),
+                color: self.kit.c("text"),
+                selection_color: self.kit.c("accent"),
+            },
+            view((ox, oy)),
+            (cx0, cy0, clip.2 * k, clip.3 * k),
+        ))
+    }
+
     /// Makes, updates and drops editor cards to match the document.
     fn sync_collections(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted: Vec<Collection> = self
@@ -1600,8 +1835,13 @@ impl EntityInputHandler for StitchCanvas {
         {
             f.edit.select(r.start, r.end);
         }
-        // One line, as TextInput keeps it.
-        f.edit.insert(&text.replace(['\r', '\n'], ""));
+        if f.multiline {
+            f.edit
+                .insert(&text.replace("\r\n", "\n").replace('\r', "\n"));
+        } else {
+            // One line, as TextInput keeps it.
+            f.edit.insert(&text.replace(['\r', '\n'], ""));
+        }
         self.typed(cx);
     }
 

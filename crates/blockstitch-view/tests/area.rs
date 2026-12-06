@@ -4,7 +4,7 @@
 //! Qt's cursor rectangles stand in for text measuring.
 
 use blockstitch_view::area::{Area, AreaKey, Lines};
-use blockstitch_view::edit::Key;
+use blockstitch_view::edit::{Key, LineEdit};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -96,7 +96,8 @@ fn text_areas_edit_as_qt_edits() {
         }
         let text = script[&g.target].as_str().unwrap();
         let (lines, starts) = lines(text, &s.rects);
-        let mut area = Area::new(text);
+        let mut area = Area::default();
+        let mut edit = LineEdit::new(text);
         let units: Vec<u16> = text.encode_utf16().collect();
         // A string's width: read off any line it starts, as text measures alike.
         let width = |prefix: &str| {
@@ -117,6 +118,7 @@ fn text_areas_edit_as_qt_edits() {
             .rposition(|&st| s.rects[st].1 <= y)
             .unwrap_or(0);
         area.press(
+            &mut edit,
             &lines,
             line,
             x - s.rects[lines.start(line)].0,
@@ -125,7 +127,8 @@ fn text_areas_edit_as_qt_edits() {
         );
         for k in &g.keys {
             if let Some(t) = k.strip_prefix("t:") {
-                area.edit.insert(t);
+                edit.insert(t);
+                area.forget();
                 continue;
             }
             if k == "Escape" {
@@ -137,10 +140,10 @@ fn text_areas_edit_as_qt_edits() {
             }
             let (k, shift) = key(k);
             // Lines are the untouched text's: no gesture moves after typing.
-            area.key(k, shift, &lines, &width);
+            area.key(&mut edit, k, shift, &lines, &width);
         }
-        let sel = area.edit.selection();
-        let ours = (area.edit.cursor(), sel.start, sel.end, area.edit.text());
+        let sel = edit.selection();
+        let ours = (edit.cursor(), sel.start, sel.end, edit.text());
         let theirs = (
             s.state.cursor,
             s.state.start,
@@ -153,7 +156,7 @@ fn text_areas_edit_as_qt_edits() {
                 g.target, g.at, g.keys
             ));
         }
-        let changed = area.edit.text() != text;
+        let changed = edit.text() != text;
         let sent = changed && (g.away || g.keys.iter().any(|k| k == "Escape"));
         if sent != !s.log.is_empty() {
             bad.push(format!(

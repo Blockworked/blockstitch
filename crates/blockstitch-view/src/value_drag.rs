@@ -300,6 +300,8 @@ pub struct LeafAt {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// A text box (`BoxLeaf`), where Enter makes a new line.
+    pub multiline: bool,
 }
 
 impl LeafAt {
@@ -334,6 +336,21 @@ pub fn pick_leaf(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> 
                             y: ny,
                             w: node.w,
                             h: node.h,
+                            multiline: false,
+                        })
+                    }));
+                }
+                Kind::BoxLeaf { text, .. } if over => {
+                    top = Some(at.and_then(|at| {
+                        Some(LeafAt {
+                            location: location(&ids, &at)?,
+                            at,
+                            text: text.clone(),
+                            x: nx,
+                            y: ny,
+                            w: node.w,
+                            h: node.h,
+                            multiline: true,
                         })
                     }));
                 }
