@@ -1,6 +1,7 @@
 //! The canvas on GPUI's test platform, driven through real pointer events:
 //! every gesture of the QML drag and value traces (`tests/parity/drag.sh`,
-//! `value.sh`) must send the same edits the QML canvas sent.
+//! `value.sh`) and every typing of the edit trace (`edit.sh`) must send the
+//! same edits the QML canvas sent.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -101,7 +102,7 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
         let fonts = geo.scene.fonts.clone();
         let (view, cx) = cx.add_window_view(|_, cx| {
             let kit = Rc::new(Kit::new(cx, false, Some(Table::new(&all)), fonts));
-            StitchCanvas::new(kit, registry, doc.clone(), (900.0, 560.0), origin)
+            StitchCanvas::new(kit, registry, doc.clone(), (900.0, 560.0), origin, cx)
         });
         cx.simulate_resize(size(px(1000.0), px(700.0)));
         let seen = Rc::new(RefCell::new(vec![]));
@@ -153,6 +154,105 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
     assert!(
         bad.is_empty(),
         "{} gestures differ:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+#[derive(Deserialize)]
+struct Typing {
+    doc: String,
+    origin: (f64, f64),
+    at: (f64, f64),
+    typed: String,
+    blur: bool,
+    edits: Vec<Value>,
+}
+
+#[gpui::test]
+fn typing_into_fields_sends_what_qml_sent(cx: &mut TestAppContext) {
+    let trace: Vec<Typing> =
+        serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/edit/trace.json")).unwrap())
+            .unwrap();
+    let mut bad = vec![];
+    for name in ["basic", "pieces"] {
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{ROOT}/geometry/{name}.json")).unwrap(),
+        )
+        .unwrap();
+        let mut registry = Registry::default();
+        registry.register_rows(geo.document.rows.clone());
+        registry.register_operators(geo.document.operators.clone());
+        let registry = Rc::new(registry);
+        let mut all = geo.measures.clone();
+        all.extend(geo.scene.measures.iter().cloned());
+        let doc = Document {
+            strands: geo.document.strands.clone(),
+            variables: geo.document.variables.clone(),
+            lists: geo.document.lists.clone(),
+            definitions: geo.document.definitions.clone(),
+        };
+        let typings: Vec<&Typing> = trace.iter().filter(|t| t.doc == name).collect();
+        let fonts = geo.scene.fonts.clone();
+        let origin = typings[0].origin;
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            // Typed text is measured by GPUI; the rest as Qt measured it.
+            let kit = Rc::new(Kit::new(cx, false, Some(Table::new(&all)), fonts));
+            StitchCanvas::new(kit, registry, doc.clone(), (900.0, 560.0), origin, cx)
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(vec![]));
+        let s = seen.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&view, move |_, ev: &CanvasEvent, _| {
+                if let CanvasEvent::Value(e) = ev {
+                    s.borrow_mut().push(norm(&serde_json::to_value(e).unwrap()));
+                }
+            })
+            .detach();
+        });
+        let at = |x: f64, y: f64| point(px((x + 0.5).floor() as f32), px((y + 0.5).floor() as f32));
+        let none = Modifiers::none();
+        for t in typings {
+            cx.update(|_, cx| {
+                view.update(cx, |c, _| {
+                    c.set_document(doc.clone());
+                    c.show_origin(t.origin);
+                })
+            });
+            cx.run_until_parked();
+            seen.borrow_mut().clear();
+            let p = at(t.at.0, t.at.1);
+            cx.simulate_mouse_move(p, None, none);
+            cx.simulate_click(p, none);
+            cx.simulate_keystrokes("ctrl-a");
+            if t.typed.is_empty() {
+                cx.simulate_keystrokes("backspace");
+            } else {
+                cx.simulate_input(&t.typed);
+            }
+            if t.blur {
+                // A press on the empty canvas takes the keyboard away.
+                cx.simulate_click(at(895.0, 5.0), none);
+            } else {
+                cx.simulate_keystrokes("enter");
+            }
+            cx.run_until_parked();
+            let want: Vec<Value> = t.edits.iter().map(norm).collect();
+            if *seen.borrow() != want {
+                bad.push(format!(
+                    "{name} {:?} {:?}\n  qml  {:?}\n  gpui {:?}",
+                    t.at,
+                    t.typed,
+                    want,
+                    seen.borrow()
+                ));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} typings differ:\n{}",
         bad.len(),
         bad.join("\n")
     );

@@ -7,24 +7,29 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use blockstitch_view::drag::Look;
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
+use blockstitch_view::drag::{Editing, Look};
+use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
+use blockstitch_view::measure::NORMAL;
 use blockstitch_view::motion::Behaviors;
 use blockstitch_view::paint::{grid, theme, zoom_buttons};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::StrandRef;
-use blockstitch_view::value_drag::{self, SlotRect, ValueDrag, ValueEdit, ValueFrame};
+use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
-    Context, CursorStyle, EventEmitter, MouseButton, Render, ScrollDelta, ScrollEvent, Window, div,
-    prelude::*,
+    App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
+    EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, Point, Render,
+    ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas, div, point,
+    prelude::*, px, size,
 };
 use serde_json::Value;
 
 use crate::controls::Kit;
 use crate::popups::{Pointer, surface};
+use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 
 /// Room around the document, in world pixels, like the QML canvas pads it.
 pub const WORLD_PAD: f64 = 2000.0;
@@ -58,6 +63,20 @@ struct Held {
     at: (f64, f64),
 }
 
+/// A one-line value field being typed into.
+struct Typing {
+    leaf: LeafAt,
+    field: FieldState,
+    /// Where the field is laid out now, in world pixels.
+    rect: Option<(f64, f64, f64, f64)>,
+}
+
+/// The value fields' text size and padding (`TextLeaf`).
+const LEAF_TEXT: f64 = 13.0;
+const LEAF_PAD: f64 = 7.0;
+/// Half of Qt's default cursorFlashTime.
+const BLINK: std::time::Duration = std::time::Duration::from_millis(500);
+
 /// A press on a value block, waiting to pass the threshold.
 struct HeldValue {
     source: SlotRect,
@@ -83,6 +102,12 @@ pub struct StitchCanvas {
     value_drag: Option<ValueDrag>,
     /// The value drag's frame, painted.
     value_items: Vec<Item>,
+    /// The pointer is over a field it can type into.
+    over_leaf: bool,
+    typing: Option<Typing>,
+    focus: FocusHandle,
+    _blink: Task<()>,
+    _blur: Option<Subscription>,
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
     /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
@@ -122,7 +147,22 @@ impl StitchCanvas {
         doc: Document,
         (w, h): (f64, f64),
         origin: (f64, f64),
+        cx: &mut Context<Self>,
     ) -> Self {
+        // The caret blinks while a field is typed into.
+        let blink = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(BLINK).await;
+                let alive = this.update(cx, |this, cx| {
+                    if this.typing.is_some() {
+                        cx.notify();
+                    }
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        });
         let mut c = Self {
             kit,
             registry,
@@ -145,6 +185,11 @@ impl StitchCanvas {
             held_value: None,
             value_drag: None,
             value_items: vec![],
+            over_leaf: false,
+            typing: None,
+            focus: cx.focus_handle(),
+            _blink: blink,
+            _blur: None,
             frame: None,
             motion: Motion::default(),
             duration_scale: 1.0,
@@ -160,6 +205,10 @@ impl StitchCanvas {
         self.drag = None;
         self.frame = None;
         self.held = None;
+        self.held_value = None;
+        self.value_drag = None;
+        // The fields are built again, so none keeps the keyboard.
+        self.typing = None;
         // A new document lands where it is, without easing.
         self.motion = Motion::new(self.duration_scale);
         self.lay_out();
@@ -214,6 +263,10 @@ impl StitchCanvas {
     fn lay_out(&mut self) {
         let look = Look {
             lit: self.hovered_chip.clone(),
+            editing: self.typing.as_ref().map(|t| Editing {
+                at: t.leaf.at.clone(),
+                text: t.field.display(),
+            }),
             ..Default::default()
         };
         let layout = Layout {
@@ -237,6 +290,16 @@ impl StitchCanvas {
         self.view.content_width = world.0;
         self.view.content_height = world.1;
         self.zoom.world = Some(world);
+        if let Some(t) = &mut self.typing {
+            t.rect = None;
+            for s in &strands {
+                s.node.walk(0.0, 0.0, &mut |n, x, y| {
+                    if let Kind::Leaf { focused: true, .. } = n.kind {
+                        t.rect = Some((x, y, n.w, n.h));
+                    }
+                });
+            }
+        }
         self.strands = strands;
         self.repaint();
     }
@@ -256,6 +319,12 @@ impl StitchCanvas {
             }
             s.items.clear();
             painter.paint(&node, 0.0, 0.0, &mut s.items);
+            // The field being typed into draws its own text, caret and selection.
+            if let Some((x, y, _, _)) = self.typing.as_ref().and_then(|t| t.rect) {
+                s.items.retain(|i| {
+                    !matches!(i, Item::Text(t) if t.x == x && t.y == y && t.left_padding == LEAF_PAD)
+                });
+            }
         }
     }
 
@@ -267,6 +336,105 @@ impl StitchCanvas {
     fn world(&self, (x, y): (f64, f64)) -> (f64, f64) {
         let k = self.zoom.zoom;
         ((x + self.view.content_x) / k, (y + self.view.content_y) / k)
+    }
+
+    /// The one-line field a click at `at` lands in.
+    fn pick_leaf(&self, at: (f64, f64)) -> Option<LeafAt> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        value_drag::pick_leaf(&self.layout(), &board, x, y)
+    }
+
+    /// The text position nearest view point `at` in the field being typed into.
+    fn leaf_position(&self, at: (f64, f64), window: &mut Window) -> usize {
+        let Some(t) = &self.typing else { return 0 };
+        let Some((x, ..)) = t.rect else { return 0 };
+        let text = t.field.display();
+        let runs = [crate::controls::run(text.len(), NORMAL, gpui::black())];
+        let line = window
+            .text_system()
+            .layout_line(&text, px(LEAF_TEXT as f32), &runs, None);
+        let dx = self.world(at).0 - x - LEAF_PAD;
+        let i = line.closest_index_for_x(px(dx as f32));
+        utf16_of(&text, i).min(t.field.edit.len())
+    }
+
+    /// Sends what the field being typed into now holds, and lets it go.
+    fn commit(&mut self, cx: &mut Context<Self>) {
+        let Some(mut t) = self.typing.take() else {
+            return;
+        };
+        t.field.commit_preedit();
+        if let Some(edit) = t.leaf.commit(&t.field.edit.text()) {
+            cx.emit(CanvasEvent::Value(edit));
+        }
+        self.lay_out();
+        cx.notify();
+    }
+
+    /// The field's text changed: lay it out again and show the caret.
+    fn typed(&mut self, cx: &mut Context<Self>) {
+        if let Some(t) = &mut self.typing {
+            t.field.shown = Some(Instant::now());
+        }
+        self.lay_out();
+        cx.notify();
+    }
+
+    /// A press on a field: focus it, then place the caret or select.
+    fn press_leaf(
+        &mut self,
+        leaf: LeafAt,
+        at: (f64, f64),
+        count: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.typing.as_ref().is_none_or(|t| t.leaf.at != leaf.at) {
+            self.commit(cx);
+            self.typing = Some(Typing {
+                field: FieldState {
+                    edit: LineEdit::new(&leaf.text),
+                    ..FieldState::default()
+                },
+                leaf,
+                rect: None,
+            });
+            self.hovered = None;
+            self.hovered_chip = None;
+            self.lay_out();
+        }
+        window.focus(&self.focus, cx);
+        let pos = self.leaf_position(at, window);
+        let shift = window.modifiers().shift;
+        if let Some(t) = &mut self.typing {
+            t.field.commit_preedit();
+            match count {
+                2 => t.field.edit.select_word_at(pos),
+                n if n >= 3 => t.field.edit.key(Key::SelectAll, false),
+                _ => t.field.edit.move_cursor(pos, shift),
+            }
+            t.field.selecting = true;
+        }
+        self.typed(cx);
+    }
+
+    fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(t) = &mut self.typing else { return };
+        if ev.keystroke.key == "enter" && t.field.preedit.is_none() {
+            self.commit(cx);
+        } else if t.field.key(ev, cx) {
+            self.typed(cx);
+        } else {
+            return;
+        }
+        cx.stop_propagation();
     }
 
     /// The value block a press at `at` would pick up.
@@ -341,7 +509,44 @@ impl StitchCanvas {
     }
 
     /// What the pointer did, in view pixels.
-    pub fn pointer(&mut self, p: &Pointer, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        match *p {
+            Pointer::Down {
+                at,
+                inside,
+                count,
+                button: MouseButton::Left,
+            } => {
+                if let Some(leaf) = inside.then(|| self.pick_leaf(at)).flatten() {
+                    self.press_leaf(leaf, at, count, window, cx);
+                    return;
+                }
+                // A press anywhere else finishes typing, as losing focus does.
+                self.commit(cx);
+            }
+            Pointer::Move { at, .. } if self.typing.as_ref().is_some_and(|t| t.field.selecting) => {
+                let pos = self.leaf_position(at, window);
+                if let Some(t) = &mut self.typing {
+                    t.field.edit.move_cursor(pos, true);
+                }
+                self.typed(cx);
+                return;
+            }
+            Pointer::Up {
+                button: MouseButton::Left,
+                ..
+            } if self.typing.as_ref().is_some_and(|t| t.field.selecting) => {
+                if let Some(t) = &mut self.typing {
+                    t.field.selecting = false;
+                    // X11 and Wayland's primary selection, as Qt keeps it.
+                    if let Some(s) = t.field.edit.copy() {
+                        cx.write_to_primary(ClipboardItem::new_string(s));
+                    }
+                }
+                return;
+            }
+            _ => {}
+        }
         match *p {
             Pointer::Down {
                 at,
@@ -432,6 +637,11 @@ impl StitchCanvas {
                     self.refresh_frame();
                     cx.notify();
                 } else if self.held.is_none() {
+                    let over_leaf = inside && self.pick_leaf(at).is_some();
+                    if over_leaf != self.over_leaf {
+                        self.over_leaf = over_leaf;
+                        cx.notify();
+                    }
                     let chip = inside.then(|| self.pick_value(at)).flatten().map(|s| s.at);
                     if chip != self.hovered_chip {
                         self.hovered_chip = chip;
@@ -622,6 +832,43 @@ impl StitchCanvas {
         moving
     }
 
+    /// The field being typed into, scaled to the view, and its view box.
+    fn field_paint(&self, window: &Window) -> Option<(FieldPaint, (f64, f64, f64, f64))> {
+        let t = self.typing.as_ref()?;
+        let (x, y, w, h) = t.rect?;
+        let k = self.zoom.zoom;
+        let fm = self.kit.font(LEAF_TEXT, NORMAL);
+        let blink_on = t
+            .field
+            .shown
+            .is_none_or(|s| (s.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2));
+        let focused = self.focus.is_focused(window);
+        let sel = t.field.edit.selection();
+        // TextLeaf: 2 px top and bottom padding, the line centred between.
+        let baseline = 2.0 + (h - 4.0 - fm.height.ceil()) / 2.0 + fm.ascent;
+        Some((
+            FieldPaint {
+                size: LEAF_TEXT * k,
+                text: t.field.display(),
+                start: LEAF_PAD * k,
+                baseline: baseline * k,
+                ascent: fm.ascent * k,
+                height: fm.height * k,
+                selection: if t.field.preedit.is_some() { 0..0 } else { sel },
+                preedit: t.field.preedit_range(),
+                caret: (focused && blink_on).then(|| t.field.caret()),
+                color: self.kit.c("text"),
+                selection_color: self.kit.c("accent"),
+            },
+            (
+                x * k - self.view.content_x,
+                y * k - self.view.content_y,
+                w * k,
+                h * k,
+            ),
+        ))
+    }
+
     /// What the view shows now, in view pixels.
     pub fn items(&self) -> Vec<Item> {
         let (k, x0, y0) = (self.zoom.zoom, self.view.content_x, self.view.content_y);
@@ -693,24 +940,226 @@ impl Render for StitchCanvas {
             self.refresh_frame();
             window.request_animation_frame();
         }
+        if self._blur.is_none() {
+            self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| this.commit(cx)));
+        }
         let cursor = if self.drag.is_some() || self.value_drag.is_some() {
             CursorStyle::ClosedHand
+        } else if self.over_leaf {
+            CursorStyle::IBeam
         } else if self.hovered.is_some() || self.hovered_chip.is_some() {
             CursorStyle::OpenHand
         } else {
             CursorStyle::Arrow
         };
         let background = theme("canvas", self.kit.dark);
+        let field = self.field_paint(window);
+        let (entity, focus) = (cx.entity(), self.focus.clone());
+        let typing = self.typing.is_some();
         div()
             .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
             .bg(crate::color(background, 1.0))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
-            .child(div().size_full().child(surface(
-                self.items(),
-                cx.entity(),
-                false,
-                Some(cursor),
-                Self::pointer,
-            )))
+            .child(
+                div()
+                    .size_full()
+                    .child(surface(
+                        self.items(),
+                        cx.entity(),
+                        false,
+                        Some(cursor),
+                        Self::pointer,
+                    ))
+                    .child(
+                        canvas(
+                            |_, _, _| (),
+                            move |bounds, _, window, cx| {
+                                if let Some((f, (x, y, w, h))) = &field {
+                                    let clip = Bounds::new(
+                                        bounds.origin + point(px(*x as f32), px(*y as f32)),
+                                        size(px(*w as f32), px(*h as f32)),
+                                    );
+                                    window.with_content_mask(
+                                        Some(gpui::ContentMask { bounds: clip }),
+                                        |window| {
+                                            f.paint(clip.origin, window, cx);
+                                        },
+                                    );
+                                }
+                                if typing {
+                                    window.handle_input(
+                                        &focus,
+                                        ElementInputHandler::new(bounds, entity.clone()),
+                                        cx,
+                                    );
+                                }
+                            },
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    ),
+            )
+    }
+}
+
+impl Focusable for StitchCanvas {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+/// The input method's view of the field being typed into.
+impl EntityInputHandler for StitchCanvas {
+    fn text_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        actual: &mut Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let text = self.typing.as_ref()?.field.display();
+        let n = text.encode_utf16().count();
+        let r = range.start.min(n)..range.end.min(n);
+        *actual = Some(r.clone());
+        Some(text[byte_of(&text, r.start)..byte_of(&text, r.end)].to_string())
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let f = &self.typing.as_ref()?.field;
+        if f.preedit.is_some() {
+            let c = f.caret();
+            return Some(UTF16Selection {
+                range: c..c,
+                reversed: false,
+            });
+        }
+        let range = f.edit.selection();
+        Some(UTF16Selection {
+            reversed: !range.is_empty() && f.edit.cursor() == range.start,
+            range,
+        })
+    }
+
+    fn marked_text_range(
+        &self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<std::ops::Range<usize>> {
+        self.typing.as_ref()?.field.preedit_range()
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(t) = &mut self.typing
+            && t.field.commit_preedit()
+        {
+            self.typed(cx);
+        }
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        range: Option<std::ops::Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(t) = &mut self.typing else { return };
+        let f = &mut t.field;
+        if f.preedit.take().is_none()
+            && let Some(r) = range
+            && r != f.edit.selection()
+        {
+            f.edit.select(r.start, r.end);
+        }
+        // One line, as TextInput keeps it.
+        f.edit.insert(&text.replace(['\r', '\n'], ""));
+        self.typed(cx);
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range: Option<std::ops::Range<usize>>,
+        text: &str,
+        selected: Option<std::ops::Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(t) = &mut self.typing else { return };
+        let f = &mut t.field;
+        if f.preedit.is_none() {
+            if let Some(r) = range
+                && r != f.edit.selection()
+            {
+                f.edit.select(r.start, r.end);
+            }
+            // A composition replaces the selection, as Qt's does.
+            if !f.edit.selection().is_empty() {
+                f.edit.insert("");
+            }
+        }
+        let len = text.encode_utf16().count();
+        f.preedit = (!text.is_empty()).then(|| Preedit {
+            text: text.to_string(),
+            cursor: selected.map_or(len, |s| s.end.min(len)),
+        });
+        self.typed(cx);
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let (f, (x, y, _, _)) = self.field_paint(window)?;
+        let runs = [crate::controls::run(f.text.len(), NORMAL, gpui::black())];
+        let line = window
+            .text_system()
+            .layout_line(&f.text, px(f.size as f32), &runs, None);
+        let at = |i: usize| x + f.start + f64::from(line.x_for_index(byte_of(&f.text, i)));
+        let (x0, x1) = (at(range.start), at(range.end));
+        let top = y + f.baseline - f.ascent;
+        Some(Bounds::new(
+            bounds.origin + point(px(x0 as f32), px(top as f32)),
+            size(px((x1 - x0).max(1.0) as f32), px(f.height as f32)),
+        ))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        p: Point<Pixels>,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        self.typing.as_ref()?;
+        Some(self.leaf_position((f64::from(p.x), f64::from(p.y)), window))
+    }
+
+    fn set_selected_text_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(t) = &mut self.typing {
+            t.field.edit.select(range.start, range.end);
+            self.typed(cx);
+        }
+    }
+
+    fn text_length_utf16(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<usize> {
+        self.typing
+            .as_ref()
+            .map(|t| t.field.display().encode_utf16().count())
     }
 }

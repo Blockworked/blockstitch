@@ -1,9 +1,10 @@
 //! G4: an editable canvas. Opens a geometry fixture (tests/parity/fixtures/
 //! geometry) and plays the host: every edit the canvas sends is applied to
 //! the JSON document and handed back.
-//! Usage: editor <fixture.json> [light] [drag=fx,fy,tx,ty]
+//! Usage: editor <fixture.json> [light] [drag=fx,fy,tx,ty] [type=x,y,text]
 //! `drag=` presses at (fx, fy) and moves to (tx, ty) without letting go, then
-//! prints "PARITY-READY", for a screenshot mid-drag.
+//! prints "PARITY-READY", for a screenshot mid-drag. `type=` clicks the field
+//! at (x, y), selects all and types `text` without committing, for a shot.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -17,6 +18,7 @@ use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{Operator, Registry, Row};
 use blockstitch_view::value_drag;
+use gpui::EntityInputHandler;
 use gpui::{
     App, Bounds, MouseButton, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
@@ -85,6 +87,12 @@ fn main() -> anyhow::Result<()> {
         a.strip_prefix("drag=")
             .map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())
     });
+    let typed: Option<(f64, f64, String)> = std::env::args().find_map(|a| {
+        let mut parts = a.strip_prefix("type=")?.splitn(3, ',');
+        let x = parts.next()?.parse().ok()?;
+        let y = parts.next()?.parse().ok()?;
+        Some((x, y, parts.next()?.to_string()))
+    });
     gpui_platform::application().run(move |cx: &mut App| {
         load_fonts(cx).expect("bundled fonts");
         let bounds = Bounds::centered(None, size(px(900.0), px(560.0)), cx);
@@ -100,7 +108,7 @@ fn main() -> anyhow::Result<()> {
             move |window, cx| {
                 let kit = Rc::new(Kit::new(cx, dark, Some(Table::new(&measures)), fonts));
                 let canvas =
-                    cx.new(|_| StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin));
+                    cx.new(|cx| StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin, cx));
                 let mut next = 0;
                 cx.subscribe(&canvas, move |canvas, ev: &CanvasEvent, cx| {
                     let edit = match ev {
@@ -134,6 +142,31 @@ fn main() -> anyhow::Result<()> {
                     });
                 })
                 .detach();
+                if let Some((x, y, text)) = typed.clone() {
+                    let c = canvas.clone();
+                    window.on_next_frame(move |window, cx| {
+                        c.update(cx, |c, cx| {
+                            // A triple click selects all, then the text replaces it.
+                            let down = Pointer::Down {
+                                at: (x, y),
+                                inside: true,
+                                count: 3,
+                                button: MouseButton::Left,
+                            };
+                            c.pointer(&down, window, cx);
+                            let up = Pointer::Up {
+                                at: (x, y),
+                                inside: true,
+                                button: MouseButton::Left,
+                            };
+                            c.pointer(&up, window, cx);
+                            c.replace_text_in_range(None, &text, window, cx);
+                        });
+                        window.on_next_frame(|window, _| {
+                            window.on_next_frame(|_, _| println!("PARITY-READY"));
+                        });
+                    });
+                }
                 if let Some(&[fx, fy, tx, ty]) = held.as_deref() {
                     let c = canvas.clone();
                     window.on_next_frame(move |window, cx| {

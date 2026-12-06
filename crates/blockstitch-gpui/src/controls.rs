@@ -18,12 +18,12 @@ use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementInputHandler,
     EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font, FontFeatures, FontStyle,
     FontWeight, HitboxBehavior, KeyDownEvent, KeyUpEvent, LineLayout, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString, Subscription, Task,
-    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WindowTextSystem, canvas, deferred,
-    div, fill, point, prelude::*, px, size,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription, Task, TextRun,
+    UTF16Selection, Window, WindowTextSystem, canvas, deferred, div, point, prelude::*, px, size,
 };
 
 use crate::popups::{Pointer, surface};
+use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 use crate::{FONT_FAMILY, color, paint_list};
 
 const FIELD_TEXT: f64 = 13.0;
@@ -40,7 +40,7 @@ fn font(weight: u16) -> Font {
     }
 }
 
-fn run(len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
+pub(crate) fn run(len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
     TextRun {
         len,
         font: font(weight),
@@ -154,14 +154,14 @@ impl Kit {
             icons: &self.icons,
         }
     }
-    fn font(&self, size: f64, weight: u16) -> FontMetrics {
+    pub(crate) fn font(&self, size: f64, weight: u16) -> FontMetrics {
         *self
             .fonts
             .iter()
             .find(|f| f.size == size && f.weight == weight)
             .expect("Kit::new fills every size")
     }
-    fn c(&self, name: &str) -> gpui::Hsla {
+    pub(crate) fn c(&self, name: &str) -> gpui::Hsla {
         color(theme(name, self.dark), 1.0)
     }
 }
@@ -193,75 +193,6 @@ pub enum EditAction {
     SelectAll,
     Undo,
     Redo,
-}
-
-/// An input method's uncommitted text, shown at the cursor.
-struct Preedit {
-    text: String,
-    /// Where the input method's own cursor sits in it, in UTF-16 units.
-    cursor: usize,
-}
-
-#[derive(Default)]
-struct FieldState {
-    edit: LineEdit,
-    preedit: Option<Preedit>,
-    hscroll: f64,
-    /// When the caret last had to show, which restarts the blink.
-    shown: Option<Instant>,
-    selecting: bool,
-    /// The text as last laid out, and where it starts in the control.
-    layout: Option<(String, Arc<LineLayout>, f64)>,
-}
-
-impl FieldState {
-    /// The text with any preedit spliced in at the cursor.
-    fn display(&self) -> String {
-        let text = self.edit.text();
-        match &self.preedit {
-            Some(p) => {
-                let at = byte_of(&text, self.edit.cursor().min(self.edit.len()));
-                format!("{}{}{}", &text[..at], p.text, &text[at..])
-            }
-            None => text,
-        }
-    }
-    fn preedit_range(&self) -> Option<Range<usize>> {
-        let p = self.preedit.as_ref()?;
-        let at = self.edit.cursor().min(self.edit.len());
-        Some(at..at + p.text.encode_utf16().count())
-    }
-    /// The caret, in UTF-16 units of `display()`.
-    fn caret(&self) -> usize {
-        let at = self.edit.cursor().min(self.edit.len());
-        at + self.preedit.as_ref().map_or(0, |p| p.cursor)
-    }
-    fn commit_preedit(&mut self) -> bool {
-        match self.preedit.take() {
-            Some(p) if !p.text.is_empty() => {
-                self.edit.insert(&p.text);
-                true
-            }
-            _ => false,
-        }
-    }
-}
-
-/// UTF-16 offset to byte offset in `s`.
-fn byte_of(s: &str, utf16: usize) -> usize {
-    let mut n = 0;
-    for (i, c) in s.char_indices() {
-        if n >= utf16 {
-            return i;
-        }
-        n += c.len_utf16();
-    }
-    s.len()
-}
-
-/// Byte offset to UTF-16 offset in `s`.
-fn utf16_of(s: &str, byte: usize) -> usize {
-    s[..byte.min(s.len())].encode_utf16().count()
 }
 
 /// One Stitch control.
@@ -718,68 +649,10 @@ impl StitchControl {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let k = &ev.keystroke;
-        let m = k.modifiers;
-        let mac = cfg!(target_os = "macos");
-        // Ctrl on Linux and Windows, Cmd on macOS.
-        let cmd = if mac { m.platform } else { m.control };
-        let word = if mac { m.alt } else { m.control };
         let f = self.field.as_mut().expect("a field has state");
-        if f.preedit.is_some() {
-            // The input method owns the keys while composing.
+        if !f.key(ev, cx) {
             return false;
         }
-        let shift = m.shift;
-        let key = match k.key.as_str() {
-            "left" if mac && m.platform => Some(Key::Home),
-            "right" if mac && m.platform => Some(Key::End),
-            "left" if word => Some(Key::WordLeft),
-            "right" if word => Some(Key::WordRight),
-            "left" => Some(Key::Left),
-            "right" => Some(Key::Right),
-            "home" => Some(Key::Home),
-            "end" => Some(Key::End),
-            "backspace" if word => Some(Key::DeleteWordBack),
-            "backspace" => Some(Key::Backspace),
-            "delete" if shift && !mac => {
-                if let Some(s) = f.edit.cut() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(s));
-                }
-                self.edited(cx);
-                return true;
-            }
-            "delete" if word => Some(Key::DeleteWordForward),
-            "delete" => Some(Key::Delete),
-            "insert" if shift && !mac => return self.paste(cx),
-            "insert" if m.control && !mac => {
-                if let Some(s) = f.edit.copy() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(s));
-                }
-                return true;
-            }
-            "a" if cmd => Some(Key::SelectAll),
-            "z" if cmd && shift => Some(Key::Redo),
-            "z" if cmd => Some(Key::Undo),
-            "y" if cmd && !mac => Some(Key::Redo),
-            "c" if cmd => {
-                if let Some(s) = f.edit.copy() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(s));
-                }
-                return true;
-            }
-            "x" if cmd => {
-                if let Some(s) = f.edit.cut() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(s));
-                }
-                self.edited(cx);
-                return true;
-            }
-            "v" if cmd => return self.paste(cx),
-            _ => None,
-        };
-        let Some(key) = key else { return false };
-        let shift = shift && !matches!(key, Key::Undo | Key::Redo | Key::SelectAll);
-        f.edit.key(key, shift);
         self.edited(cx);
         true
     }
@@ -821,10 +694,9 @@ impl StitchControl {
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) -> bool {
-        let clip = cx.read_from_clipboard().and_then(|c| c.text());
-        if let (Some(f), Some(clip)) = (&mut self.field, clip) {
-            // TextInput pastes one line.
-            f.edit.paste(&clip.replace(['\r', '\n'], " "));
+        if let Some(f) = &mut self.field
+            && f.paste(cx)
+        {
             self.edited(cx);
         }
         true
@@ -860,97 +732,6 @@ impl StitchControl {
     }
 }
 
-/// What a field draws over its paint list: selection, text, preedit, caret.
-struct FieldPaint {
-    text: String,
-    start: f64,
-    baseline: f64,
-    ascent: f64,
-    height: f64,
-    selection: Range<usize>,
-    preedit: Option<Range<usize>>,
-    caret: Option<usize>,
-    color: gpui::Hsla,
-    selection_color: gpui::Hsla,
-}
-
-impl FieldPaint {
-    fn paint(&self, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
-        let (ox, oy) = (f64::from(origin.x), f64::from(origin.y));
-        let top = oy + self.baseline - self.ascent;
-        let text: SharedString = self.text.clone().into();
-        let sel =
-            byte_of(&self.text, self.selection.start)..byte_of(&self.text, self.selection.end);
-        let pre = self
-            .preedit
-            .as_ref()
-            .map(|r| byte_of(&self.text, r.start)..byte_of(&self.text, r.end));
-        // Runs split where the selection and preedit begin and end.
-        let mut cuts = vec![0, self.text.len(), sel.start, sel.end];
-        if let Some(p) = &pre {
-            cuts.extend([p.start, p.end]);
-        }
-        cuts.sort_unstable();
-        cuts.dedup();
-        let runs: Vec<TextRun> = cuts
-            .windows(2)
-            .filter(|w| w[1] > w[0])
-            .map(|w| {
-                let selected = w[0] >= sel.start && w[1] <= sel.end && sel.end > sel.start;
-                let mut r = run(
-                    w[1] - w[0],
-                    NORMAL,
-                    if selected { gpui::white() } else { self.color },
-                );
-                if pre
-                    .as_ref()
-                    .is_some_and(|p| w[0] >= p.start && w[1] <= p.end)
-                {
-                    r.underline = Some(UnderlineStyle {
-                        thickness: px(1.0),
-                        color: Some(self.color),
-                        wavy: false,
-                    });
-                }
-                r
-            })
-            .collect();
-        let line = window
-            .text_system()
-            .shape_line(text, px(FIELD_TEXT as f32), &runs, None);
-        let x_at = |i: usize| ox + self.start + f64::from(line.x_for_index(i));
-        if sel.end > sel.start {
-            let (x0, x1) = (x_at(sel.start), x_at(sel.end));
-            window.paint_quad(fill(
-                Bounds::new(
-                    point(px(x0 as f32), px(top as f32)),
-                    size(px((x1 - x0) as f32), px(self.height as f32)),
-                ),
-                self.selection_color,
-            ));
-        }
-        let gpui_top = oy + self.baseline - f64::from(line.ascent);
-        let _ = line.paint(
-            point(px((ox + self.start) as f32), px(gpui_top as f32)),
-            line.ascent + line.descent,
-            TextAlign::Left,
-            None,
-            window,
-            cx,
-        );
-        if let Some(c) = self.caret {
-            let x = x_at(byte_of(&self.text, c)).round();
-            window.paint_quad(fill(
-                Bounds::new(
-                    point(px(x as f32), px(top as f32)),
-                    size(px(1.0), px(self.height as f32)),
-                ),
-                self.color,
-            ));
-        }
-    }
-}
-
 impl Render for StitchControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (w, h) = self.box_size();
@@ -979,6 +760,7 @@ impl Render for StitchControl {
             let editable = on && !f.edit.read_only;
             let sel = f.edit.selection();
             Some(FieldPaint {
+                size: FIELD_TEXT,
                 text,
                 start,
                 baseline: 5.0 + (h - 10.0 - line) / 2.0 + fm.ascent,
