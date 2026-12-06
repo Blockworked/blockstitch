@@ -8373,26 +8373,7 @@ false
 164.16,
 331.5
 ],
-"edits": [
-{
-"kind": "valueMoveRequested",
-"from": {
-"kind": "Field",
-"strand_id": "a",
-"index": [
-{
-"index": 3
-}
-],
-"field_id": "WaitDuration",
-"path": []
-},
-"to": null,
-"x": -289,
-"y": 34,
-"origin": ""
-}
-],
+"edits": [],
 "scene": null
 },
 {
@@ -8475,7 +8456,7 @@ false
 },
 "to": null,
 "x": -73,
-"y": 3,
+"y": 5,
 "origin": ""
 }
 ],
@@ -17361,7 +17342,7 @@ false
 },
 "to": null,
 "x": 202,
-"y": -210,
+"y": -208,
 "origin": ""
 }
 ],
@@ -24163,7 +24144,7 @@ false
 },
 "to": null,
 "x": 376,
-"y": -93,
+"y": -91,
 "origin": ""
 }
 ],
@@ -31007,28 +30988,7 @@ false
 639.43,
 431.5
 ],
-"edits": [
-{
-"kind": "valueMoveRequested",
-"from": {
-"kind": "Field",
-"strand_id": "c",
-"index": [
-{
-"index": 1
-}
-],
-"field_id": "Condition",
-"path": [
-1
-]
-},
-"to": null,
-"x": 152,
-"y": 134,
-"origin": ""
-}
-],
+"edits": [],
 "scene": null
 },
 {
@@ -33443,7 +33403,7 @@ false
 },
 "to": null,
 "x": -236,
-"y": 33,
+"y": 35,
 "origin": ""
 }
 ],
@@ -44833,7 +44793,7 @@ false
 },
 "to": null,
 "x": 180,
-"y": -196,
+"y": -194,
 "origin": ""
 }
 ],
@@ -54646,8 +54606,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-168,
-430
+450,
+280
 ],
 "from": [
 547.23,
@@ -54663,8 +54623,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-210,
-462
+168,
+430
 ],
 "from": [
 547.23,
@@ -56977,8 +56937,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-232,
-644
+210,
+462
 ],
 "from": [
 547.23,
@@ -56994,8 +56954,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-293,
-813
+232,
+644
 ],
 "from": [
 547.23,
@@ -57011,8 +56971,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-204,
-832
+293,
+813
 ],
 "from": [
 547.23,
@@ -57028,8 +56988,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-150,
-900
+204,
+832
 ],
 "from": [
 630.75,
@@ -57045,7 +57005,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-137,
+150,
 900
 ],
 "from": [
@@ -57062,7 +57022,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-103,
+137,
 900
 ],
 "from": [
@@ -57079,7 +57039,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-69,
+103,
 900
 ],
 "from": [
@@ -59393,7 +59353,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--188,
+69,
 900
 ],
 "from": [
@@ -59410,7 +59370,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--121,
+-188,
 900
 ],
 "from": [
@@ -59427,7 +59387,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--79,
+-121,
 900
 ],
 "from": [
@@ -59444,7 +59404,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--70,
+-79,
 900
 ],
 "from": [
@@ -59461,7 +59421,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--307,
+-70,
 900
 ],
 "from": [
@@ -59478,7 +59438,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--359,
+-307,
 900
 ],
 "from": [
@@ -59495,7 +59455,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--342,
+-359,
 900
 ],
 "from": [
@@ -61408,7 +61368,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--352,
+-342,
 900
 ],
 "from": [
@@ -61425,7 +61385,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--400,
+-352,
 900
 ],
 "from": [
@@ -61442,7 +61402,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--380,
+-400,
 900
 ],
 "from": [
@@ -61459,7 +61419,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--218,
+-380,
 900
 ],
 "from": [
@@ -61476,8 +61436,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--180,
-829
+-218,
+900
 ],
 "from": [
 564,
@@ -61493,8 +61453,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--400,
-833
+-180,
+829
 ],
 "from": [
 564,
@@ -61511,7 +61471,7 @@ false
 "doc": "pieces",
 "origin": [
 -400,
-738
+833
 ],
 "from": [
 564,
@@ -63423,8 +63383,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--299,
-900
+-400,
+738
 ],
 "from": [
 564,
@@ -63440,8 +63400,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--400,
-830
+-299,
+900
 ],
 "from": [
 564,
@@ -63457,8 +63417,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--288,
-687
+-400,
+830
 ],
 "from": [
 510,
@@ -63474,8 +63434,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--211,
-839
+-288,
+687
 ],
 "from": [
 510,
@@ -63491,8 +63451,8 @@ false
 {
 "doc": "pieces",
 "origin": [
--75,
-805
+-211,
+839
 ],
 "from": [
 510,
@@ -63508,8 +63468,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-65,
-649
+-75,
+805
 ],
 "from": [
 510,
@@ -63525,8 +63485,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-93,
-788
+65,
+649
 ],
 "from": [
 510,
@@ -65839,8 +65799,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-128,
-607
+93,
+788
 ],
 "from": [
 535.66,
@@ -65856,8 +65816,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-221,
-425
+128,
+607
 ],
 "from": [
 535.66,
@@ -68342,8 +68302,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-237,
-348
+221,
+425
 ],
 "from": [
 615.33,
@@ -68360,7 +68320,7 @@ false
 "doc": "pieces",
 "origin": [
 237,
-379
+348
 ],
 "from": [
 615.33,
@@ -69914,7 +69874,7 @@ false
 {
 "kind": "text",
 "x": 514,
-"y": 159.75,
+"y": 160,
 "w": 221,
 "h": 34,
 "text": "line one\nline two",
@@ -69924,7 +69884,7 @@ false
 "size": 13,
 "weight": 400,
 "italic": false,
-"baseline": 29.78125,
+"baseline": 12.78125,
 "hAlign": 1,
 "contentWidth": 45.734375,
 "contentHeight": 34,
@@ -70760,7 +70720,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-246,
+237,
 379
 ],
 "from": [
@@ -70777,8 +70737,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-281,
-122
+246,
+379
 ],
 "from": [
 535.66,
@@ -70794,8 +70754,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-398,
--27
+281,
+122
 ],
 "from": [
 535.66,
@@ -70811,8 +70771,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-467,
--298
+398,
+-27
 ],
 "from": [
 535.66,
@@ -70828,8 +70788,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-391,
--198
+467,
+-298
 ],
 "from": [
 535.66,
@@ -70845,8 +70805,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-85,
--340
+391,
+-198
 ],
 "from": [
 541.66,
@@ -71508,7 +71468,7 @@ false
 {
 "kind": "text",
 "x": 204,
-"y": -437.25,
+"y": -437,
 "w": 221,
 "h": 34,
 "text": "line one\nline two",
@@ -71518,7 +71478,7 @@ false
 "size": 13,
 "weight": 400,
 "italic": false,
-"baseline": 29.78125,
+"baseline": 12.78125,
 "hAlign": 1,
 "contentWidth": 45.734375,
 "contentHeight": 34,
@@ -72325,7 +72285,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-130,
+85,
 -340
 ],
 "from": [
@@ -72342,7 +72302,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-202,
+130,
 -340
 ],
 "from": [
@@ -72359,7 +72319,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--86,
+202,
 -340
 ],
 "from": [
@@ -72376,7 +72336,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-61,
+-86,
 -340
 ],
 "from": [
@@ -72393,7 +72353,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-92,
+61,
 -340
 ],
 "from": [
@@ -72410,7 +72370,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-127,
+92,
 -340
 ],
 "from": [
@@ -72427,7 +72387,7 @@ false
 {
 "doc": "pieces",
 "origin": [
-176,
+127,
 -340
 ],
 "from": [
@@ -73090,7 +73050,7 @@ false
 {
 "kind": "text",
 "x": 295,
-"y": -437.25,
+"y": -437,
 "w": 221,
 "h": 34,
 "text": "line one\nline two",
@@ -73100,7 +73060,7 @@ false
 "size": 13,
 "weight": 400,
 "italic": false,
-"baseline": 29.78125,
+"baseline": 12.78125,
 "hAlign": 1,
 "contentWidth": 45.734375,
 "contentHeight": 34,
@@ -73907,7 +73867,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--53,
+176,
 -340
 ],
 "from": [
@@ -73924,7 +73884,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--160,
+-53,
 -340
 ],
 "from": [
@@ -73941,7 +73901,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--400,
+-160,
 -340
 ],
 "from": [
@@ -73958,7 +73918,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--394,
+-400,
 -340
 ],
 "from": [
@@ -73975,7 +73935,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--335,
+-394,
 -340
 ],
 "from": [
@@ -73992,7 +73952,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--293,
+-335,
 -340
 ],
 "from": [
@@ -74009,7 +73969,7 @@ false
 {
 "doc": "pieces",
 "origin": [
--227,
+-293,
 -340
 ],
 "from": [
@@ -74396,7 +74356,7 @@ false
 {
 "kind": "text",
 "x": -108,
-"y": -437.25,
+"y": -437,
 "w": 221,
 "h": 34,
 "text": "line one\nline two",
@@ -74406,7 +74366,7 @@ false
 "size": 13,
 "weight": 400,
 "italic": false,
-"baseline": 29.78125,
+"baseline": 12.78125,
 "hAlign": 1,
 "contentWidth": 45.734375,
 "contentHeight": 34,
@@ -75213,8 +75173,8 @@ false
 {
 "doc": "pieces",
 "origin": [
-390,
--231
+-227,
+-340
 ],
 "from": [
 117.84,

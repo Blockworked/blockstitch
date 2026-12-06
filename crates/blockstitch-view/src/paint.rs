@@ -275,16 +275,15 @@ impl Painter<'_> {
                         _ => self.c("border"),
                     };
                     let [mut glow, mut line] = self.shape(&svg, x, y, &self.c("field"), &edge);
-                    if *lit == Edge::Target {
-                        if let Item::Path {
+                    if *lit == Edge::Target
+                        && let Item::Path {
                             stroke,
                             stroke_width,
                             ..
                         } = &mut glow
-                        {
-                            *stroke = Some(alpha(&edge, 0.35));
-                            *stroke_width = 6.0;
-                        }
+                    {
+                        *stroke = Some(alpha(&edge, 0.35));
+                        *stroke_width = 6.0;
                     }
                     if let Item::Path { stroke_width, .. } = &mut line {
                         *stroke_width = match lit {
@@ -384,6 +383,18 @@ impl Painter<'_> {
         }
         if let Some(n) = &f.above {
             self.paint(n, 0.0, 0.0, out);
+        }
+    }
+
+    /// A value drag's frame, in paint order.
+    pub fn paint_value_frame(&self, f: &crate::value_drag::ValueFrame, out: &mut Vec<Item>) {
+        for n in &f.strands {
+            self.paint(n, 0.0, 0.0, out);
+        }
+        let from = out.len();
+        self.paint(&f.ghost, 0.0, 0.0, out);
+        for i in &mut out[from..] {
+            i.fade(0.9);
         }
     }
 

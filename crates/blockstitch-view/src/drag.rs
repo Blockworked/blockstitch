@@ -166,11 +166,14 @@ pub fn hit_test(s: &Surface, x: f64, y: f64) -> bool {
 }
 
 /// What takes a press before the block under it does.
-fn takes_press(kind: &Kind) -> bool {
+pub(crate) fn takes_press(kind: &Kind) -> bool {
     matches!(
         kind,
-        Kind::Chip { .. }
-            | Kind::Leaf { .. }
+        // A chip that can't be dragged lets the press through.
+        Kind::Chip {
+            draggable: true,
+            ..
+        } | Kind::Leaf { .. }
             | Kind::Combo { .. }
             | Kind::Field
             | Kind::TextField { .. }
@@ -185,7 +188,7 @@ fn takes_press(kind: &Kind) -> bool {
 }
 
 /// Every block's path in its strand, by id.
-fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (String, Vec<Step>)> {
+pub(crate) fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (String, Vec<Step>)> {
     fn walk(
         cx: &Context,
         strand: &str,
@@ -253,7 +256,7 @@ impl Board<'_> {
         })
     }
 
-    fn strand(&self, id: &str) -> Option<&StrandRef<'_>> {
+    pub(crate) fn strand(&self, id: &str) -> Option<&StrandRef<'_>> {
         self.strands.iter().find(|s| s.id == id)
     }
 }

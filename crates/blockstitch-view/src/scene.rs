@@ -87,6 +87,20 @@ pub enum Item {
     Unclip,
 }
 
+impl Item {
+    /// Drawn under a parent of opacity `a`, as QML multiplies it down.
+    pub fn fade(&mut self, a: f64) {
+        match self {
+            Item::Rect { opacity, .. }
+            | Item::Path { opacity, .. }
+            | Item::Icon { opacity, .. }
+            | Item::Image { opacity, .. } => *opacity *= a,
+            Item::Text(t) => t.opacity *= a,
+            Item::Clip { .. } | Item::Unclip => {}
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Text {

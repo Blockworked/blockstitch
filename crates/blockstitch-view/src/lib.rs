@@ -18,3 +18,4 @@ pub mod scroll;
 pub mod silhouette;
 pub mod snap;
 pub mod tokens;
+pub mod value_drag;

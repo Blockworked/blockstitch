@@ -376,7 +376,7 @@ impl StitchCanvas {
         let aim = d.frame_with(&layout, &board, &target, &mut |_, t| t).ok()?;
         let mut shown = Look {
             mouths: target.mouths.clone(),
-            widths: Default::default(),
+            ..Default::default()
         };
         let mut keys: Vec<String> = motion.mouths.keys().cloned().collect();
         keys.extend(target.mouths.keys().map(|(id, k)| format!("{id}#{k}")));

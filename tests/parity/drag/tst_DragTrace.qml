@@ -60,6 +60,8 @@ Item {
                     wait(20);
                     root.log = [];
                     const [fx, fy] = g.from, [tx, ty] = g.to;
+                    // Where document (0, 0) sits in the window as the press lands.
+                    const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
                     // Hover the press point first, so no block stays hovered
                     // from the last gesture.
                     mouseMove(root, fx, fy);
@@ -75,8 +77,6 @@ Item {
                             .filter(i => i.kind !== "image");
                     }
                     mouseRelease(root, tx, ty, Qt.LeftButton);
-                    // Where document (0, 0) sits in the window.
-                    const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
                     out.push({ doc: run.doc, origin: [o.x, o.y], from: g.from, to: g.to, edits: root.log, scene: scene });
                     wait(0);
                 }

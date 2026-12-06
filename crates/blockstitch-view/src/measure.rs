@@ -73,6 +73,12 @@ impl TextMeasure for Table {
         self.get("advance", text, size, weight).0
     }
     fn input(&self, text: &str, size: f64, weight: u16) -> f64 {
+        // An empty field has no content, measured or not.
+        if text.is_empty() {
+            return self
+                .lookup("input", text, size, weight)
+                .map_or(0.0, |m| m.0);
+        }
         self.get("input", text, size, weight).0
     }
     fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64) {

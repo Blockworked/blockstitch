@@ -1,0 +1,488 @@
+//! Dragging a value (a reporter) out of its slot, ported from `ValueDrag.qml`
+//! (the session) and `ValueDropTargets.qml` (which slot a drop lands in).
+//! `tests/value_drag.rs` holds it to a trace of the real canvas. Points are in
+//! view coordinates, with document (0, 0) at the board's `origin`.
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::drag::{Board, Look, paths, takes_press};
+use crate::layout::{ChipAt, ChipOptions, Context, Kind, Node, Out, Slot, js_round, str_of};
+use crate::snap::Step;
+
+/// How far from a slot the ghost may be and still drop into it.
+pub const DROP_RADIUS: f64 = 12.0;
+
+/// Where a value sits (`ValueChip.location`): a field of a block, or a
+/// floating value, then argument steps into it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind")]
+pub enum Location {
+    Field {
+        strand_id: String,
+        index: Vec<Step>,
+        field_id: String,
+        #[serde(default)]
+        path: Vec<usize>,
+    },
+    Floating {
+        floating_id: String,
+        #[serde(default)]
+        path: Vec<usize>,
+    },
+}
+
+impl Location {
+    pub fn path(&self) -> &[usize] {
+        match self {
+            Location::Field { path, .. } | Location::Floating { path, .. } => path,
+        }
+    }
+
+    /// `sameSlot`: the same field, and `self`'s path is `other`'s, or with
+    /// `prefix` starts with it.
+    fn same(&self, other: &Location, prefix: bool) -> bool {
+        let base = match (self, other) {
+            (
+                Location::Field {
+                    strand_id: a,
+                    index: ai,
+                    field_id: af,
+                    ..
+                },
+                Location::Field {
+                    strand_id: b,
+                    index: bi,
+                    field_id: bf,
+                    ..
+                },
+            ) => a == b && af == bf && ai == bi,
+            (
+                Location::Floating { floating_id: a, .. },
+                Location::Floating { floating_id: b, .. },
+            ) => a == b,
+            _ => false,
+        };
+        let (ap, bp) = (self.path(), other.path());
+        base && if prefix { ap.starts_with(bp) } else { ap == bp }
+    }
+
+    /// Dropping here would put a value inside itself.
+    pub fn within(&self, source: &Location) -> bool {
+        self.same(source, true)
+    }
+
+    fn floating_root(&self) -> bool {
+        matches!(self, Location::Floating { path, .. } if path.is_empty())
+    }
+}
+
+/// What a value drop sends, named after the canvas signal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ValueEdit {
+    /// Into another slot (`to`), or onto the canvas at `(x, y)` from the
+    /// origin as a new floating value.
+    ValueMoveRequested {
+        from: Location,
+        to: Option<Location>,
+        x: f64,
+        y: f64,
+        origin: String,
+    },
+    /// A floating value moved as a whole.
+    FloatingValueMoved { floating: String, x: f64, y: f64 },
+    /// Released off the canvas.
+    ValueDragOutside { location: Location, value: Value },
+}
+
+/// One value slot on the canvas, in view coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotRect {
+    pub at: ChipAt,
+    pub location: Location,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    /// A press on it picks its value up.
+    pub draggable: bool,
+    pub value: Value,
+}
+
+/// Walks laid-out strands with the block and slot each node sits in.
+fn walk<'n>(
+    node: &'n Node,
+    x: f64,
+    y: f64,
+    trail: &mut Vec<(Option<String>, Option<Slot>)>,
+    f: &mut dyn FnMut(&'n Node, f64, f64, Option<ChipAt>),
+) {
+    let (x, y) = (x + node.x, y + node.y);
+    let block = match &node.kind {
+        Kind::Block { id, .. } => Some(id.clone()),
+        _ => None,
+    };
+    trail.push((block, node.slot.clone()));
+    let at = node.slot.as_ref().and_then(|_| chip_at(trail));
+    f(node, x, y, at);
+    let mut kids: Vec<&Node> = node.children.iter().collect();
+    kids.sort_by(|a, b| a.z.total_cmp(&b.z));
+    for c in kids {
+        walk(c, x, y, trail, f);
+    }
+    trail.pop();
+}
+
+/// `Context::here` over a walk's trail.
+fn chip_at(trail: &[(Option<String>, Option<Slot>)]) -> Option<ChipAt> {
+    let at = trail.iter().rposition(|(b, _)| b.is_some())?;
+    let block = trail[at].0.clone()?;
+    let mut slots = trail[at + 1..].iter().filter_map(|(_, s)| s.as_ref());
+    let Some(Slot::Field(field)) = slots.next() else {
+        return None;
+    };
+    let path = slots
+        .map(|s| match s {
+            Slot::Arg(i) => Some(*i),
+            Slot::Field(_) => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(ChipAt {
+        block,
+        field: field.clone(),
+        path,
+    })
+}
+
+fn location(ids: &HashMap<String, (String, Vec<Step>)>, at: &ChipAt) -> Option<Location> {
+    let (strand, index) = ids.get(&at.block)?;
+    Some(Location::Field {
+        strand_id: strand.clone(),
+        index: index.clone(),
+        field_id: at.field.clone(),
+        path: at.path.clone(),
+    })
+}
+
+/// Every value slot on the board, children before the chip around them
+/// (`collectSlots`).
+pub fn slots(cx: &Context, board: &Board) -> Vec<SlotRect> {
+    let ids = paths(cx, board.strands);
+    let mut out = vec![];
+    for n in board.nodes {
+        let mut post: Vec<(usize, SlotRect)> = vec![];
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, x, y, at| {
+            let (Some(at), Some(value)) = (at, node.held.as_deref()) else {
+                return;
+            };
+            let Some(location) = location(&ids, &at) else {
+                return;
+            };
+            let draggable = matches!(
+                node.kind,
+                Kind::Chip {
+                    draggable: true,
+                    ..
+                }
+            );
+            post.push((
+                0,
+                SlotRect {
+                    at,
+                    location,
+                    x,
+                    y,
+                    w: node.w,
+                    h: node.h,
+                    draggable,
+                    value: value.clone(),
+                },
+            ));
+        });
+        // A chip's own slots come before it, as QML visits children first.
+        out.extend(post_order(post));
+    }
+    out
+}
+
+/// Pre-order (visit number, slot) to post-order: a slot after every slot
+/// inside it.
+fn post_order(pre: Vec<(usize, SlotRect)>) -> Vec<SlotRect> {
+    let inside = |outer: &SlotRect, inner: &SlotRect| {
+        inner.at.block == outer.at.block
+            && inner.at.field == outer.at.field
+            && inner.at.path.len() > outer.at.path.len()
+            && inner.at.path.starts_with(&outer.at.path)
+    };
+    let mut out: Vec<SlotRect> = vec![];
+    let mut stack: Vec<SlotRect> = vec![];
+    for (_, s) in pre {
+        while let Some(top) = stack.last() {
+            if inside(top, &s) {
+                break;
+            }
+            out.push(stack.pop().unwrap());
+        }
+        stack.push(s);
+    }
+    while let Some(s) = stack.pop() {
+        out.push(s);
+    }
+    out
+}
+
+/// The value a press at `(x, y)` picks up: the topmost thing taking the
+/// press is a value block's chip, not its field or the block under it.
+pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
+    let ids = paths(cx, board.strands);
+    let mut top: Option<Option<SlotRect>> = None;
+    for n in board.nodes {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+            match &node.kind {
+                Kind::Block { surface, .. } if crate::drag::hit_test(surface, x - nx, y - ny) => {
+                    top = Some(None);
+                }
+                Kind::Chip { draggable, .. } if over => {
+                    if !*draggable {
+                        return;
+                    }
+                    top = Some(at.zip(node.held.as_deref()).and_then(|(at, value)| {
+                        Some(SlotRect {
+                            location: location(&ids, &at)?,
+                            at,
+                            x: nx,
+                            y: ny,
+                            w: node.w,
+                            h: node.h,
+                            draggable: true,
+                            value: value.clone(),
+                        })
+                    }));
+                }
+                k if over && takes_press(k) => top = Some(None),
+                _ => {}
+            }
+        });
+    }
+    top.flatten()
+}
+
+fn gap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> f64 {
+    let dx = (b.0 - (a.0 + a.2)).max(a.0 - (b.0 + b.2)).max(0.0);
+    let dy = (b.1 - (a.1 + a.3)).max(a.1 - (b.1 + b.3)).max(0.0);
+    dx.hypot(dy)
+}
+
+/// `ValueDropTargets.resolve`: the slot nearest the ghost rect `g` within
+/// the drop radius; ties go to the one holding the pointer `(px, py)`,
+/// then the smallest, then the one centred nearest the ghost.
+pub fn resolve(slots: &[SlotRect], g: (f64, f64, f64, f64), px: f64, py: f64) -> Option<&SlotRect> {
+    let (gcx, gcy) = (g.0 + g.2 / 2.0, g.1 + g.3 / 2.0);
+    let mut best: Option<(&SlotRect, f64, bool, f64, f64)> = None;
+    for s in slots.iter().filter(|s| !s.location.floating_root()) {
+        let d = gap(g, (s.x, s.y, s.w, s.h));
+        if d > DROP_RADIUS {
+            continue;
+        }
+        let inside = px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h;
+        let area = s.w.max(1.0) * s.h.max(1.0);
+        let cd = (gcx - (s.x + s.w / 2.0)).hypot(gcy - (s.y + s.h / 2.0));
+        let take = match best {
+            None => true,
+            Some((_, bg, bi, ba, bc)) => {
+                d < bg - 1e-6
+                    || ((d - bg).abs() <= 1e-6
+                        && ((inside && !bi)
+                            || (inside == bi
+                                && (area < ba - 1e-6 || ((area - ba).abs() <= 1e-6 && cd < bc)))))
+            }
+        };
+        if take {
+            best = Some((s, d, inside, area, cd));
+        }
+    }
+    best.map(|b| b.0)
+}
+
+/// `BlockCanvas.parameterOrigin`: the custom block whose definition heads
+/// the source's strand.
+fn parameter_origin(board: &Board, location: &Location) -> String {
+    let Location::Field { strand_id, .. } = location else {
+        return String::new();
+    };
+    board
+        .strand(strand_id)
+        .and_then(|s| s.blocks.first())
+        .filter(|b| str_of(b, "type") == "BlockHeader")
+        .map(|b| str_of(b, "block_id").to_string())
+        .unwrap_or_default()
+}
+
+/// A value being dragged.
+#[derive(Debug, Clone)]
+pub struct ValueDrag {
+    pub source: SlotRect,
+    pub origin: String,
+    press: (f64, f64),
+    pointer: (f64, f64),
+    /// The slot it would drop into, lit meanwhile.
+    pub target: Option<SlotRect>,
+}
+
+impl ValueDrag {
+    /// Picks up `source` from a press at `(x, y)`.
+    pub fn begin(board: &Board, source: SlotRect, x: f64, y: f64) -> Self {
+        Self {
+            origin: parameter_origin(board, &source.location),
+            source,
+            press: (x, y),
+            pointer: (x, y),
+            target: None,
+        }
+    }
+
+    /// The ghost's top-left.
+    pub fn ghost(&self) -> (f64, f64) {
+        (
+            self.source.x + self.pointer.0 - self.press.0,
+            self.source.y + self.pointer.1 - self.press.1,
+        )
+    }
+
+    /// How the canvas looks meanwhile: the source blank, the target lit.
+    pub fn look(&self) -> Look {
+        Look {
+            vacated: Some(self.source.at.clone()),
+            target: self.target.as_ref().map(|t| t.at.clone()),
+            ..Default::default()
+        }
+    }
+
+    /// The pointer moved to `(x, y)`; `slots` are the canvas's as laid out
+    /// with `look()`, and `inside` says whether the pointer is over it.
+    pub fn move_to(&mut self, slots: &[SlotRect], x: f64, y: f64, inside: bool) {
+        self.pointer = (x, y);
+        self.target = None;
+        if !inside {
+            return;
+        }
+        let (gx, gy) = self.ghost();
+        let g = (gx, gy, self.source.w, self.source.h);
+        let Some(found) = resolve(slots, g, x, y) else {
+            return;
+        };
+        // Back onto the source is a no-op that stays lit; into itself is none.
+        if found.location == self.source.location || !found.location.within(&self.source.location) {
+            self.target = Some(found.clone());
+        }
+    }
+
+    /// The drop at `(x, y)`, or nothing for a put-back.
+    pub fn end(
+        mut self,
+        slots: &[SlotRect],
+        x: f64,
+        y: f64,
+        inside: bool,
+        origin: (f64, f64),
+    ) -> Option<ValueEdit> {
+        self.move_to(slots, x, y, inside);
+        let from = self.source.location.clone();
+        if !inside {
+            return Some(ValueEdit::ValueDragOutside {
+                location: from,
+                value: self.source.value,
+            });
+        }
+        if let Some(t) = self.target {
+            return (t.location != from).then_some(ValueEdit::ValueMoveRequested {
+                from,
+                to: Some(t.location),
+                x: 0.0,
+                y: 0.0,
+                origin: String::new(),
+            });
+        }
+        let (gx, gy) = self.ghost();
+        let (fx, fy) = (js_round(gx - origin.0), js_round(gy - origin.1));
+        Some(match from {
+            Location::Floating { floating_id, path } if path.is_empty() => {
+                ValueEdit::FloatingValueMoved {
+                    floating: floating_id,
+                    x: fx,
+                    y: fy,
+                }
+            }
+            from => ValueEdit::ValueMoveRequested {
+                from,
+                to: None,
+                x: fx,
+                y: fy,
+                origin: self.origin,
+            },
+        })
+    }
+
+    /// The ghost under the pointer: the value boxed and lit, at least 40 by 27.
+    pub fn ghost_node(&self, cx: &Context) -> Out<Node> {
+        let outer = cx
+            .origin
+            .replace(Some(self.origin.clone()).filter(|o| !o.is_empty()));
+        let chip = cx.chip(
+            &self.source.value,
+            &ChipOptions {
+                boxed: true,
+                preview: true,
+                ..Default::default()
+            },
+        );
+        cx.origin.replace(outer);
+        let mut chip = chip?;
+        let (w, h) = (self.source.w.max(40.0), self.source.h.max(27.0));
+        // Filled to the ghost's size, its content stays centred.
+        let (dx, dy) = ((w - chip.w) / 2.0, (h - chip.h) / 2.0);
+        for c in &mut chip.children {
+            c.x += dx;
+            c.y += dy;
+        }
+        chip.w = w;
+        chip.h = h;
+        let (x, y) = self.ghost();
+        chip.x = x;
+        chip.y = y;
+        chip.z = 95.0;
+        Ok(chip)
+    }
+}
+
+/// The canvas mid value drag: strands as `look()` lays them out, then the
+/// ghost (drawn at 0.9 opacity).
+#[derive(Debug, Clone)]
+pub struct ValueFrame {
+    pub strands: Vec<Node>,
+    pub ghost: Node,
+}
+
+/// Lays strands out under `look`, in view coordinates.
+pub fn lay_out(cx: &Context, board: &Board, look: &Look) -> Out<Vec<Node>> {
+    let cx = Context {
+        registry: cx.registry,
+        measure: cx.measure,
+        variables: cx.variables,
+        lists: cx.lists,
+        dicts: cx.dicts,
+        definitions: cx.definitions,
+        origin: Default::default(),
+        look: Some(look),
+        trail: Default::default(),
+    };
+    board
+        .strands
+        .iter()
+        .map(|s| cx.strand(s.id, s.x + board.origin.0, s.y + board.origin.1, s.blocks))
+        .collect()
+}
