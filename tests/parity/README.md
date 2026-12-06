@@ -20,6 +20,8 @@ rasterizing and text, not layout.
 | `snap.sh`, `palette.sh`, `scroll.sh` | G1: QML's snapping, palette search and scroll/zoom maths, replayed by the Rust tests |
 | `canvas.sh` | G2: the GPUI canvas against the QML canvas on the same document, zoomed too, plus the large document's frame times |
 | `fixtures/large/` | 360 strands (basic tiled 12 by 10) for `canvas <fixture> bench` |
+| `Gallery.qml`, `controls.sh`, `fixtures/controls/` | G3: every Stitch control in a spread of states (Basic style), which `blockstitch-view`'s controls test must paint item for item |
+| `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:

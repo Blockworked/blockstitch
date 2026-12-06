@@ -1,0 +1,551 @@
+[
+{
+"type": "hello world"
+},
+{
+"key": "Left"
+},
+{
+"key": "Left"
+},
+{
+"key": "Left"
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Right"
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Left"
+},
+{
+"key": "Home"
+},
+{
+"key": "End",
+"shift": true
+},
+{
+"type": "x"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Y",
+"ctrl": true
+},
+{
+"key": "End"
+},
+{
+"type": " again"
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Right",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Right",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Home"
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Backspace",
+"ctrl": true
+},
+{
+"key": "Delete"
+},
+{
+"key": "Delete",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "A",
+"ctrl": true
+},
+{
+"type": "new"
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Backspace"
+},
+{
+"insert": "é ü"
+},
+{
+"key": "Left"
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "End"
+},
+{
+"insert": "👍🏽"
+},
+{
+"type": "!"
+},
+{
+"key": "Left"
+},
+{
+"key": "Left"
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Home"
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Right"
+},
+{
+"key": "Up"
+},
+{
+"key": "Down"
+},
+{
+"key": "End"
+},
+{
+"key": "Up",
+"shift": true
+},
+{
+"type": "a b  c"
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Delete",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "A",
+"ctrl": true
+},
+{
+"key": "Delete"
+},
+{
+"type": "one two three"
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Right"
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Delete"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Home"
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Left"
+},
+{
+"key": "Left",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"type": "Q"
+},
+{
+"key": "Z",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "End"
+},
+{
+"insert": "👍🏽"
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Backspace"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Left"
+},
+{
+"key": "Delete"
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Home"
+},
+{
+"type": "x.y-z (w)"
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Left",
+"ctrl": true
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Right",
+"ctrl": true
+},
+{
+"key": "Backspace",
+"ctrl": true
+},
+{
+"key": "Backspace",
+"ctrl": true
+},
+{
+"key": "Delete",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Y",
+"ctrl": true
+},
+{
+"key": "Y",
+"ctrl": true
+},
+{
+"key": "Y",
+"ctrl": true
+},
+{
+"key": "Y",
+"ctrl": true
+},
+{
+"key": "A",
+"ctrl": true
+},
+{
+"key": "Backspace",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "A",
+"ctrl": true
+},
+{
+"key": "Delete"
+},
+{
+"type": "copy me"
+},
+{
+"key": "Left",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "C",
+"ctrl": true
+},
+{
+"key": "End"
+},
+{
+"key": "V",
+"ctrl": true
+},
+{
+"key": "V",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Home"
+},
+{
+"key": "Right",
+"shift": true
+},
+{
+"key": "X",
+"ctrl": true
+},
+{
+"key": "End"
+},
+{
+"key": "V",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true
+},
+{
+"key": "Z",
+"ctrl": true,
+"shift": true
+},
+{
+"key": "Z",
+"ctrl": true,
+"shift": true
+}
+]
