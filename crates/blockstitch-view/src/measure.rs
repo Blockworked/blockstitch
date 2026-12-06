@@ -51,13 +51,17 @@ impl Table {
         )
     }
 
-    fn get(&self, kind: &str, text: &str, size: f64, weight: u16) -> (f64, f64) {
-        *self
-            .0
+    /// A recorded measurement, if there is one.
+    pub fn lookup(&self, kind: &str, text: &str, size: f64, weight: u16) -> Option<(f64, f64)> {
+        self.0
             .get(&(kind.into(), text.into(), size.to_bits(), weight))
-            .unwrap_or_else(|| {
-                panic!("no {kind} measurement for {text:?} at {size}px weight {weight}")
-            })
+            .copied()
+    }
+
+    fn get(&self, kind: &str, text: &str, size: f64, weight: u16) -> (f64, f64) {
+        self.lookup(kind, text, size, weight).unwrap_or_else(|| {
+            panic!("no {kind} measurement for {text:?} at {size}px weight {weight}")
+        })
     }
 }
 

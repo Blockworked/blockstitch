@@ -4,6 +4,7 @@
 //! (`tests/parity/dump.js`) with GPUI, so text and outline rendering can be
 //! compared pixel for pixel before any layout is ported.
 
+pub mod controls;
 pub mod scene;
 pub use blockstitch_view::silhouette;
 
@@ -72,9 +73,14 @@ fn build(cmds: &[Cmd], ox: f64, oy: f64, k: f64, mut b: PathBuilder) -> Option<g
 
 /// Paints a dumped scene, item by item, in the order QML stacked them.
 pub fn paint_scene(scene: &Scene, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    paint_list(&scene.items, origin, window, cx);
+}
+
+/// Paints a paint list with its (0, 0) at `origin`.
+pub fn paint_list(items: &[Item], origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let ox = f64::from(origin.x);
     let oy = f64::from(origin.y);
-    paint_items(&scene.items, &mut 0, ox, oy, window, cx);
+    paint_items(items, &mut 0, ox, oy, window, cx);
 }
 
 fn paint_items(
@@ -204,7 +210,7 @@ fn paint_items(
     }
 }
 
-fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut App) {
+pub fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut App) {
     let font = Font {
         family: FONT_FAMILY.into(),
         features: FontFeatures::default(),

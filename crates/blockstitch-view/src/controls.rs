@@ -110,6 +110,52 @@ impl Default for Slider {
 }
 
 impl Slider {
+    /// QQuickSlider::positionAt for a press at `x` in a slider `w` wide.
+    pub fn position_at(&self, x: f64, w: f64) -> f64 {
+        let extent = w - 2.0 * BASIC_PADDING - 16.0;
+        if extent.abs() < 1e-12 {
+            return 0.0;
+        }
+        ((x - BASIC_PADDING - 8.0) / extent).clamp(0.0, 1.0)
+    }
+    /// SnapAlways: the nearest step.
+    pub fn snap_position(&self, pos: f64) -> f64 {
+        let range = self.to - self.from;
+        if range.abs() < 1e-12 || (self.step_size / range).abs() < 1e-12 {
+            return pos;
+        }
+        let step = self.step_size / range;
+        (pos / step).round() * step
+    }
+    pub fn value_at(&self, pos: f64) -> f64 {
+        let v = (self.to - self.from) * pos;
+        if self.step_size.abs() < 1e-12 {
+            self.from + v
+        } else {
+            self.from + (v / self.step_size).round() * self.step_size
+        }
+    }
+    /// setValue: clamped to the range.
+    pub fn set_value(&mut self, v: f64) {
+        let (lo, hi) = (self.from.min(self.to), self.from.max(self.to));
+        let v = v.clamp(lo, hi);
+        self.value = if v.abs() < 1e-12 { 0.0 } else { v };
+    }
+    /// The arrow keys: by `stepSize`, or 0.1 without one.
+    pub fn step(&mut self, up: bool) {
+        let step = if self.step_size.abs() < 1e-12 {
+            0.1
+        } else {
+            self.step_size
+        };
+        self.set_value(self.value + if up { step } else { -step });
+    }
+    /// A press or drag at `x`: where SnapAlways puts the value.
+    pub fn drag_to(&mut self, x: f64, w: f64) {
+        let pos = self.snap_position(self.position_at(x, w));
+        self.set_value(self.value_at(pos));
+    }
+
     /// Where the value sits, 0 to 1, snapped to a step as SnapAlways does.
     pub fn position(&self) -> f64 {
         let span = self.to - self.from;
