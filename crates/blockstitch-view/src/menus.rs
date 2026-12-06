@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 use crate::drag::{Board, hit_test};
-use crate::layout::{Context, Kind, str_of};
+use crate::layout::{Context, FLOATING, Kind, str_of};
 use crate::popups::{MENU_WIDTH, MenuItem};
 use crate::snap::Step;
 use crate::value_drag::{Location, location, walk};
@@ -38,6 +38,10 @@ pub enum Target {
     },
     /// A value chip, holding this value.
     Value(Value),
+    /// A floating value's own chip (`FloatingValue`'s `extraMenu`).
+    Floating { id: String, value: Value },
+    /// A comment card (`CommentCard`'s menu).
+    Comment(String),
     /// The canvas background, at this canvas point.
     Canvas(i64, i64),
     /// A field or button that keeps the click to itself.
@@ -97,6 +101,12 @@ pub enum Sent {
         y: i64,
     },
     ClearRequested,
+    CommentRemoved {
+        comment: String,
+    },
+    FloatingValueRemoved {
+        floating: String,
+    },
 }
 
 /// What the host puts in the menus.
@@ -255,9 +265,21 @@ pub fn target(cx: &Context, board: &Board, x: f64, y: f64) -> Target {
     let mut top: Option<Target> = None;
     let mut block: Option<String> = None;
     for n in board.nodes {
-        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, _| {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
             let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
             match &node.kind {
+                Kind::Chip { .. } if over && at.as_ref().is_some_and(|a| a.path.is_empty()) => {
+                    let value = node.held.as_deref().cloned().unwrap_or(Value::Null);
+                    let at = at.unwrap();
+                    top = match at.block.strip_prefix(FLOATING) {
+                        Some(id) => Some(Target::Floating {
+                            id: id.into(),
+                            value,
+                        }),
+                        None if str_of(&value, "kind") != "Bool" => Some(Target::Value(value)),
+                        None => top.take(),
+                    };
+                }
                 Kind::Block { surface, id, .. } if hit_test(surface, x - nx, y - ny) => {
                     block = Some(id.clone());
                     top = None;
@@ -329,6 +351,16 @@ pub fn menu(target: &Target, setup: &MenuSetup, has_comment: bool) -> Menu {
             rows
         }
         Target::Value(_) => vec![row("info", "Details", Action::Details)],
+        Target::Floating { .. } => {
+            let mut delete = row("trash", "Delete value", Action::Delete);
+            delete.0.danger = true;
+            vec![row("info", "Details", Action::Details), delete]
+        }
+        Target::Comment(_) => {
+            let mut delete = row("trash", "Delete comment", Action::Delete);
+            delete.0.danger = true;
+            vec![delete]
+        }
         Target::Canvas(..) => {
             let mut rows = host_rows(&setup.canvas_menu);
             if setup.offer_clear {
@@ -419,6 +451,15 @@ pub fn sent(target: &Target, action: &Action) -> Option<Sent> {
             Some(Sent::CanvasNoteRequested { x: *x, y: *y })
         }
         (Target::Canvas(..), Action::Clear) => Some(Sent::ClearRequested),
+        (Target::Floating { value, .. }, Action::Details) => Some(Sent::DetailsRequested {
+            ty: value_type(value),
+        }),
+        (Target::Floating { id, .. }, Action::Delete) => Some(Sent::FloatingValueRemoved {
+            floating: id.clone(),
+        }),
+        (Target::Comment(id), Action::Delete) => Some(Sent::CommentRemoved {
+            comment: id.clone(),
+        }),
         _ => None,
     }
 }

@@ -1,0 +1,410 @@
+{
+ "comments": [
+  {
+   "id": "n1",
+   "x": 120,
+   "y": -250,
+   "text": "hello",
+   "collapsed": false,
+   "attached_to": "if"
+  },
+  {
+   "id": "n6",
+   "x": 120,
+   "y": 130,
+   "text": "second",
+   "collapsed": true,
+   "attached_to": "brk"
+  }
+ ],
+ "floating": [
+  {
+   "id": "f1",
+   "x": 300,
+   "y": 150,
+   "value": {
+    "kind": "Number",
+    "value": 5
+   }
+  },
+  {
+   "id": "f2",
+   "x": 250,
+   "y": 200,
+   "value": {
+    "kind": "Op",
+    "op": "Add",
+    "args": [
+     {
+      "kind": "Number",
+      "value": 1
+     },
+     {
+      "kind": "Var",
+      "name": "score"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f4",
+   "x": -420,
+   "y": 230,
+   "value": {
+    "kind": "Var",
+    "name": "score"
+   },
+   "origin_block_id": "set"
+  }
+ ],
+ "gestures": [
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    620,
+    49
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    500,
+    200
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    300,
+    100
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    700,
+    300
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    950,
+    300
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    49
+   ],
+   "to": [
+    100,
+    500
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    429
+   ],
+   "to": [
+    620,
+    429
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    620,
+    429
+   ],
+   "to": [
+    400,
+    300
+   ]
+  },
+  {
+   "kind": "click",
+   "at": [
+    778,
+    49
+   ]
+  },
+  {
+   "kind": "click",
+   "at": [
+    778,
+    429
+   ]
+  },
+  {
+   "kind": "right",
+   "at": [
+    650,
+    49
+   ],
+   "row": "Delete comment"
+  },
+  {
+   "kind": "right",
+   "at": [
+    650,
+    429
+   ],
+   "row": "Delete comment"
+  },
+  {
+   "kind": "drag",
+   "from": [
+    50,
+    523
+   ],
+   "to": [
+    300,
+    500
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    50,
+    523
+   ],
+   "to": [
+    560,
+    246
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    50,
+    523
+   ],
+   "to": [
+    780,
+    445
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    50,
+    523
+   ],
+   "to": [
+    760,
+    445
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    703,
+    495
+   ],
+   "to": [
+    400,
+    400
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    703,
+    495
+   ],
+   "to": [
+    774,
+    445
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    703,
+    495
+   ],
+   "to": [
+    560,
+    246
+   ]
+  },
+  {
+   "kind": "right",
+   "at": [
+    50,
+    523
+   ],
+   "row": "Delete value"
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    752,
+    445
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    600,
+    300
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    200,
+    450
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    130,
+    120
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    970,
+    300
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    530,
+    246
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    752,
+    445
+   ],
+   "to": [
+    860,
+    300
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    778,
+    495
+   ],
+   "to": [
+    400,
+    400
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    778,
+    495
+   ],
+   "to": [
+    752,
+    445
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    778,
+    495
+   ],
+   "to": [
+    560,
+    246
+   ]
+  },
+  {
+   "kind": "drag",
+   "from": [
+    778,
+    495
+   ],
+   "to": [
+    900,
+    500
+   ]
+  },
+  {
+   "kind": "right",
+   "at": [
+    752,
+    445
+   ],
+   "row": "Delete value"
+  },
+  {
+   "kind": "right",
+   "at": [
+    752,
+    445
+   ],
+   "row": "Details"
+  },
+  {
+   "kind": "right",
+   "at": [
+    778,
+    495
+   ],
+   "row": "Details"
+  }
+ ]
+}

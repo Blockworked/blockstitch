@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::layout::{ChipOptions, Context, HEAD_HEIGHT, Kind, Node, Out};
+use crate::layout::{Context, HEAD_HEIGHT, Kind, Node, Out};
 use crate::measure::NORMAL;
 use crate::paint::Painter;
 use crate::scene::{Item, Text};
@@ -255,14 +255,120 @@ pub fn paint_card(cx: &Context, painter: &Painter, card: &Card, c: &Comment, out
 
 /// A floating value's chip, laid out where it sits.
 pub fn floating(cx: &Context, f: &Floating, origin: (f64, f64)) -> Out<Node> {
-    let mut n = cx.chip(
-        &f.value,
-        &ChipOptions {
-            boxed: true,
-            ..Default::default()
-        },
-    )?;
-    n.x = f.x + origin.0;
-    n.y = f.y + origin.1;
-    Ok(n)
+    floating_at(cx, f, origin)
+}
+
+/// Floating values laid out with `look`, as a drag shows them.
+pub fn lay_out_floating(
+    cx: &Context,
+    floating: &[Floating],
+    origin: (f64, f64),
+    look: Option<&crate::drag::Look>,
+) -> Out<Vec<Node>> {
+    let cx = Context {
+        registry: cx.registry,
+        measure: cx.measure,
+        variables: cx.variables,
+        lists: cx.lists,
+        dicts: cx.dicts,
+        definitions: cx.definitions,
+        origin: Default::default(),
+        look,
+        trail: Default::default(),
+    };
+    floating
+        .iter()
+        .map(|f| floating_at(&cx, f, origin))
+        .collect()
+}
+
+fn floating_at(cx: &Context, f: &Floating, origin: (f64, f64)) -> Out<Node> {
+    cx.floating(&f.id, &f.value, f.x + origin.0, f.y + origin.1)
+}
+
+/// What part of a card a point is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// The collapse button.
+    Button,
+    /// The header, which drags the card.
+    Header,
+    /// The text body.
+    Body,
+}
+
+/// The topmost card under `(x, y)`, and where on it.
+pub fn hit(cards: &[Card], x: f64, y: f64) -> Option<(usize, Part)> {
+    let i = cards.iter().rposition(|c| c.contains(x, y))?;
+    let c = &cards[i];
+    let (bx, by, bw, bh) = c.button;
+    let part = if x >= bx && y >= by && x < bx + bw && y < by + bh {
+        Part::Button
+    } else if y < c.y + HEADER_HEIGHT {
+        Part::Header
+    } else {
+        Part::Body
+    };
+    Some((i, part))
+}
+
+/// What a comment gesture sends, named for the canvas's signals.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum NoteEdit {
+    CommentMoved { comment: String, x: f64, y: f64 },
+    CommentCollapseChanged { comment: String, collapsed: bool },
+    CommentEdited { comment: String, text: String },
+}
+
+/// A card dragged by its header (`DragHandler` on `headerRow`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CommentDrag {
+    pub id: String,
+    /// The card's document position at the press, and the press.
+    pub from: (f64, f64),
+    pub press: (f64, f64),
+    pub d: (f64, f64),
+    /// Past the drag threshold.
+    pub active: bool,
+}
+
+/// `Qt.styleHints.startDragDistance`, which a DragHandler waits for.
+pub const DRAG_THRESHOLD: f64 = 10.0;
+
+impl CommentDrag {
+    pub fn press(c: &Comment, x: f64, y: f64) -> Self {
+        Self {
+            id: c.id.clone(),
+            from: (c.x, c.y),
+            press: (x, y),
+            d: (0.0, 0.0),
+            active: false,
+        }
+    }
+
+    pub fn move_to(&mut self, x: f64, y: f64) {
+        let d = (x - self.press.0, y - self.press.1);
+        if !self.active && d.0.abs().max(d.1.abs()) > DRAG_THRESHOLD {
+            self.active = true;
+        }
+        if self.active {
+            self.d = d;
+        }
+    }
+
+    /// The card's document position now.
+    pub fn at(&self) -> (f64, f64) {
+        (self.from.0 + self.d.0, self.from.1 + self.d.1)
+    }
+
+    /// The release: the card's new place, if it moved.
+    pub fn end(self) -> Option<NoteEdit> {
+        let (x, y) = self.at();
+        self.active.then(|| NoteEdit::CommentMoved {
+            comment: self.id,
+            x: crate::layout::js_round(x),
+            y: crate::layout::js_round(y),
+        })
+    }
 }

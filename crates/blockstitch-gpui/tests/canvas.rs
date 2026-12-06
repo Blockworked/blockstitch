@@ -96,6 +96,7 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
             variables: geo.document.variables.clone(),
             lists: geo.document.lists.clone(),
             definitions: geo.document.definitions.clone(),
+            ..Default::default()
         };
         let gestures: Vec<&Gesture> = trace.iter().filter(|g| g.doc == name).collect();
         let origin = gestures[0].origin;
@@ -112,7 +113,7 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                 let v = match ev {
                     CanvasEvent::Edit(e) => serde_json::to_value(e),
                     CanvasEvent::Value(e) => serde_json::to_value(e),
-                    CanvasEvent::Menu(_) | CanvasEvent::Palette(_) => return,
+                    CanvasEvent::Menu(_) | CanvasEvent::Palette(_) | CanvasEvent::Note(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -192,6 +193,7 @@ fn typing_into_fields_sends_what_qml_sent(cx: &mut TestAppContext) {
             variables: geo.document.variables.clone(),
             lists: geo.document.lists.clone(),
             definitions: geo.document.definitions.clone(),
+            ..Default::default()
         };
         let typings: Vec<&Typing> = trace.iter().filter(|t| t.doc == name).collect();
         let fonts = geo.scene.fonts.clone();
@@ -305,6 +307,7 @@ fn right_clicks_open_what_qml_opened(cx: &mut TestAppContext) {
             variables: geo.document.variables.clone(),
             lists: geo.document.lists.clone(),
             definitions: geo.document.definitions.clone(),
+            ..Default::default()
         };
         let clicks: Vec<&Click> = trace.iter().filter(|t| t.doc == name).collect();
         let fonts = geo.scene.fonts.clone();
@@ -443,6 +446,7 @@ fn every_palette_drag_drops_what_qml_dropped(cx: &mut TestAppContext) {
             variables: geo.document.variables.clone(),
             lists: geo.document.lists.clone(),
             definitions: geo.document.definitions.clone(),
+            ..Default::default()
         };
         let gestures: Vec<&PaletteGesture> =
             trace.gestures.iter().filter(|g| g.doc == name).collect();
