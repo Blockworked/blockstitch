@@ -16,7 +16,7 @@ docs=("$@"); [[ ${#docs[@]} -gt 0 ]] || docs=("$here"/docs/*.json)
 for doc in "${docs[@]}"; do
     doc="$(cd "$(dirname "$doc")" && pwd)/$(basename "$doc")"
     out="$here/fixtures/geometry/$(basename "$doc")"
-    "$here/qml.sh" dark geometry "doc=$doc" >"$state/log" 2>&1 || true
+    timeout 60 "$here/qml.sh" dark geometry "doc=$doc" >"$state/log" 2>&1 || true
     line="$(grep "PARITY-GEOMETRY " "$state/log" | head -1 | sed 's/.*PARITY-GEOMETRY //')"
     [[ -n $line ]] || { grep -iE "warn|error" "$state/log" >&2; echo "$doc: no geometry" >&2; exit 1; }
     python3 -c 'import json,sys; json.dump(json.loads(sys.argv[1]), open(sys.argv[2], "w"), indent=0, ensure_ascii=False)' "$line" "$out"

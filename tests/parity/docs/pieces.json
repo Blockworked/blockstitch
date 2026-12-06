@@ -1,0 +1,33 @@
+{
+ "rows": {
+  "Tap": {"icon": "mouse-pointer", "head": [{"kind": "label", "text": "click"}, {"kind": "dropdown", "key": "button", "options": [{"value": "Left", "label": "left"}, {"value": "Right", "label": "right button"}]}, {"kind": "text", "key": "target", "placeholder": "anywhere"}, {"kind": "button", "action": "pick", "icon": "crosshair", "text": "Pick"}]},
+  "Note": {"icon": "sticky-note", "head": [{"kind": "label", "text": "note"}, {"kind": "text", "key": "note", "minWidth": 40, "maxWidth": 120}, {"kind": "button", "action": "info", "icon": "info"}]},
+  "Move": {"icon": "move", "head": [{"kind": "label", "text": "move"}, {"kind": "value", "field": "MoveX", "key": "x"}, {"kind": "components"}, {"kind": "label", "text": "now"}],
+   "components": [{"key": "speed", "label": "speed", "icon": "gauge", "pieces": [{"kind": "label", "text": "at speed"}, {"kind": "value", "field": "MoveSpeed", "key": "speed"}]}, {"key": "ease", "label": "ease", "pieces": [{"kind": "label", "text": "eased"}]}]},
+  "Press": {"icon": "keyboard", "head": [{"kind": "label", "text": "press"}, {"kind": "value", "field": "PressKey", "key": "key", "keyCapture": true}]},
+  "Focus": {"icon": "app-window", "head": [{"kind": "label", "text": "focus"}, {"kind": "value", "field": "FocusApp", "key": "app", "pickAction": "app"}, {"kind": "value", "field": "FocusMode", "key": "mode", "options": [{"value": "a", "label": "Alpha"}, {"value": "b", "label": "Beta"}], "placeholder": "mode"}]},
+  "Type": {"icon": "type", "head": [{"kind": "label", "text": "type"}, {"kind": "value", "field": "TypeText", "key": "text", "box": true, "boxLabel": "text"}, {"kind": "value", "field": "TypeNote", "key": "note", "box": true}]},
+  "Say": {"icon": "message-square", "head": [{"kind": "label", "text": "say"}, {"kind": "value", "field": "SayText", "key": "text"}]}
+ },
+ "variables": [],
+ "lists": ["items"],
+ "strands": [
+  {"id": "a", "x": -410, "y": -250, "instructions": [
+   {"id": "tap", "type": "Tap", "button": "Right", "target": ""},
+   {"id": "note", "type": "Note", "note": "hello there"},
+   {"id": "mv1", "type": "Move", "x": {"kind": "Number", "value": 5}, "speed": {"kind": "Number", "value": 2}},
+   {"id": "mv2", "type": "Move", "x": {"kind": "Number", "value": 1}, "speed": {"kind": "Number", "value": 3}, "ease": true},
+   {"id": "key1", "type": "Press", "key": {"kind": "Text", "value": "Control+Shift+a"}},
+   {"id": "key2", "type": "Press", "key": {"kind": "Text", "value": ""}}
+  ]},
+  {"id": "b", "x": 20, "y": -250, "instructions": [
+   {"id": "fc1", "type": "Focus", "app": {"kind": "Text", "value": "Firefox"}, "mode": {"kind": "Text", "value": "b"}},
+   {"id": "fc2", "type": "Focus", "app": {"kind": "Text", "value": ""}, "mode": {"kind": "Text", "value": "zz"}},
+   {"id": "typ", "type": "Type", "text": {"kind": "Text", "value": "line one\nline two"}, "note": {"kind": "Text", "value": "x"}},
+   {"id": "sum", "type": "Say", "text": {"kind": "Text", "value": "first\nsecond\nthird"}},
+   {"id": "mth", "type": "Say", "text": {"kind": "Op", "op": "Math", "args": [{"kind": "Text", "value": "Sqrt"}, {"kind": "Number", "value": 9}]}},
+   {"id": "cse", "type": "Say", "text": {"kind": "Op", "op": "Case", "args": [{"kind": "Text", "value": "Abc"}, {"kind": "Text", "value": "Upper"}]}},
+   {"id": "itm", "type": "Say", "text": {"kind": "Op", "op": "ListItem", "args": [{"kind": "Number", "value": 1}, {"kind": "Text", "value": "items"}]}}
+  ]}
+ ]
+}

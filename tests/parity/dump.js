@@ -104,7 +104,22 @@ function typeName(item) {
     return String(item).split("(")[0].replace(/_QMLTYPE_\d+(_QML_\d+)?$/, "");
 }
 
-const geometryTypes = { InstructionBlock: 1, BlockMouth: 1, ValueChip: 1, TextLeaf: 1, StitchComboBox: 1, LucideIcon: 1, QQuickText: 1 };
+const geometryTypes = { InstructionBlock: 1, BlockMouth: 1, ValueChip: 1, TextLeaf: 1, StitchComboBox: 1, LucideIcon: 1, QQuickText: 1,
+    StitchTextField: 1, EnumLeaf: 1, KeycapLeaf: 1, PickLeaf: 1, SummaryLeaf: 1, BoxLeaf: 1 };
+// Plain items that matter, by objectName.
+const namedTypes = { componentCapsule: "ComponentCapsule", addComponentButton: "AddComponent",
+    removeComponentButton: "RemoveComponent", multilineBadge: "Badge", blockBoxes: "Boxes" };
+// Leaves and controls that draw their own insides.
+const opaqueTypes = { TextLeaf: 1, StitchComboBox: 1, EnumLeaf: 1, LucideIcon: 1, StitchTextField: 1, BoxLeaf: 1 };
+
+function findNamed(item, name) {
+    if (item.objectName === name) return item;
+    for (let i = 0; i < item.children.length; ++i) {
+        const f = findNamed(item.children[i], name);
+        if (f) return f;
+    }
+    return null;
+}
 
 function geometry(root) {
     const strands = [], boxes = [], measures = [], seen = {};
@@ -126,8 +141,11 @@ function geometry(root) {
             strands.push({ id: item.sid, x: p.x, y: p.y, sx: item.sx, sy: item.sy });
             inStrand = true;
         }
-        const type = typeName(item);
-        if (inStrand && geometryTypes[type]) {
+        let type = typeName(item);
+        const named = item.objectName || "";
+        if (namedTypes[named]) type = namedTypes[named];
+        else if (named.indexOf("blockScreenButton_") === 0) type = "PieceButton";
+        if (inStrand && (geometryTypes[type] || named && type !== typeName(item))) {
             const box = { type: type, x: p.x, y: p.y, w: item.width, h: item.height };
             if (type === "InstructionBlock") {
                 box.id = item.instruction ? String(item.instruction.id) : "";
@@ -144,20 +162,27 @@ function geometry(root) {
             if (type === "LucideIcon") box.name = item.name;
             if (type === "QQuickText") {
                 box.text = item.text;
-                measure({ kind: "text", text: item.text, size: item.font.pixelSize, weight: weightOf(item.font), w: item.implicitWidth, h: item.implicitHeight });
+                measure({ kind: "text", text: item.text, size: item.font.pixelSize, weight: weightOf(item.font),
+                    w: item.implicitWidth - item.leftPadding - item.rightPadding, h: item.implicitHeight - item.topPadding - item.bottomPadding });
+                measure({ kind: "advance", text: item.text, size: item.font.pixelSize, weight: weightOf(item.font), w: advance(item.font, item.text) });
             }
-            if (type === "StitchComboBox") {
+            if (type === "StitchComboBox" || type === "EnumLeaf") {
                 box.text = item.displayText;
                 measure({ kind: "advance", text: item.displayText, size: item.font.pixelSize, weight: weightOf(item.font), w: advance(item.font, item.displayText) });
             }
-            if (type === "TextLeaf") {
-                const input = item.children[0];
+            if (type === "TextLeaf" || type === "StitchTextField") {
+                const input = type === "TextLeaf" ? item.children[0] : item;
                 box.text = input.text;
                 measure({ kind: "input", text: input.text, size: input.font.pixelSize, weight: weightOf(input.font), w: input.contentWidth });
             }
+            if (type === "BoxLeaf") {
+                const area = findNamed(item, "multilineBoxArea");
+                box.text = area.text;
+                measure({ kind: "edit", text: area.text, size: area.font.pixelSize, weight: weightOf(area.font), w: area.contentWidth, h: area.lineCount });
+                measure({ kind: "lineHeight", text: "", size: area.font.pixelSize, weight: weightOf(area.font), w: item.lineHeight });
+            }
             boxes.push(box);
-            // Leaves, dropdowns and icons draw their own insides.
-            if (type === "TextLeaf" || type === "StitchComboBox" || type === "LucideIcon") return;
+            if (opaqueTypes[type]) return;
         }
         for (let i = 0; i < item.children.length; ++i) walk(item.children[i], inStrand);
     }
