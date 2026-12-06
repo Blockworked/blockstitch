@@ -3,3 +3,4 @@
 
 /target/
 /crates/blockstitch-core/target/
+/crates/blockstitch-gpui/target/

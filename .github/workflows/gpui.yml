@@ -1,0 +1,38 @@
+name: GPUI (experimental)
+
+# The experimental GPUI renderer builds on all three desktops. Only runs when
+# it or its parity fixtures change, so the core and QML checks stay as they were.
+on:
+  push:
+    paths: ['crates/blockstitch-gpui/**', 'tests/parity/**', '.github/workflows/gpui.yml']
+  pull_request:
+    paths: ['crates/blockstitch-gpui/**', 'tests/parity/**', '.github/workflows/gpui.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: crates/blockstitch-gpui
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb1-dev libfontconfig1-dev libvulkan-dev libssl-dev libzstd-dev libasound2-dev
+      # rust-toolchain.toml in the crate pins the version the Zed commit needs.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/blockstitch-gpui
+      - run: cargo fmt --check
+      - run: cargo build --locked --bins
+      - run: cargo test --locked

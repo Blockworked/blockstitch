@@ -3,6 +3,8 @@
 [workspace]
 members = [".", "crates/blockstitch-core", "crates/blockstitch-ffi"]
 default-members = ["crates/blockstitch-core", "crates/blockstitch-ffi"]
+# Experimental, with its own workspace and Rust version (see its Cargo.toml).
+exclude = ["crates/blockstitch-gpui"]
 
 [workspace.package]
 # The same minimum as Blockwork; CI checks the core crates with it.

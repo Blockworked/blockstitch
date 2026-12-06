@@ -1,0 +1,313 @@
+//! Experimental GPUI renderer for blockstitch.
+//!
+//! G0 is a spike: it paints a scene dumped from the real QML canvas
+//! (`tests/parity/dump.js`) with GPUI, so text and outline rendering can be
+//! compared pixel for pixel before any layout is ported.
+
+pub mod scene;
+pub mod silhouette;
+
+use gpui::{
+    App, Bounds, Corners, Edges, Font, FontFeatures, FontStyle, FontWeight, Hsla, PathBuilder,
+    Pixels, Point, Rgba, SharedString, TextAlign, TextRun, TransformationMatrix, Window, point, px,
+    quad, size,
+};
+use scene::{Item, Scene};
+use silhouette::Cmd;
+
+/// The family every QML Text resolves to through the app font.
+pub const FONT_FAMILY: &str = "Atkinson Hyperlegible Next";
+
+/// Registers the bundled Atkinson Hyperlegible Next faces with GPUI's text system.
+pub fn load_fonts(cx: &App) -> anyhow::Result<()> {
+    let fonts = [
+        &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-Regular.ttf")[..],
+        &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-Medium.ttf")[..],
+        &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-SemiBold.ttf")[..],
+        &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-Bold.ttf")[..],
+    ];
+    cx.text_system().add_fonts(
+        fonts
+            .iter()
+            .map(|b| std::borrow::Cow::Borrowed(*b))
+            .collect(),
+    )
+}
+
+/// Parses Qt's `#rrggbb` / `#aarrggbb` color text.
+pub fn color(text: &str, opacity: f64) -> Hsla {
+    let hex = text.trim_start_matches('#');
+    let v = u32::from_str_radix(hex, 16).unwrap_or(0);
+    let (a, r, g, b) = if hex.len() == 8 {
+        (v >> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255)
+    } else {
+        (255, (v >> 16) & 255, (v >> 8) & 255, v & 255)
+    };
+    Rgba {
+        r: r as f32 / 255.0,
+        g: g as f32 / 255.0,
+        b: b as f32 / 255.0,
+        a: a as f32 / 255.0 * opacity as f32,
+    }
+    .into()
+}
+
+fn p(x: f64, y: f64) -> Point<Pixels> {
+    point(px(x as f32), px(y as f32))
+}
+
+fn build(cmds: &[Cmd], ox: f64, oy: f64, k: f64, mut b: PathBuilder) -> Option<gpui::Path> {
+    for c in cmds {
+        match *c {
+            Cmd::Move(x, y) => b.move_to(p(ox + x * k, oy + y * k)),
+            Cmd::Line(x, y) => b.line_to(p(ox + x * k, oy + y * k)),
+            Cmd::Quad(cx, cy, x, y) => {
+                b.curve_to(p(ox + x * k, oy + y * k), p(ox + cx * k, oy + cy * k))
+            }
+            Cmd::Close => b.close(),
+        }
+    }
+    b.build().ok()
+}
+
+/// Paints a dumped scene, item by item, in the order QML stacked them.
+pub fn paint_scene(scene: &Scene, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    let ox = f64::from(origin.x);
+    let oy = f64::from(origin.y);
+    paint_items(&scene.items, &mut 0, ox, oy, window, cx);
+}
+
+fn paint_items(
+    items: &[Item],
+    at: &mut usize,
+    ox: f64,
+    oy: f64,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    while *at < items.len() {
+        let item = &items[*at];
+        *at += 1;
+        match item {
+            Item::Clip { x, y, w, h } => {
+                let bounds = Bounds::new(p(ox + x, oy + y), size(px(*w as f32), px(*h as f32)));
+                window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+                    paint_items(items, at, ox, oy, window, cx)
+                });
+            }
+            Item::Unclip => return,
+            Item::Rect {
+                x,
+                y,
+                w,
+                h,
+                color: fill,
+                radius,
+                border,
+                border_width,
+                opacity,
+            } => {
+                let bounds = Bounds::new(p(ox + x, oy + y), size(px(*w as f32), px(*h as f32)));
+                window.paint_quad(quad(
+                    bounds,
+                    Corners::all(px(*radius as f32)),
+                    color(fill, *opacity),
+                    Edges::all(px(*border_width as f32)),
+                    color(border.as_deref().unwrap_or("#00000000"), *opacity),
+                    gpui::BorderStyle::Solid,
+                ));
+            }
+            Item::Path {
+                x,
+                y,
+                svg,
+                fill,
+                stroke,
+                stroke_width,
+                opacity,
+                scale,
+                ..
+            } => {
+                let cmds = silhouette::parse_svg(svg);
+                let k = if *scale > 0.0 { *scale } else { 1.0 };
+                if let Some(fill) = fill.as_deref().filter(|f| color(f, 1.0).a > 0.0)
+                    && let Some(path) = build(&cmds, ox + x, oy + y, k, PathBuilder::fill())
+                {
+                    window.paint_path(path, color(fill, *opacity));
+                }
+                if let Some(stroke) = stroke
+                    .as_deref()
+                    .filter(|s| color(s, 1.0).a > 0.0 && *stroke_width > 0.0)
+                {
+                    let style = gpui::PathStyle::Stroke(gpui::StrokeOptions {
+                        line_width: (*stroke_width * k) as f32,
+                        line_join: gpui::LineJoin::Round,
+                        ..Default::default()
+                    });
+                    if let Some(path) = build(
+                        &cmds,
+                        ox + x,
+                        oy + y,
+                        k,
+                        PathBuilder::stroke(px(1.0)).with_style(style),
+                    ) {
+                        window.paint_path(path, color(stroke, *opacity));
+                    }
+                }
+            }
+            Item::Text(t) => paint_text(t, ox, oy, window, cx),
+            Item::Icon {
+                x,
+                y,
+                w,
+                h,
+                body,
+                color: stroke,
+                stroke_width,
+                filled,
+                opacity,
+                name,
+            } => {
+                // The same SVG LucideIcon builds, drawn as a monochrome mask.
+                let svg = format!(
+                    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='{}' stroke='#000' stroke-width='{}' stroke-linecap='round' stroke-linejoin='round'>{}</svg>",
+                    if *filled { "#000" } else { "none" },
+                    stroke_width,
+                    body
+                );
+                let bounds = Bounds::new(p(ox + x, oy + y), size(px(*w as f32), px(*h as f32)));
+                let key: SharedString = format!("icon:{name}:{stroke_width}:{filled}").into();
+                let _ = window.paint_svg(
+                    bounds,
+                    key,
+                    Some(svg.as_bytes()),
+                    TransformationMatrix::unit(),
+                    color(stroke, *opacity),
+                    cx,
+                );
+            }
+            Item::Image {
+                x,
+                y,
+                w,
+                h,
+                source,
+                fill_mode,
+                opacity,
+                scale,
+            } => {
+                paint_image(
+                    *x, *y, *w, *h, source, *fill_mode, *opacity, *scale, ox, oy, window, cx,
+                );
+            }
+        }
+    }
+}
+
+fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut App) {
+    let font = Font {
+        family: FONT_FAMILY.into(),
+        features: FontFeatures::default(),
+        fallbacks: None,
+        weight: FontWeight(t.weight as f32),
+        style: if t.italic {
+            FontStyle::Italic
+        } else {
+            FontStyle::Normal
+        },
+    };
+    let text: SharedString = t.text.replace('\n', " ").into();
+    let run = TextRun {
+        len: text.len(),
+        font,
+        color: color(&t.color, t.opacity),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let font_size = px(t.size as f32);
+    let line = window
+        .text_system()
+        .shape_line(text, font_size, &[run], None);
+    // Put GPUI's baseline where Qt's is: paint_line centres ascent+descent in
+    // the line height, so pick the top that lands the baseline on Qt's.
+    let line_height = line.ascent + line.descent;
+    let width = f64::from(line.width);
+    let x = match t.h_align {
+        2 => t.x + t.w - width,
+        4 => t.x + (t.w - width) / 2.0,
+        _ => t.x + t.left_padding,
+    };
+    if std::env::var_os("PARITY_WIDTHS").is_some() {
+        println!(
+            "PARITY-WIDTH {:?} qml={:.3} gpui={:.3}",
+            t.text, t.content_width, width
+        );
+    }
+    let top = oy + t.y + t.baseline - f64::from(line.ascent);
+    let _ = line.paint(
+        p(ox + x, top),
+        line_height,
+        TextAlign::Left,
+        None,
+        window,
+        cx,
+    );
+}
+
+/// Only the canvas's dot grid is an image in the G0 scene: an SVG tile of one dot.
+#[allow(clippy::too_many_arguments)]
+fn paint_image(
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    source: &str,
+    fill_mode: i32,
+    opacity: f64,
+    scale: f64,
+    ox: f64,
+    oy: f64,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(svg) = scene::svg_data_url(source) else {
+        return;
+    };
+    let tile = scene::svg_size(&svg)
+        .map(|(tw, th)| (tw * scale, th * scale))
+        .unwrap_or((w, h));
+    let dot = scene::svg_fill(&svg).unwrap_or_else(|| "#ffffff".into());
+    let key: SharedString = format!("tile:{}", svg.len()).into();
+    let viewport = window.viewport_size();
+    let (vw, vh) = (f64::from(viewport.width), f64::from(viewport.height));
+    let (cols, rows) = if fill_mode == 3 {
+        (
+            (w * scale / tile.0).ceil() as i64,
+            (h * scale / tile.1).ceil() as i64,
+        )
+    } else {
+        (1, 1)
+    };
+    // Only the tiles that can be seen.
+    let c0 = ((-ox - x) / tile.0).floor().max(0.0) as i64;
+    let r0 = ((-oy - y) / tile.1).floor().max(0.0) as i64;
+    let c1 = (((vw - ox - x) / tile.0).ceil() as i64).min(cols);
+    let r1 = (((vh - oy - y) / tile.1).ceil() as i64).min(rows);
+    for r in r0..r1 {
+        for c in c0..c1 {
+            let bounds = Bounds::new(
+                p(ox + x + c as f64 * tile.0, oy + y + r as f64 * tile.1),
+                size(px(tile.0 as f32), px(tile.1 as f32)),
+            );
+            let _ = window.paint_svg(
+                bounds,
+                key.clone(),
+                Some(svg.as_bytes()),
+                TransformationMatrix::unit(),
+                color(&dot, opacity),
+                cx,
+            );
+        }
+    }
+}
