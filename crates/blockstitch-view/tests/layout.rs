@@ -145,6 +145,7 @@ fn check(path: &std::path::Path) -> Result<(), String> {
         dicts: &[],
         definitions: &dump.document.definitions,
         origin: Default::default(),
+        look: None,
     };
 
     // Strands sit at their document position plus the canvas's pan, which is

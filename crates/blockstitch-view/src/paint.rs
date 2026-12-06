@@ -74,7 +74,7 @@ impl Painter<'_> {
         node: &Node,
         x: f64,
         y: f64,
-        body: Option<(&str, &str)>,
+        body: Option<(&str, &str, Option<&Tone>)>,
         out: &mut Vec<Item>,
     ) {
         let (x, y) = (x + node.x, y + node.y);
@@ -97,7 +97,10 @@ impl Painter<'_> {
                 y,
                 svg: silhouette::to_svg(&silhouette::outline(surface)),
                 fill: Some(self.c(fill.unwrap_or(body.map_or("block", |b| b.0)))),
-                stroke: Some(self.c(body.map_or("border", |b| b.1))),
+                stroke: Some(match body {
+                    Some((_, _, Some(lit))) => self.tone(lit),
+                    _ => self.c(body.map_or("border", |b| b.1)),
+                }),
                 stroke_width: 1.3,
                 opacity: 1.0,
                 scale: 1.0,
@@ -292,16 +295,72 @@ impl Painter<'_> {
         }
         // InstructionBlock.displayColor and its outline.
         let body = match &node.kind {
-            Kind::Block { ty, .. } => Some(match ty.as_str() {
-                "RunBranch" => ("panelRaised", "border"),
-                "CallBlock" | "BranchCallBlock" | "BlockHeader" => ("block", "border"),
-                _ if self.part(ty) => ("partBlock", "partBlockOutline"),
-                _ => ("block", "border"),
-            }),
+            Kind::Block { ty, lit, hover, .. } => {
+                let (fill, stroke) = match ty.as_str() {
+                    "RunBranch" => ("panelRaised", "border"),
+                    "CallBlock" | "BranchCallBlock" | "BlockHeader" => ("block", "border"),
+                    _ if self.part(ty) => ("partBlock", "partBlockOutline"),
+                    _ => ("block", "border"),
+                };
+                Some((fill, stroke, lit.then_some(hover)))
+            }
             _ => body,
         };
-        for c in &node.children {
+        // Siblings paint in z order, then in order.
+        let mut kids: Vec<&Node> = node.children.iter().collect();
+        kids.sort_by(|a, b| a.z.total_cmp(&b.z));
+        for c in kids {
             self.paint_in(c, x, y, body, out);
+        }
+        // A lit wrap block redraws its outline over what its mouths hold.
+        if let Kind::Block {
+            surface,
+            lit: true,
+            hover,
+            ..
+        } = &node.kind
+            && surface.shape == "wrap"
+        {
+            out.push(Item::Path {
+                x,
+                y,
+                svg: silhouette::to_svg(&silhouette::outline(surface)),
+                fill: Some(CLEAR.into()),
+                stroke: Some(self.tone(hover)),
+                stroke_width: 1.3,
+                opacity: 1.0,
+                scale: 1.0,
+                surface: None,
+            });
+        }
+    }
+
+    /// The attach preview: the dragged block's silhouette in the accent,
+    /// at 0.55 opacity (`BlockCanvas` snapPreview).
+    pub fn paint_preview(&self, p: &crate::drag::Preview, out: &mut Vec<Item>) {
+        out.push(Item::Path {
+            x: p.x,
+            y: p.y,
+            svg: silhouette::to_svg(&silhouette::outline(&p.surface)),
+            fill: Some(self.c("accent")),
+            stroke: Some(self.c("accent")),
+            stroke_width: 1.3,
+            opacity: 0.55,
+            scale: 1.0,
+            surface: Some(p.surface.clone()),
+        });
+    }
+
+    /// A drag's frame, in paint order.
+    pub fn paint_frame(&self, f: &crate::drag::Frame, out: &mut Vec<Item>) {
+        for n in &f.below {
+            self.paint(n, 0.0, 0.0, out);
+        }
+        if let Some(p) = &f.preview {
+            self.paint_preview(p, out);
+        }
+        if let Some(n) = &f.above {
+            self.paint(n, 0.0, 0.0, out);
         }
     }
 

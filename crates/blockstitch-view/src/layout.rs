@@ -36,6 +36,9 @@ pub enum Kind {
         id: String,
         ty: String,
         surface: Surface,
+        /// Outlined in `hover`, as a hovered or dragged block is.
+        lit: bool,
+        hover: Tone,
     },
     Mouth,
     Chip {
@@ -138,6 +141,8 @@ pub struct Node {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// Paint order among siblings, as QML's z (a dragged block's is 50).
+    pub z: f64,
     pub children: Vec<Node>,
 }
 
@@ -149,6 +154,7 @@ impl Node {
             y: 0.0,
             w,
             h,
+            z: 0.0,
             children: vec![],
         }
     }
@@ -259,6 +265,8 @@ pub struct Context<'a> {
     /// The definition whose parameters the strand being laid out reads
     /// (`BlockCanvas.parameterOrigin`): its header's.
     pub origin: std::cell::RefCell<Option<String>>,
+    /// How a block drag in progress changes mouths.
+    pub look: Option<&'a crate::drag::Look>,
 }
 
 /// What a variable dropdown offers when there are none.
@@ -350,6 +358,11 @@ impl Context<'_> {
         };
         let icon = (toned(icon, tone.clone()), Anchor::Centre);
         let id = ins.get("id").map(value_text).unwrap_or_default();
+        // InstructionBlock.hoverColor: a custom block's own color.
+        let hover = match def.map(|d| str_of(d, "color")) {
+            Some(c) if !c.is_empty() => Tone::Color(c.into()),
+            _ => Tone::Accent,
+        };
         let blk = &BlockInfo {
             ins,
             header,
@@ -461,6 +474,8 @@ impl Context<'_> {
                     id,
                     ty: ty.into(),
                     surface,
+                    lit: false,
+                    hover,
                 },
                 w,
                 h,
@@ -489,9 +504,26 @@ impl Context<'_> {
             let (content, height, cap_end) = self.mouth(body)?;
             mouths.push((content, height, cap_end));
         }
-        let body_width = mouths.iter().fold(0.0_f64, |m, (c, _, _)| m.max(c.w));
+        let look = |k: usize| {
+            self.look
+                .and_then(|l| l.mouths.get(&(id.clone(), k)))
+                .copied()
+                .unwrap_or_default()
+        };
+        // A mouth is as wide as its blocks, less the dragged ones, and
+        // wide enough for a preview snapping into it.
+        let body_width = mouths
+            .iter()
+            .enumerate()
+            .fold(0.0_f64, |m, (k, (c, _, _))| {
+                let l = look(k);
+                let rows = c.children.iter().take(l.keep.unwrap_or(usize::MAX));
+                rows.fold(m.max(l.min_width), |m, r| m.max(r.w))
+            });
         let w = 218.0_f64.max(head.w + 42.0).max(SPINE + body_width + 24.0);
-        let eff: Vec<f64> = (0..slots).map(|k| EMPTY_MOUTH.max(mouths[k].1)).collect();
+        let eff: Vec<f64> = (0..slots)
+            .map(|k| EMPTY_MOUTH.max(mouths[k].1 + look(k).delta))
+            .collect();
         // Empty mouths still take room when a branch call has none.
         let mouth_total = if slots == 0 {
             0.0
@@ -541,6 +573,8 @@ impl Context<'_> {
                 id,
                 ty: ty.into(),
                 surface,
+                lit: false,
+                hover,
             },
             w,
             h,
