@@ -35,6 +35,7 @@ rasterizing and text, not layout.
 | `comments/`, `comments.sh`, `fixtures/comments/` | G4: comment cards (attached, collapsed, wrapped, tall, light) and floating values over the basic document; `tests/comments.rs` must paint the same, connectors and wrap points included |
 | `notes/`, `notes.sh`, `fixtures/notes/` | G4: comment cards dragged by their header, collapsed, deleted from their menu, and floating values dragged into slots, across the canvas or out of it; the GPUI canvas (`tests/notes.rs`) must send the same signals |
 | `collections/`, `collections.sh`, `collections-trace.sh`, `fixtures/collections/` | G4: list and dict editor cards; `collections.sh` paints them in a few states for `tests/collections.rs`, `collections-trace.sh` drags, clicks, types into and scrolls them for the GPUI canvas (`tests/collections.rs`) |
+| `area/`, `area.sh`, `fixtures/area/` | G4: clicks into a comment's text and a block's text box, then keys (arrows, Home/End, word moves, Enter, typing, undo); `tests/area.rs` must leave the cursor, selection and text where Qt did, measuring with Qt's own cursor rectangles |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:
