@@ -179,6 +179,20 @@ pub enum ControlEvent {
     Open,
     /// A text field's new text.
     Edited(String),
+    /// A right click on a text field, at this window point: the host shows
+    /// its text menu (blockstitch's `textMenu`) there.
+    ContextMenu(f64, f64),
+}
+
+/// What a host's text menu can ask of a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditAction {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Undo,
+    Redo,
 }
 
 /// An input method's uncommitted text, shown at the cursor.
@@ -770,6 +784,42 @@ impl StitchControl {
         true
     }
 
+    /// Runs a text menu's choice on a field.
+    pub fn edit(&mut self, action: EditAction, cx: &mut Context<Self>) {
+        let Some(f) = &mut self.field else { return };
+        match action {
+            EditAction::Cut => {
+                if let Some(s) = f.edit.cut() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(s));
+                }
+            }
+            EditAction::Copy => {
+                if let Some(s) = f.edit.copy() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(s));
+                }
+            }
+            EditAction::Paste => {
+                self.paste(cx);
+                return;
+            }
+            EditAction::SelectAll => f.edit.key(Key::SelectAll, false),
+            EditAction::Undo => f.edit.key(Key::Undo, false),
+            EditAction::Redo => f.edit.key(Key::Redo, false),
+        }
+        self.edited(cx);
+    }
+
+    /// Whether a field can undo, redo, or has a selection, for its menu.
+    pub fn edit_state(&self) -> Option<(bool, bool, bool)> {
+        self.field.as_ref().map(|f| {
+            (
+                f.edit.can_undo(),
+                f.edit.can_redo(),
+                !f.edit.selection().is_empty(),
+            )
+        })
+    }
+
     fn paste(&mut self, cx: &mut Context<Self>) -> bool {
         let clip = cx.read_from_clipboard().and_then(|c| c.text());
         if let (Some(f), Some(clip)) = (&mut self.field, clip) {
@@ -1041,6 +1091,12 @@ impl Render for StitchControl {
                             e.update(cx, |this, cx| match ev.button {
                                 MouseButton::Left => {
                                     this.press(local(ev.position), ev, track, window, cx)
+                                }
+                                MouseButton::Right if is_field => {
+                                    cx.emit(ControlEvent::ContextMenu(
+                                        f64::from(ev.position.x),
+                                        f64::from(ev.position.y),
+                                    ))
                                 }
                                 MouseButton::Middle => {
                                     this.middle_click(local(ev.position), window, cx)

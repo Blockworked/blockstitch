@@ -469,3 +469,54 @@ impl Painter<'_> {
         }
     }
 }
+
+/// The Basic style's vertical ScrollBar over a view at `b` showing
+/// `offset..offset + b.3` of `content` pixels: its handle, if it has one.
+pub fn scroll_handle(b: Rect, content: f64, offset: f64) -> Option<Rect> {
+    let (x, y, w, h) = b;
+    if content <= h || h <= 0.0 {
+        return None;
+    }
+    let size = h / content;
+    let position = (offset / content).clamp(0.0, 1.0 - size);
+    // QQuickScrollBarPrivate::visualArea: a handle no shorter than it is wide.
+    let minimum = 10.0 / h;
+    let (vs, vp) = if size < minimum {
+        (minimum, position / (1.0 - size) * (1.0 - minimum))
+    } else {
+        (size, position)
+    };
+    let room = h - 4.0;
+    Some((x + w - 8.0, y + 2.0 + vp * room, 6.0, vs * room))
+}
+
+impl Painter<'_> {
+    /// The handle, at `opacity` (0.75 while active, fading after).
+    pub fn paint_scroll_bar(
+        &self,
+        b: Rect,
+        content: f64,
+        offset: f64,
+        pressed: bool,
+        opacity: f64,
+        out: &mut Vec<Item>,
+    ) {
+        if opacity <= 0.0 {
+            return;
+        }
+        if let Some((x, y, w, h)) = scroll_handle(b, content, offset) {
+            out.push(Item::Rect {
+                x,
+                y,
+                w,
+                h,
+                // The default palette's mid and dark.
+                color: if pressed { "#a0a0a0" } else { "#bdbdbd" }.into(),
+                radius: 3.0,
+                border: None,
+                border_width: 0.0,
+                opacity,
+            });
+        }
+    }
+}
