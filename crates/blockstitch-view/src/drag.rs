@@ -9,7 +9,10 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::layout::{Context, Kind, Node, Out, TAB_DEPTH, js_round, str_of};
+use crate::layout::{
+    Context, EMPTY_MOUTH, FOOT_HEIGHT, HEAD_HEIGHT, Kind, MID_HEIGHT, Node, Out, SPINE, TAB_DEPTH,
+    js_round, str_of,
+};
 use crate::silhouette::Surface;
 use crate::snap::{self, Container, Snap, Source, Stack, Step, StrandRef};
 
@@ -56,6 +59,39 @@ pub enum Edit {
     },
 }
 
+/// How one mouth looks while a drag is on: `delta` grows it around a snap
+/// preview or shrinks it as its tail leaves, rows from `keep` on are
+/// dragged out (no width), and `min_width` makes room for a preview.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct MouthLook {
+    pub delta: f64,
+    pub keep: Option<usize>,
+    pub min_width: f64,
+}
+
+/// What a drag changes in layout, keyed by wrap block id and mouth.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Look {
+    pub mouths: HashMap<(String, usize), MouthLook>,
+}
+
+/// The attach preview: the dragged block's silhouette where it would land.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preview {
+    pub surface: Surface,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// The canvas mid-drag, in paint order: the other strands, the preview,
+/// then the strand the tail came from.
+#[derive(Debug, Clone)]
+pub struct Frame {
+    pub below: Vec<Node>,
+    pub preview: Option<Preview>,
+    pub above: Option<Node>,
+}
+
 /// A block under the pointer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Picked {
@@ -97,7 +133,11 @@ pub fn hit_test(s: &Surface, x: f64, y: f64) -> bool {
     let n = s.mouth_heights.len().max(1);
     let mut top = s.head_height;
     for k in 0..n {
-        let mh = s.mouth_heights.get(k).copied().unwrap_or(crate::layout::EMPTY_MOUTH);
+        let mh = s
+            .mouth_heights
+            .get(k)
+            .copied()
+            .unwrap_or(crate::layout::EMPTY_MOUTH);
         let bar = top + mh;
         let foot = k == n - 1;
         if inside(0.0, top, s.spine, mh) {
@@ -151,7 +191,10 @@ fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (String, Vec<St
                 index: i,
                 slot: None,
             });
-            out.insert(str_of(ins, "id").to_string(), (strand.to_string(), path.clone()));
+            out.insert(
+                str_of(ins, "id").to_string(),
+                (strand.to_string(), path.clone()),
+            );
             for (k, body) in cx.bodies(ins).into_iter().enumerate() {
                 if body.is_empty() {
                     continue;
@@ -181,12 +224,7 @@ impl Board<'_> {
                     hit = Some((node, nx, ny));
                     piece = false;
                 }
-                k if takes_press(k)
-                    && x >= nx
-                    && y >= ny
-                    && x < nx + node.w
-                    && y < ny + node.h =>
-                {
+                k if takes_press(k) && x >= nx && y >= ny && x < nx + node.w && y < ny + node.h => {
                     piece = true;
                 }
                 _ => {}
@@ -228,6 +266,40 @@ pub fn list_for<'v>(cx: &Context, blocks: &'v [Value], base: &[Step]) -> &'v [Va
     list
 }
 
+fn p_surface(p: &Picked) -> Surface {
+    Surface {
+        shape: "stack".into(),
+        width: p.w,
+        height: p.h,
+        head_height: HEAD_HEIGHT,
+        mid_height: MID_HEIGHT,
+        foot_height: FOOT_HEIGHT,
+        spine: SPINE,
+        mouth_heights: vec![],
+        head_notch: true,
+        foot_tab: true,
+        flat_ends: vec![],
+        part_tab: false,
+        part_mouths: vec![],
+    }
+}
+
+/// Hands the block `id` under `node` to `f`, with its parent's position.
+fn place(
+    node: &mut Node,
+    x: f64,
+    y: f64,
+    id: &str,
+    f: &mut impl FnMut(&mut Node, f64, f64),
+) -> bool {
+    let (x, y) = (x + node.x, y + node.y);
+    if matches!(&node.kind, Kind::Block { id: i, .. } if i == id) {
+        f(node, x - node.x, y - node.y);
+        return true;
+    }
+    node.children.iter_mut().any(|c| place(c, x, y, id, f))
+}
+
 /// A left press on the canvas, until it moves far enough to drag.
 #[derive(Debug, Clone)]
 pub struct Press {
@@ -263,6 +335,11 @@ pub struct BlockDrag {
     /// Strands that start with a header block never attach.
     pub fixed: bool,
     pub snap: Option<Snap>,
+    /// How much the mouth the tail leaves shrinks.
+    pub source_shrink: f64,
+    /// The tail's top-level blocks where they were picked up.
+    pickup: Vec<(String, f64, f64)>,
+    surface: Surface,
     doc_origin: (f64, f64),
     strand_x: f64,
     strand_y: f64,
@@ -293,6 +370,41 @@ impl BlockDrag {
                 }
             });
         }
+        let mut surfaces = HashMap::new();
+        let mut at = HashMap::new();
+        for n in board.nodes {
+            n.walk(0.0, 0.0, &mut |node, x, y| {
+                if let Kind::Block { id, surface, .. } = &node.kind {
+                    surfaces.insert(id.clone(), surface.clone());
+                    at.insert(id.clone(), (x, y));
+                }
+            });
+        }
+        let pickup = tail
+            .iter()
+            .filter_map(|b| {
+                let id = str_of(b, "id");
+                at.get(id).map(|&(x, y)| (id.to_string(), x, y))
+            })
+            .collect();
+        // `mouthHeightFor` over the live heights.
+        let mouth = |list: &[Value]| {
+            if list.is_empty() {
+                return EMPTY_MOUTH;
+            }
+            let ch: f64 = list
+                .iter()
+                .map(|b| heights.get(str_of(b, "id")).copied().unwrap_or(58.0))
+                .sum::<f64>()
+                - TAB_DEPTH * (list.len() as f64 - 1.0);
+            let cap = list.last().is_some_and(|b| cx.is_cap(b));
+            EMPTY_MOUTH.max(ch - if cap { 0.0 } else { TAB_DEPTH })
+        };
+        let source_shrink = if p.path.len() > 1 {
+            (mouth(list) - mouth(&list[..last[0].index.min(list.len())])).max(0.0)
+        } else {
+            0.0
+        };
         let mut width = p.w;
         let mut tail_height = 0.0;
         for ins in tail {
@@ -322,6 +434,11 @@ impl BlockDrag {
             connector: cx.registry.connector(str_of(first, "type")).to_string(),
             fixed: cx.registry.is_header(str_of(first, "type")),
             snap: None,
+            source_shrink,
+            pickup,
+            surface: surfaces
+                .remove(str_of(first, "id"))
+                .unwrap_or_else(|| p_surface(p)),
             doc_origin: board.origin,
             strand_x: strand.x,
             strand_y: strand.y,
@@ -340,7 +457,10 @@ impl BlockDrag {
             self.snap = None;
             return;
         }
-        let prev = self.snap.as_ref().map(|s| (s.target.as_str(), s.path.as_slice()));
+        let prev = self
+            .snap
+            .as_ref()
+            .map(|s| (s.target.as_str(), s.path.as_slice()));
         let snap = snap::find_snap(
             &self.containers,
             self.ghost(),
@@ -358,6 +478,157 @@ impl BlockDrag {
             },
         );
         self.snap = snap;
+    }
+
+    /// `applySnap`: how far rows after the insertion point move down, and
+    /// how much a mouth it lands in grows.
+    fn gap(&self, s: &Snap) -> (f64, f64) {
+        let g = self.tail_height;
+        let shift = if s.target_y.is_some() {
+            0.0
+        } else {
+            (g - TAB_DEPTH).max(0.0)
+        };
+        let grow = if s.empty {
+            (EMPTY_MOUTH.max(g - if self.ends_cap { 0.0 } else { TAB_DEPTH }) - EMPTY_MOUTH)
+                .max(0.0)
+        } else if s.at_end && self.ends_cap {
+            g.max(0.0)
+        } else {
+            (g - TAB_DEPTH).max(0.0)
+        };
+        (shift, grow)
+    }
+
+    /// The mouths this drag changes: the one the tail leaves, and the one
+    /// the preview snaps into.
+    pub fn look(&self, cx: &Context, board: &Board) -> Look {
+        let mut look = Look::default();
+        let id_at = |strand: &str, path: &[Step]| -> Option<String> {
+            let s = board.strand(strand)?;
+            let (base, last) = path.split_at(path.len() - 1);
+            list_for(cx, s.blocks, base)
+                .get(last[0].index)
+                .map(|b| str_of(b, "id").to_string())
+        };
+        if self.path.len() > 1 {
+            let wrap = &self.path[..self.path.len() - 1];
+            if let Some(id) = id_at(&self.strand, wrap) {
+                let m = look
+                    .mouths
+                    .entry((id, wrap[wrap.len() - 1].slot.unwrap_or(0)))
+                    .or_default();
+                m.delta -= self.source_shrink;
+                m.keep = Some(self.path[self.path.len() - 1].index);
+            }
+        }
+        if let Some(s) = &self.snap
+            && s.path.len() > 1
+        {
+            let wrap = &s.path[..s.path.len() - 1];
+            if let Some(id) = id_at(&s.target, wrap) {
+                let m = look
+                    .mouths
+                    .entry((id, wrap[wrap.len() - 1].slot.unwrap_or(0)))
+                    .or_default();
+                m.delta += self.gap(s).1;
+                m.min_width = self.width;
+            }
+        }
+        look
+    }
+
+    /// Lays the canvas out as it looks now: mouths opened and closed, rows
+    /// after the snap moved down, the tail under the pointer and outlined.
+    pub fn frame(&self, cx: &Context, board: &Board) -> Out<Frame> {
+        let look = self.look(cx, board);
+        let cx = Context {
+            registry: cx.registry,
+            measure: cx.measure,
+            variables: cx.variables,
+            lists: cx.lists,
+            dicts: cx.dicts,
+            definitions: cx.definitions,
+            origin: Default::default(),
+            look: Some(&look),
+        };
+        let mut below = vec![];
+        let mut above = None;
+        for s in board.strands {
+            let mut node = cx.strand(s.id, s.x + board.origin.0, s.y + board.origin.1, s.blocks)?;
+            if let Some(snap) = &self.snap
+                && snap.target == s.id
+            {
+                let (base, last) = snap.path.split_at(snap.path.len() - 1);
+                let shift = self.gap(snap).0;
+                for (i, b) in list_for(&cx, s.blocks, base)
+                    .iter()
+                    .enumerate()
+                    .skip(last[0].index)
+                {
+                    if s.id == self.strand && self.dragged(base, i) {
+                        continue;
+                    }
+                    place(&mut node, 0.0, 0.0, str_of(b, "id"), &mut |n, _, _| {
+                        n.y += shift
+                    });
+                }
+            }
+            if s.id == self.strand {
+                // The blocks holding the tail sit over their later siblings.
+                for k in 1..self.path.len() {
+                    let (base, last) = self.path[..k].split_at(k - 1);
+                    if let Some(b) = list_for(&cx, s.blocks, base).get(last[0].index) {
+                        place(&mut node, 0.0, 0.0, str_of(b, "id"), &mut |n, _, _| {
+                            n.z = 50.0
+                        });
+                    }
+                }
+                for (id, px, py) in &self.pickup {
+                    let (tx, ty) = (px + self.d.0, py + self.d.1);
+                    place(&mut node, 0.0, 0.0, id, &mut |n, x, y| {
+                        n.x = tx - x;
+                        n.y = ty - y;
+                        n.z = 50.0;
+                        if let Kind::Block { lit, .. } = &mut n.kind {
+                            *lit = true;
+                        }
+                    });
+                }
+                above = Some(node);
+            } else {
+                below.push(node);
+            }
+        }
+        let preview = self.snap.as_ref().map(|s| Preview {
+            surface: Surface {
+                width: self.width.max(120.0),
+                height: self.height.max(20.0),
+                head_notch: true,
+                foot_tab: true,
+                // `shapeInfoFor` names mouth connectors only for a wrap.
+                part_mouths: if self.surface.shape == "wrap" {
+                    self.surface.part_mouths.clone()
+                } else {
+                    vec![]
+                },
+                ..self.surface.clone()
+            },
+            x: s.x,
+            y: s.y,
+        });
+        Ok(Frame {
+            below,
+            preview,
+            above,
+        })
+    }
+
+    /// Whether row `i` of the list at `base` in the source strand moves
+    /// with the pointer.
+    fn dragged(&self, base: &[Step], i: usize) -> bool {
+        let (src, last) = self.path.split_at(self.path.len() - 1);
+        base == src && i >= last[0].index
     }
 
     /// The drop at `(x, y)`; `inside` says whether that is still over the canvas.

@@ -150,6 +150,7 @@ impl Canvas {
             dicts: &[],
             definitions: &doc.definitions,
             origin: Default::default(),
+            look: None,
         };
         let dark = f.mode == "dark";
         let icons = Icons::default();

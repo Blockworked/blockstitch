@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import com.blockworked.Blockstitch 1.0
+import "../dump.js" as Dump
 
 // Drags blocks around a real BlockCanvas as drag/script.json says and prints
 // every edit signal each gesture sends as one "PARITY-DRAG {json}" line, for
@@ -39,6 +40,7 @@ Item {
             Motion.durationScale = 0;
             const script = read(Qt.resolvedUrl("script.json"));
             const out = [];
+            let n = 0;
             for (const run of script) {
                 const doc = read(Qt.resolvedUrl("../docs/" + run.doc + ".json"));
                 BlockRegistry.registerRows(doc.rows || {});
@@ -55,14 +57,24 @@ Item {
                     wait(20);
                     root.log = [];
                     const [fx, fy] = g.from, [tx, ty] = g.to;
+                    // Hover the press point first, so no block stays hovered
+                    // from the last gesture.
+                    mouseMove(root, fx, fy);
                     mousePress(root, fx, fy, Qt.LeftButton);
                     const steps = 8;
                     for (let i = 1; i <= steps; ++i)
                         mouseMove(root, fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps, -1, Qt.LeftButton);
+                    // Every few gestures, what the canvas paints mid-drag.
+                    let scene = null;
+                    if (n++ % 7 === 0) {
+                        wait(0);
+                        scene = Dump.scene(root, root.Window.window, [canvas.workspaceItem]).items
+                            .filter(i => i.kind !== "image");
+                    }
                     mouseRelease(root, tx, ty, Qt.LeftButton);
                     // Where document (0, 0) sits in the window.
                     const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
-                    out.push({ doc: run.doc, origin: [o.x, o.y], from: g.from, to: g.to, edits: root.log });
+                    out.push({ doc: run.doc, origin: [o.x, o.y], from: g.from, to: g.to, edits: root.log, scene: scene });
                     wait(0);
                 }
             }
