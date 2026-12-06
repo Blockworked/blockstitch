@@ -1,0 +1,591 @@
+{
+ "comment": "the quick brown fox jumps over the lazy dog and keeps on running far away\nsecond line here\n\nfourth",
+ "box": "first line of the box\nsecond\nthird line is longer than the others",
+ "gestures": [
+  {
+   "target": "comment",
+   "at": [
+    3,
+    4
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    8
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    150,
+    40
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    58
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    200
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    198,
+    8
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Down",
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "End"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Home"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "CtrlEnd"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "CtrlHome"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "ShiftDown"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "ShiftEnd"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "ShiftDown",
+    "ShiftDown"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Right",
+    "Right",
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Down",
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "PageDown"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "PageUp"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "CtrlRight",
+    "CtrlRight"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "CtrlLeft"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "SelectAll"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Up",
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    150,
+    40
+   ],
+   "keys": [
+    "Down",
+    "Down",
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    150,
+    40
+   ],
+   "keys": [
+    "Up",
+    "Up",
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "t:hello",
+    "Return",
+    "t:world"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "SelectAll",
+    "t:new"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "End",
+    "Backspace",
+    "Backspace",
+    "Backspace"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "t:ab",
+    "t: cd",
+    "Undo"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "t:ab",
+    "Undo",
+    "Redo"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "Home",
+    "Backspace"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "CtrlEnd",
+    "Return",
+    "Return",
+    "t:x"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "ShiftDown",
+    "Delete"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [
+    "t:X"
+   ],
+   "away": true
+  },
+  {
+   "target": "comment",
+   "at": [
+    60,
+    24
+   ],
+   "keys": [],
+   "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    10,
+    8
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    200,
+    40
+   ],
+   "keys": [],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "Up"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "End"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "Down",
+    "End",
+    "Down"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "CtrlEnd"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "ShiftDown"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "t:X",
+    "Escape"
+   ],
+   "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "Return",
+    "t:line2"
+   ],
+   "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "SelectAll",
+    "t:one"
+   ],
+   "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [
+    "t:ab",
+    "Undo"
+   ],
+   "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    40,
+    24
+   ],
+   "keys": [],
+   "away": true
+  }
+ ]
+}
