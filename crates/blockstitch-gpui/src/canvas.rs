@@ -1,0 +1,452 @@
+//! The block canvas as a GPUI view: the shared layout painted like the QML
+//! canvas, panned and zoomed with the shared scroll maths, and blocks dragged
+//! with the shared drag rules. A drop doesn't change the document: it sends
+//! the edit, and the host answers with `set_document`, as hosts of the QML
+//! canvas do.
+
+use std::rc::Rc;
+use std::time::Instant;
+
+use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
+use blockstitch_view::layout::{Context as Layout, Kind, Node};
+use blockstitch_view::paint::{grid, theme, zoom_buttons};
+use blockstitch_view::rows::Registry;
+use blockstitch_view::scene::{Item, transform};
+use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
+use blockstitch_view::snap::StrandRef;
+use gpui::{
+    Context, CursorStyle, EventEmitter, MouseButton, Render, ScrollDelta, ScrollEvent, Window, div,
+    prelude::*,
+};
+use serde_json::Value;
+
+use crate::controls::Kit;
+use crate::popups::{Pointer, surface};
+
+/// Room around the document, in world pixels, like the QML canvas pads it.
+pub const WORLD_PAD: f64 = 2000.0;
+/// Glows and outlines reach a little past a strand's box.
+const STRAND_BLEED: f64 = 12.0;
+
+/// What a canvas shows: strands plus the names its dropdowns offer.
+#[derive(Debug, Clone, Default)]
+pub struct Document {
+    pub strands: Vec<Value>,
+    pub variables: Vec<String>,
+    pub lists: Vec<String>,
+    pub definitions: Vec<Value>,
+}
+
+/// What the canvas asks its host for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CanvasEvent {
+    Edit(Edit),
+}
+
+struct Strand {
+    node: Node,
+    items: Vec<Item>,
+}
+
+/// A press waiting to pass the threshold, in view pixels.
+struct Held {
+    press: Press,
+    at: (f64, f64),
+}
+
+pub struct StitchCanvas {
+    kit: Rc<Kit>,
+    registry: Rc<Registry>,
+    doc: Document,
+    strands: Vec<Strand>,
+    view: View,
+    scroll: SmoothScroll,
+    zoom: Zoom,
+    last_frame: Option<Instant>,
+    hovered: Option<String>,
+    held: Option<Held>,
+    drag: Option<BlockDrag>,
+    /// The drag's look, laid out again whenever its snap changes.
+    frame: Option<(Frame, Vec<Item>)>,
+}
+
+impl EventEmitter<CanvasEvent> for StitchCanvas {}
+
+impl StitchCanvas {
+    /// A canvas `w` by `h` with document (0, 0) at `origin` in the view.
+    pub fn new(
+        kit: Rc<Kit>,
+        registry: Rc<Registry>,
+        doc: Document,
+        (w, h): (f64, f64),
+        origin: (f64, f64),
+    ) -> Self {
+        let mut c = Self {
+            kit,
+            registry,
+            doc: Document::default(),
+            strands: vec![],
+            view: View {
+                content_x: WORLD_PAD - origin.0,
+                content_y: WORLD_PAD - origin.1,
+                width: w,
+                height: h,
+                ..View::default()
+            },
+            scroll: SmoothScroll::default(),
+            zoom: Zoom::default(),
+            last_frame: None,
+            hovered: None,
+            held: None,
+            drag: None,
+            frame: None,
+        };
+        c.set_document(doc);
+        c
+    }
+
+    /// The host's document after an edit (or anything else).
+    pub fn set_document(&mut self, doc: Document) {
+        self.doc = doc;
+        self.drag = None;
+        self.frame = None;
+        self.held = None;
+        self.lay_out();
+    }
+
+    pub fn document(&self) -> &Document {
+        &self.doc
+    }
+
+    pub fn layout(&self) -> Layout<'_> {
+        Layout {
+            registry: &self.registry,
+            measure: &self.kit.measure,
+            variables: &self.doc.variables,
+            lists: &self.doc.lists,
+            dicts: &[],
+            definitions: &self.doc.definitions,
+            origin: Default::default(),
+            look: None,
+        }
+    }
+
+    fn refs(&self) -> Vec<StrandRef<'_>> {
+        self.doc
+            .strands
+            .iter()
+            .map(|s| StrandRef {
+                id: s["id"].as_str().unwrap_or(""),
+                x: s["x"].as_f64().unwrap_or(0.0),
+                y: s["y"].as_f64().unwrap_or(0.0),
+                blocks: s["instructions"]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default(),
+            })
+            .collect()
+    }
+
+    fn lay_out(&mut self) {
+        let layout = self.layout();
+        let mut strands = vec![];
+        let mut far = (0.0_f64, 0.0_f64);
+        for s in self.refs() {
+            // A strand layout can't draw yet is left out rather than drawn wrong.
+            let Ok(node) = layout.strand(s.id, s.x + WORLD_PAD, s.y + WORLD_PAD, s.blocks) else {
+                continue;
+            };
+            far = (far.0.max(node.x + node.w), far.1.max(node.y + node.h));
+            strands.push(Strand {
+                node,
+                items: vec![],
+            });
+        }
+        let world = (far.0 + WORLD_PAD, far.1 + WORLD_PAD);
+        self.view.content_width = world.0;
+        self.view.content_height = world.1;
+        self.zoom.world = Some(world);
+        self.strands = strands;
+        self.repaint();
+    }
+
+    /// Paints every strand again, with the hovered block outlined.
+    fn repaint(&mut self) {
+        let kit = self.kit.clone();
+        let painter = blockstitch_view::paint::Painter {
+            registry: Some(&self.registry),
+            ..kit.painter()
+        };
+        let hovered = self.hovered.clone();
+        for s in &mut self.strands {
+            let mut node = s.node.clone();
+            if let Some(id) = &hovered {
+                light(&mut node, id);
+            }
+            s.items.clear();
+            painter.paint(&node, 0.0, 0.0, &mut s.items);
+        }
+    }
+
+    fn board_nodes(&self) -> Vec<Node> {
+        self.strands.iter().map(|s| s.node.clone()).collect()
+    }
+
+    /// View pixels to world pixels.
+    fn world(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        let k = self.zoom.zoom;
+        ((x + self.view.content_x) / k, (y + self.view.content_y) / k)
+    }
+
+    fn pick(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Picked> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        board.pick(&self.layout(), x, y)
+    }
+
+    /// What the pointer did, in view pixels.
+    pub fn pointer(&mut self, p: &Pointer, _: &mut Window, cx: &mut Context<Self>) {
+        match *p {
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if let Some(picked) = self.pick(at) {
+                    let (x, y) = self.world(at);
+                    self.held = Some(Held {
+                        press: Press { picked, x, y },
+                        at,
+                    });
+                }
+            }
+            Pointer::Move { at, inside } => {
+                if let Some(held) = &self.held
+                    && self.drag.is_none()
+                    && (at.0 - held.at.0).hypot(at.1 - held.at.1)
+                        >= blockstitch_view::drag::DRAG_THRESHOLD
+                {
+                    self.begin_drag(cx);
+                }
+                if self.drag.is_some() {
+                    let (x, y) = self.world(at);
+                    if let Some(d) = self.drag.as_mut() {
+                        d.move_to(x, y);
+                    }
+                    self.refresh_frame();
+                    cx.notify();
+                } else if self.held.is_none() {
+                    let id = inside
+                        .then(|| self.pick(at))
+                        .flatten()
+                        .and_then(|p| self.block_id(&p));
+                    if id != self.hovered {
+                        self.hovered = id;
+                        self.repaint();
+                        cx.notify();
+                    }
+                }
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.held = None;
+                if let Some(d) = self.drag.take() {
+                    let (x, y) = self.world(at);
+                    let inside = (0.0..=self.view.width).contains(&at.0)
+                        && (0.0..=self.view.height).contains(&at.1);
+                    let edit = d.end(x, y, inside);
+                    self.frame = None;
+                    cx.emit(CanvasEvent::Edit(edit));
+                    cx.notify();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn block_id(&self, p: &blockstitch_view::drag::Picked) -> Option<String> {
+        let s = self.refs().into_iter().find(|s| s.id == p.strand)?;
+        let (base, last) = p.path.split_at(p.path.len() - 1);
+        let list = blockstitch_view::drag::list_for(&self.layout(), s.blocks, base);
+        list.get(last[0].index)
+            .and_then(|b| b["id"].as_str())
+            .map(str::to_string)
+    }
+
+    fn begin_drag(&mut self, cx: &mut Context<Self>) {
+        let Some(held) = &self.held else {
+            return;
+        };
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let drag = BlockDrag::begin(&self.layout(), &board, &held.press)
+            .ok()
+            .flatten();
+        drop(refs);
+        self.drag = drag;
+        if self.hovered.take().is_some() {
+            self.repaint();
+        }
+        self.refresh_frame();
+        cx.notify();
+    }
+
+    /// Lays the canvas out as the drag shows it now.
+    fn refresh_frame(&mut self) {
+        let Some(d) = &self.drag else {
+            self.frame = None;
+            return;
+        };
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let Ok(frame) = d.frame(&self.layout(), &board) else {
+            return;
+        };
+        let kit = self.kit.clone();
+        let painter = blockstitch_view::paint::Painter {
+            registry: Some(&self.registry),
+            ..kit.painter()
+        };
+        let mut items = vec![];
+        painter.paint_frame(&frame, &mut items);
+        drop(refs);
+        self.frame = Some((frame, items));
+    }
+
+    fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        let (angle, pixel, touchpad) = match ev.delta {
+            ScrollDelta::Lines(d) => (
+                (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
+                (0.0, 0.0),
+                false,
+            ),
+            ScrollDelta::Pixels(d) => {
+                let (x, y) = (f64::from(d.x), f64::from(d.y));
+                ((x * 12.0, y * 12.0), (x, y), true)
+            }
+        };
+        let wheel = Wheel {
+            angle,
+            pixel,
+            touchpad,
+            ctrl: ev.modifiers.control,
+            at: (f64::from(ev.position.x), f64::from(ev.position.y)),
+        };
+        canvas_wheel(&mut self.scroll, &mut self.zoom, &mut self.view, &wheel);
+        self.last_frame = None;
+        cx.notify();
+    }
+
+    /// Advances glides by the time since the last frame.
+    fn tick(&mut self) -> bool {
+        let now = Instant::now();
+        let dt = self
+            .last_frame
+            .map_or(1.0 / 60.0, |t| (now - t).as_secs_f64());
+        self.last_frame = Some(now);
+        let moving = self.scroll.running() || self.zoom.glide.is_some();
+        if self.zoom.glide.is_some() {
+            self.zoom.tick(&mut self.view, dt * 1000.0);
+        }
+        if self.scroll.running() {
+            self.scroll.tick(&mut self.view, dt);
+        }
+        if !moving {
+            self.last_frame = None;
+        }
+        moving
+    }
+
+    /// What the view shows now, in view pixels.
+    pub fn items(&self) -> Vec<Item> {
+        let (k, x0, y0) = (self.zoom.zoom, self.view.content_x, self.view.content_y);
+        let mut items = transform(
+            &[grid(
+                (WORLD_PAD, WORLD_PAD),
+                self.view.content_width,
+                self.view.content_height,
+                self.kit.dark,
+            )],
+            k,
+            -x0,
+            -y0,
+        );
+        if let Some((_, drawn)) = &self.frame {
+            items.extend(transform(drawn, k, -x0, -y0));
+        } else {
+            let (vx0, vy0) = (x0 / k, y0 / k);
+            let (vx1, vy1) = (vx0 + self.view.width / k, vy0 + self.view.height / k);
+            for s in &self.strands {
+                let (n, b) = (&s.node, STRAND_BLEED);
+                if n.x - b < vx1 && n.x + n.w + b > vx0 && n.y - b < vy1 && n.y + n.h + b > vy0 {
+                    items.extend(transform(&s.items, k, -x0, -y0));
+                }
+            }
+        }
+        items.extend(zoom_buttons(
+            self.view.width,
+            self.view.height,
+            self.kit.dark,
+        ));
+        items
+    }
+}
+
+/// Outlines block `id` and lifts it over its siblings, as hovering does.
+fn light(node: &mut Node, id: &str) -> bool {
+    if let Kind::Block { id: i, lit, .. } = &mut node.kind
+        && i == id
+    {
+        *lit = true;
+        node.z = node.z.max(2.0);
+        return true;
+    }
+    node.children.iter_mut().any(|c| light(c, id))
+}
+
+impl Render for StitchCanvas {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.tick() {
+            window.request_animation_frame();
+        }
+        let cursor = if self.drag.is_some() {
+            CursorStyle::ClosedHand
+        } else if self.hovered.is_some() {
+            CursorStyle::OpenHand
+        } else {
+            CursorStyle::Arrow
+        };
+        let background = theme("canvas", self.kit.dark);
+        div()
+            .size_full()
+            .bg(crate::color(background, 1.0))
+            .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
+            .child(div().size_full().child(surface(
+                self.items(),
+                cx.entity(),
+                false,
+                Some(cursor),
+                Self::pointer,
+            )))
+    }
+}
