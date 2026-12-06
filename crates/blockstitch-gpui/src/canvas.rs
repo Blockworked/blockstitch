@@ -16,6 +16,7 @@ use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::StrandRef;
+use blockstitch_view::value_drag::{self, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
     Context, CursorStyle, EventEmitter, MouseButton, Render, ScrollDelta, ScrollEvent, Window, div,
     prelude::*,
@@ -43,6 +44,7 @@ pub struct Document {
 #[derive(Debug, Clone, PartialEq)]
 pub enum CanvasEvent {
     Edit(Edit),
+    Value(ValueEdit),
 }
 
 struct Strand {
@@ -53,6 +55,13 @@ struct Strand {
 /// A press waiting to pass the threshold, in view pixels.
 struct Held {
     press: Press,
+    at: (f64, f64),
+}
+
+/// A press on a value block, waiting to pass the threshold.
+struct HeldValue {
+    source: SlotRect,
+    world: (f64, f64),
     at: (f64, f64),
 }
 
@@ -68,6 +77,12 @@ pub struct StitchCanvas {
     hovered: Option<String>,
     held: Option<Held>,
     drag: Option<BlockDrag>,
+    /// The value chip under the pointer, outlined as QML hovers it.
+    hovered_chip: Option<blockstitch_view::layout::ChipAt>,
+    held_value: Option<HeldValue>,
+    value_drag: Option<ValueDrag>,
+    /// The value drag's frame, painted.
+    value_items: Vec<Item>,
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
     /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
@@ -126,6 +141,10 @@ impl StitchCanvas {
             hovered: None,
             held: None,
             drag: None,
+            hovered_chip: None,
+            held_value: None,
+            value_drag: None,
+            value_items: vec![],
             frame: None,
             motion: Motion::default(),
             duration_scale: 1.0,
@@ -150,6 +169,12 @@ impl StitchCanvas {
     pub fn set_duration_scale(&mut self, scale: f64) {
         self.duration_scale = scale;
         self.motion = Motion::new(scale);
+    }
+
+    /// Scrolls so document (0, 0) shows at `origin` in the view, at zoom 1.
+    pub fn show_origin(&mut self, origin: (f64, f64)) {
+        self.view.content_x = WORLD_PAD - origin.0;
+        self.view.content_y = WORLD_PAD - origin.1;
     }
 
     pub fn document(&self) -> &Document {
@@ -187,7 +212,14 @@ impl StitchCanvas {
     }
 
     fn lay_out(&mut self) {
-        let layout = self.layout();
+        let look = Look {
+            lit: self.hovered_chip.clone(),
+            ..Default::default()
+        };
+        let layout = Layout {
+            look: Some(&look),
+            ..self.layout()
+        };
         let mut strands = vec![];
         let mut far = (0.0_f64, 0.0_f64);
         for s in self.refs() {
@@ -237,6 +269,65 @@ impl StitchCanvas {
         ((x + self.view.content_x) / k, (y + self.view.content_y) / k)
     }
 
+    /// The value block a press at `at` would pick up.
+    fn pick_value(&self, at: (f64, f64)) -> Option<SlotRect> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        value_drag::pick(&self.layout(), &board, x, y)
+    }
+
+    /// Every value slot as the value drag lays the canvas out now.
+    fn value_slots(&self, d: &ValueDrag) -> Vec<SlotRect> {
+        let refs = self.refs();
+        let board = Board {
+            strands: &refs,
+            nodes: &[],
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let Ok(nodes) = value_drag::lay_out(&self.layout(), &board, &d.look()) else {
+            return vec![];
+        };
+        let board = Board {
+            nodes: &nodes,
+            ..board
+        };
+        value_drag::slots(&self.layout(), &board)
+    }
+
+    /// Paints the value drag as it looks now.
+    fn refresh_value(&mut self) {
+        let Some(d) = &self.value_drag else {
+            self.value_items.clear();
+            return;
+        };
+        let refs = self.refs();
+        let board = Board {
+            strands: &refs,
+            nodes: &[],
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let layout = self.layout();
+        let (Ok(strands), Ok(ghost)) = (
+            value_drag::lay_out(&layout, &board, &d.look()),
+            d.ghost_node(&layout),
+        ) else {
+            return;
+        };
+        let painter = blockstitch_view::paint::Painter {
+            registry: Some(&self.registry),
+            ..self.kit.painter()
+        };
+        let mut items = vec![];
+        painter.paint_value_frame(&ValueFrame { strands, ghost }, &mut items);
+        self.value_items = items;
+    }
+
     fn pick(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Picked> {
         let refs = self.refs();
         let nodes = self.board_nodes();
@@ -258,12 +349,71 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } => {
-                if let Some(picked) = self.pick(at) {
+                if let Some(source) = self.pick_value(at) {
+                    self.held_value = Some(HeldValue {
+                        source,
+                        world: self.world(at),
+                        at,
+                    });
+                } else if let Some(picked) = self.pick(at) {
                     let (x, y) = self.world(at);
                     self.held = Some(Held {
                         press: Press { picked, x, y },
                         at,
                     });
+                }
+            }
+            Pointer::Move { at, inside } if self.held_value.is_some() => {
+                let view_inside = (0.0..=self.view.width).contains(&at.0)
+                    && (0.0..=self.view.height).contains(&at.1);
+                let _ = inside;
+                if self.value_drag.is_none()
+                    && let Some(h) = &self.held_value
+                    && (at.0 - h.at.0).hypot(at.1 - h.at.1)
+                        >= blockstitch_view::drag::DRAG_THRESHOLD
+                {
+                    let refs = self.refs();
+                    let board = Board {
+                        strands: &refs,
+                        nodes: &[],
+                        origin: (WORLD_PAD, WORLD_PAD),
+                    };
+                    let mut d = ValueDrag::begin(&board, h.source.clone(), h.world.0, h.world.1);
+                    drop(refs);
+                    let slots = self.value_slots(&d);
+                    d.move_to(&slots, h.world.0, h.world.1, true);
+                    self.value_drag = Some(d);
+                    self.hovered = None;
+                    if self.hovered_chip.take().is_some() {
+                        self.lay_out();
+                    }
+                }
+                if let Some(mut d) = self.value_drag.take() {
+                    let (x, y) = self.world(at);
+                    let slots = self.value_slots(&d);
+                    d.move_to(&slots, x, y, view_inside);
+                    self.value_drag = Some(d);
+                    self.refresh_value();
+                    cx.notify();
+                }
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } if self.held_value.is_some() => {
+                self.held_value = None;
+                if let Some(d) = self.value_drag.take() {
+                    let (x, y) = self.world(at);
+                    let inside = (0.0..=self.view.width).contains(&at.0)
+                        && (0.0..=self.view.height).contains(&at.1);
+                    let slots = self.value_slots(&d);
+                    let edit = d.end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
+                    self.value_items.clear();
+                    if let Some(edit) = edit {
+                        cx.emit(CanvasEvent::Value(edit));
+                    }
+                    cx.notify();
                 }
             }
             Pointer::Move { at, inside } => {
@@ -282,10 +432,19 @@ impl StitchCanvas {
                     self.refresh_frame();
                     cx.notify();
                 } else if self.held.is_none() {
+                    let chip = inside.then(|| self.pick_value(at)).flatten().map(|s| s.at);
+                    if chip != self.hovered_chip {
+                        self.hovered_chip = chip;
+                        self.lay_out();
+                        cx.notify();
+                    }
+                    // The block under a hovered chip stays lit, as QML hovers both.
                     let id = inside
-                        .then(|| self.pick(at))
-                        .flatten()
-                        .and_then(|p| self.block_id(&p));
+                        .then(|| match &self.hovered_chip {
+                            Some(c) => Some(c.block.clone()),
+                            None => self.pick(at).and_then(|p| self.block_id(&p)),
+                        })
+                        .flatten();
                     if id != self.hovered {
                         self.hovered = id;
                         self.repaint();
@@ -477,7 +636,9 @@ impl StitchCanvas {
             -x0,
             -y0,
         );
-        if let Some((_, drawn)) = &self.frame {
+        if self.value_drag.is_some() {
+            items.extend(transform(&self.value_items, k, -x0, -y0));
+        } else if let Some((_, drawn)) = &self.frame {
             items.extend(transform(drawn, k, -x0, -y0));
         } else {
             let (vx0, vy0) = (x0 / k, y0 / k);
@@ -532,9 +693,9 @@ impl Render for StitchCanvas {
             self.refresh_frame();
             window.request_animation_frame();
         }
-        let cursor = if self.drag.is_some() {
+        let cursor = if self.drag.is_some() || self.value_drag.is_some() {
             CursorStyle::ClosedHand
-        } else if self.hovered.is_some() {
+        } else if self.hovered.is_some() || self.hovered_chip.is_some() {
             CursorStyle::OpenHand
         } else {
             CursorStyle::Arrow
