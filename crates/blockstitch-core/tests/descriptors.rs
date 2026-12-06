@@ -231,3 +231,23 @@ fn block_registry_carries_the_current_table() {
         );
     }
 }
+
+/// blockstitch-view carries the same table as JSON, for frontends without a
+/// backend (`BLESS=1 cargo test --test descriptors` rewrites it).
+#[test]
+fn blockstitch_view_carries_the_current_table() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../blockstitch-view/src/descriptors.json"
+    );
+    let next = render_descriptors_qml(&builtin_operator_descriptors(), "") + "\n";
+    if std::env::var_os("BLESS").is_some() {
+        std::fs::write(path, &next).unwrap();
+    } else {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        assert!(
+            next == text,
+            "blockstitch-view's descriptors.json is stale; rerun with BLESS=1"
+        );
+    }
+}

@@ -173,7 +173,8 @@ function findNamed(item, name) {
     return null;
 }
 
-function geometry(root) {
+// `all`: measure every item, not just those under a strand (the palette).
+function geometry(root, all) {
     const strands = [], boxes = [], measures = [], seen = {};
     let metrics = null;
     function measure(m) {
@@ -234,6 +235,6 @@ function geometry(root) {
         }
         for (let i = 0; i < item.children.length; ++i) walk(item.children[i], inStrand);
     }
-    walk(root, false);
+    walk(root, !!all);
     return { strands: strands, boxes: boxes, measures: measures };
 }

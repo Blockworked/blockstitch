@@ -55,6 +55,8 @@ pub struct Button {
     pub radius: Option<f64>,
     pub implicit_width: Option<f64>,
     pub implicit_height: Option<f64>,
+    /// `font.pixelSize`, when not the 13 px default.
+    pub font_size: Option<f64>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -202,6 +204,8 @@ pub struct Field {
     #[serde(default = "yes")]
     pub enabled: bool,
     pub part_style: bool,
+    /// `rightPadding`, when not the 10 px default.
+    pub right_padding: Option<f64>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -318,7 +322,7 @@ impl Painter<'_> {
         let text = if b.text.is_empty() {
             0.0
         } else {
-            self.measure.text(&b.text, BUTTON_TEXT, NORMAL).0
+            self.measure.text(&b.text, b.font_size.unwrap_or(BUTTON_TEXT), NORMAL).0
         };
         let gap = if glyph > 0.0 && text > 0.0 { 8.0 } else { 0.0 };
         (glyph + gap + text, glyph + gap)
@@ -388,7 +392,8 @@ impl Painter<'_> {
         // Basic style's 6 at top and bottom).
         let (cw, ch) = (w - 24.0, h - 2.0 * BASIC_PADDING);
         let (row_w, text_x) = self.button_row(b);
-        let line = self.line(BUTTON_TEXT, NORMAL);
+        let size = b.font_size.unwrap_or(BUTTON_TEXT);
+        let line = self.line(size, NORMAL);
         let row_h = if b.text.is_empty() {
             16.0
         } else {
@@ -424,11 +429,11 @@ impl Painter<'_> {
             } else {
                 self.c("text")
             };
-            let (tw, _) = self.measure.text(&b.text, BUTTON_TEXT, NORMAL);
+            let (tw, _) = self.measure.text(&b.text, size, NORMAL);
             let ty = ry + centred(row_h, line);
             let mut t = self.label(
                 &b.text,
-                BUTTON_TEXT,
+                size,
                 (rx + text_x, ty, tw, line),
                 color,
                 1.0,
@@ -704,7 +709,7 @@ impl Painter<'_> {
             let mut t = self.label(
                 &f.placeholder_text,
                 FIELD_TEXT,
-                (x + 10.0, y + 5.0, w - 20.0, h - 10.0),
+                (x + 10.0, y + 5.0, w - 10.0 - f.right_padding.unwrap_or(10.0), h - 10.0),
                 self.c("textDim"),
                 1.0,
             );
