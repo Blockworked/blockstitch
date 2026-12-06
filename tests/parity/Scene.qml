@@ -8,7 +8,7 @@ import "dump.js" as Dump
 // line once it has settled, then stays open for a screenshot.
 Window {
     id: win
-    width: 900; height: 560
+    width: doc.width || 900; height: doc.height || 560
     visible: true
     color: Theme.canvas
     title: "blockstitch-qml parity"

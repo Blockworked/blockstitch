@@ -101,16 +101,17 @@ function scene(root, win) {
 // leaf, dropdown, icon and text under a strand, in scene coordinates, plus
 // how Qt measured each string so the engine can be fed the same widths.
 function typeName(item) {
-    return String(item).split("(")[0].replace(/_QMLTYPE_\d+(_QML_\d+)?$/, "");
+    return String(item).split("(")[0].replace(/(_QMLTYPE_\d+)?(_QML_\d+)?$/, "");
 }
 
 const geometryTypes = { InstructionBlock: 1, BlockMouth: 1, ValueChip: 1, TextLeaf: 1, StitchComboBox: 1, LucideIcon: 1, QQuickText: 1,
-    StitchTextField: 1, EnumLeaf: 1, KeycapLeaf: 1, PickLeaf: 1, SummaryLeaf: 1, BoxLeaf: 1 };
+    StitchTextField: 1, EnumLeaf: 1, KeycapLeaf: 1, PickLeaf: 1, SummaryLeaf: 1, BoxLeaf: 1, BlockSurface: 1 };
 // Plain items that matter, by objectName.
 const namedTypes = { componentCapsule: "ComponentCapsule", addComponentButton: "AddComponent",
-    removeComponentButton: "RemoveComponent", multilineBadge: "Badge", blockBoxes: "Boxes" };
+    removeComponentButton: "RemoveComponent", multilineBadge: "Badge", blockBoxes: "Boxes",
+    definitionComponentGroup: "DefinitionGroup", definitionBasePiece: "DefinitionGroup" };
 // Leaves and controls that draw their own insides.
-const opaqueTypes = { TextLeaf: 1, StitchComboBox: 1, EnumLeaf: 1, LucideIcon: 1, StitchTextField: 1, BoxLeaf: 1 };
+const opaqueTypes = { BlockSurface: 1, TextLeaf: 1, StitchComboBox: 1, EnumLeaf: 1, LucideIcon: 1, StitchTextField: 1, BoxLeaf: 1 };
 
 function findNamed(item, name) {
     if (item.objectName === name) return item;
@@ -147,17 +148,13 @@ function geometry(root) {
         else if (named.indexOf("blockScreenButton_") === 0) type = "PieceButton";
         if (inStrand && (geometryTypes[type] || named && type !== typeName(item))) {
             const box = { type: type, x: p.x, y: p.y, w: item.width, h: item.height };
-            if (type === "InstructionBlock") {
-                box.id = item.instruction ? String(item.instruction.id) : "";
-                for (let i = 0; i < item.children.length; ++i) {
-                    const s = item.children[i];
-                    if (s.outlinePath === undefined || s.mouthHeights === undefined) continue;
-                    box.svg = s.outlinePath;
-                    box.surface = { shape: s.shape, width: s.width, height: s.height, headHeight: s.headHeight,
-                        midHeight: s.midHeight, footHeight: s.footHeight, spine: s.spine,
-                        mouthHeights: Array.from(s.mouthHeights || []), headNotch: s.headNotch, footTab: s.footTab,
-                        flatEnds: Array.from(s.flatEnds || []), partTab: s.partTab, partMouths: Array.from(s.partMouths || []) };
-                }
+            if (type === "InstructionBlock") box.id = item.instruction ? String(item.instruction.id) : "";
+            if (type === "BlockSurface") {
+                box.svg = item.outlinePath;
+                box.surface = { shape: item.shape, width: item.width, height: item.height, headHeight: item.headHeight,
+                    midHeight: item.midHeight, footHeight: item.footHeight, spine: item.spine,
+                    mouthHeights: Array.from(item.mouthHeights || []), headNotch: item.headNotch, footTab: item.footTab,
+                    flatEnds: Array.from(item.flatEnds || []), partTab: item.partTab, partMouths: Array.from(item.partMouths || []) };
             }
             if (type === "LucideIcon") box.name = item.name;
             if (type === "QQuickText") {

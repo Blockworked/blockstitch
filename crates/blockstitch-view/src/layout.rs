@@ -17,6 +17,10 @@ pub const HEAD_HEIGHT: f64 = 50.0;
 pub const MID_HEIGHT: f64 = 34.0;
 pub const FOOT_HEIGHT: f64 = 26.0;
 pub const EMPTY_MOUTH: f64 = 26.0;
+/// A definition header's call-site preview (`pvTop`, `pvHead`, `pvMouth`).
+pub const PV_TOP: f64 = 10.0;
+pub const PV_HEAD: f64 = 50.0;
+pub const PV_MOUTH: f64 = 50.0;
 /// Stacked blocks overlap by their connector tab.
 pub const STACK_SPACING: f64 = -TAB_DEPTH;
 
@@ -76,6 +80,14 @@ pub enum Kind {
     },
     /// The text boxes under a block's row.
     Boxes,
+    /// A `BlockSurface`: a block's silhouette, or a preview's.
+    Surface {
+        surface: Surface,
+    },
+    /// One group of a definition header's pieces; a component's is boxed.
+    DefinitionGroup {
+        component: bool,
+    },
     Icon {
         name: String,
         size: f64,
@@ -145,20 +157,10 @@ pub fn js_round(v: f64) -> f64 {
     (v + 0.5).floor()
 }
 
-/// Where `anchors.verticalCenter`/`horizontalCenter` measure an item's
-/// centre from: Qt nudges odd sizes half a pixel so centred items land on
-/// whole pixels.
-fn centre(size: f64) -> f64 {
-    if (js_round(size) as i64) % 2 != 0 {
-        (size + 1.0) / 2.0
-    } else {
-        size / 2.0
-    }
-}
-
-/// The offset `anchors.verticalCenter: parent.verticalCenter` gives.
+/// The offset `anchors.centerIn` or a centre anchor gives a child: Qt rounds
+/// both halves to whole pixels first, so centred items land on them.
 pub fn centred(parent: f64, child: f64) -> f64 {
-    centre(parent) - centre(child)
+    js_round(parent / 2.0) - js_round(child / 2.0)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -222,6 +224,8 @@ pub struct Context<'a> {
     pub variables: &'a [String],
     pub lists: &'a [String],
     pub dicts: &'a [String],
+    /// The custom block definitions, as the canvas gets them.
+    pub definitions: &'a [Value],
 }
 
 /// What a variable dropdown offers when there are none.
@@ -267,20 +271,32 @@ impl Context<'_> {
     pub fn block(&self, ins: &Value) -> Out<Node> {
         let ty = str_of(ins, "type");
         let reg = self.registry;
-        if matches!(
-            ty,
-            "BlockHeader" | "CallBlock" | "BranchCallBlock" | "RunBranch"
-        ) {
-            return unsupported(format!("{ty} blocks"));
-        }
+        let custom = matches!(ty, "CallBlock" | "BranchCallBlock" | "BlockHeader");
+        let def = if custom {
+            self.definition(str_of(ins, "block_id"))
+        } else {
+            None
+        };
+        let call_row = if matches!(ty, "CallBlock" | "BranchCallBlock") {
+            def.and_then(custom_call_row)
+        } else {
+            None
+        };
+        let row_spec = call_row.as_ref().or_else(|| reg.row(ty));
         let header = reg.is_header(ty);
-        let cap = reg.is_cap(ty);
-        let row_spec = reg.row(ty);
+        let cap = self.is_cap(ins);
         let wrap = reg.is_wrap(ty);
         let groups = row_spec
             .map(|r| self.head_groups(ins, r))
             .unwrap_or_default();
-        let icon = (self.icon(reg.icon_for(ty), 16.0), Anchor::Centre);
+        let icon_name = def
+            .and_then(|d| d.get("icon"))
+            .and_then(Value::as_str)
+            .filter(|i| !i.is_empty());
+        let icon = (
+            self.icon(icon_name.unwrap_or_else(|| reg.icon_for(ty)), 16.0),
+            Anchor::Centre,
+        );
         let id = ins.get("id").map(value_text).unwrap_or_default();
         let blk = &BlockInfo {
             ins,
@@ -291,26 +307,54 @@ impl Context<'_> {
         if !wrap {
             // Text boxes get lines of their own under the row.
             let is_box = |i: &Item| matches!(i, Item::Piece(Piece::Value { r#box: true, .. }));
-            let boxed: Vec<&Piece> = groups
-                .iter()
-                .flat_map(Item::pieces)
-                .filter(|p| matches!(p, Piece::Value { r#box: true, .. }))
-                .collect();
-            let boxed = if header { vec![] } else { boxed };
+            let branch_header = if ty == "BlockHeader" {
+                def.map(|d| self.branch_header(d))
+            } else {
+                None
+            }
+            .flatten();
+            let boxed: Vec<&Piece> = if header || branch_header.is_some() {
+                vec![]
+            } else {
+                groups
+                    .iter()
+                    .flat_map(Item::pieces)
+                    .filter(|p| matches!(p, Piece::Value { r#box: true, .. }))
+                    .collect()
+            };
             let mut items = vec![icon];
+            if row_spec.is_none() && matches!(ty, "CallBlock" | "BlockHeader" | "RunBranch") {
+                items.push((self.custom_head(ins, ty, def)?, Anchor::Centre));
+            }
             for g in groups.iter().filter(|g| header || !is_box(g)) {
                 items.push((self.item(blk, g, false)?, Anchor::Centre));
             }
-            let fields = row(7.0, items);
-            let min: f64 = if header { 108.0 } else { 132.0 };
+            let fields = row(if ty == "RunBranch" { 6.0 } else { 7.0 }, items);
+            let min: f64 = if ty == "RunBranch" {
+                150.0
+            } else if header {
+                108.0
+            } else {
+                132.0
+            };
             let mut w = min.max(fields.w + if header { 24.0 } else { 28.0 });
             let mut h = if cap {
                 ROW_HEIGHT - TAB_DEPTH
             } else {
                 ROW_HEIGHT
             };
-            let fy = js_round((ROW_HEIGHT - fields.h - 8.0) / 2.0);
-            let mut children = vec![fields.at(14.0, fy)];
+            let (mut fx, mut fy) = (14.0, js_round((ROW_HEIGHT - fields.h - 8.0) / 2.0));
+            let mut children = vec![];
+            if let Some(pv) = &branch_header {
+                let (preview, outer_w, outer_h, pad_x, pad_y) =
+                    self.branch_preview(pv, fields.w)?;
+                w = w.max(outer_w + 28.0);
+                h = PV_TOP + outer_h + 8.0 + TAB_DEPTH;
+                fx = 32.0 + pad_x;
+                fy += PV_TOP + pad_y;
+                children.push(preview);
+            }
+            children.push(fields.at(fx, fy));
             if !boxed.is_empty() {
                 let mut lines = vec![];
                 for p in boxed {
@@ -348,6 +392,16 @@ impl Context<'_> {
                 "stack"
             };
             let surface = surface(shape, w, h, vec![], vec![], true, self.parts(ty, 1));
+            children.insert(
+                0,
+                Node::new(
+                    Kind::Surface {
+                        surface: surface.clone(),
+                    },
+                    w,
+                    h,
+                ),
+            );
             return Ok(Node::new(
                 Kind::Block {
                     id,
@@ -362,45 +416,58 @@ impl Context<'_> {
 
         // A wrap block: its head row, then one mouth per body.
         let mut head = vec![icon];
-        if row_spec.is_none() {
+        if row_spec.is_none() && ty != "BranchCallBlock" {
             head.push((self.control_head(ins, ty)?, Anchor::Centre));
-        } else {
-            for g in &groups {
-                head.push((self.item(blk, g, false)?, Anchor::Centre));
+        }
+        for g in &groups {
+            head.push((self.item(blk, g, false)?, Anchor::Centre));
+        }
+        if ty == "BranchCallBlock" && row_spec.is_none() {
+            for p in self.call_head_pieces(ins, def)? {
+                head.push((p, Anchor::Top));
             }
         }
         let head = row(7.0, head);
-        let keys = reg.mouth_keys(ty);
-        let slots = keys.len().max(1);
-        let mut mouths = Vec::with_capacity(slots);
-        for k in 0..slots {
-            let body = keys
-                .get(k)
-                .and_then(|key| ins.get(key))
-                .and_then(Value::as_array);
-            let body = body.map(Vec::as_slice).unwrap_or_default();
-            let blocks = body
+        let bodies: Vec<&[Value]> = if ty == "BranchCallBlock" {
+            let branches = ins
+                .get("branches")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            branches
                 .iter()
-                .map(|b| self.block(b))
-                .collect::<Out<Vec<_>>>()?;
-            let content = column(STACK_SPACING, blocks);
-            let cap_end = body.last().is_some_and(|b| reg.is_cap(str_of(b, "type")));
-            let height = EMPTY_MOUTH.max(
-                content.h
-                    - if cap_end || content.h == 0.0 {
-                        0.0
-                    } else {
-                        TAB_DEPTH
-                    },
-            );
+                .map(|b| b.as_array().map(Vec::as_slice).unwrap_or_default())
+                .collect()
+        } else {
+            let keys = reg.mouth_keys(ty);
+            (0..keys.len().max(1))
+                .map(|k| {
+                    keys.get(k)
+                        .and_then(|key| ins.get(key))
+                        .and_then(Value::as_array)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                })
+                .collect()
+        };
+        let slots = bodies.len();
+        let mut mouths = Vec::with_capacity(slots);
+        for body in &bodies {
+            let (content, height, cap_end) = self.mouth(body)?;
             mouths.push((content, height, cap_end));
         }
         let body_width = mouths.iter().fold(0.0_f64, |m, (c, _, _)| m.max(c.w));
         let w = 218.0_f64.max(head.w + 42.0).max(SPINE + body_width + 24.0);
-        let eff: Vec<f64> = mouths.iter().map(|(_, h, _)| EMPTY_MOUTH.max(*h)).collect();
+        let eff: Vec<f64> = (0..slots).map(|k| EMPTY_MOUTH.max(mouths[k].1)).collect();
+        // Empty mouths still take room when a branch call has none.
+        let mouth_total = if slots == 0 {
+            0.0
+        } else {
+            eff.iter().sum::<f64>()
+        };
         let h = HEAD_HEIGHT
-            + eff.iter().sum::<f64>()
-            + (slots - 1) as f64 * MID_HEIGHT
+            + mouth_total
+            + slots.saturating_sub(1) as f64 * MID_HEIGHT
             + FOOT_HEIGHT
             + if cap { 0.0 } else { TAB_DEPTH };
         let hy = js_round((HEAD_HEIGHT - head.h) / 2.0);
@@ -409,8 +476,12 @@ impl Context<'_> {
         let flat: Vec<bool> = mouths.iter().map(|m| m.2).collect();
         for (k, (content, height, _)) in mouths.into_iter().enumerate() {
             let mut kids = vec![content.at(SPINE, 0.0)];
-            if k < slots - 1 {
-                let sep = reg.separator(ty, k);
+            if k + 1 < slots {
+                let sep = if ty == "BranchCallBlock" {
+                    def.map(|d| branch_separator(d, k)).unwrap_or_default()
+                } else {
+                    reg.separator(ty, k)
+                };
                 if !sep.is_empty() {
                     let t = self.text(&sep, BLOCK_TEXT, NORMAL);
                     let ty = eff[k] + js_round((MID_HEIGHT - t.h) / 2.0);
@@ -421,6 +492,16 @@ impl Context<'_> {
             top += eff[k] + MID_HEIGHT;
         }
         let surface = surface("wrap", w, h, eff, flat, !cap, self.parts(ty, slots));
+        children.insert(
+            0,
+            Node::new(
+                Kind::Surface {
+                    surface: surface.clone(),
+                },
+                w,
+                h,
+            ),
+        );
         Ok(Node::new(
             Kind::Block {
                 id,
@@ -431,6 +512,241 @@ impl Context<'_> {
             h,
         )
         .with(children))
+    }
+
+    /// The blocks in one mouth: their column, the mouth's height, and
+    /// whether the last one ends the stack.
+    fn mouth(&self, body: &[Value]) -> Out<(Node, f64, bool)> {
+        let blocks = body
+            .iter()
+            .map(|b| self.block(b))
+            .collect::<Out<Vec<_>>>()?;
+        let content = column(STACK_SPACING, blocks);
+        let cap_end = body.last().is_some_and(|b| self.is_cap(b));
+        let trim = if cap_end || body.is_empty() {
+            0.0
+        } else {
+            TAB_DEPTH
+        };
+        let height = EMPTY_MOUTH.max(content.h - trim);
+        Ok((content, height, cap_end))
+    }
+
+    /// `BlockRegistry.isCap`: a cap row, or a call to an "Ending" custom block.
+    pub fn is_cap(&self, ins: &Value) -> bool {
+        let ty = str_of(ins, "type");
+        if self.registry.is_cap(ty) {
+            return true;
+        }
+        matches!(ty, "CallBlock" | "BranchCallBlock")
+            && self
+                .definition(str_of(ins, "block_id"))
+                .is_some_and(|d| str_of(d, "shape") == "Ending")
+    }
+
+    pub fn definition(&self, id: &str) -> Option<&Value> {
+        self.definitions.iter().find(|d| str_of(d, "id") == id)
+    }
+
+    /// A custom block's own words: a call's labels and slots, a
+    /// definition's pieces and parameters, or a branch slot's name.
+    fn custom_head(&self, ins: &Value, ty: &str, def: Option<&Value>) -> Out<Node> {
+        let mut items = vec![];
+        match ty {
+            "CallBlock" => {
+                for p in self.call_head_pieces(ins, def)? {
+                    items.push((p, Anchor::Top));
+                }
+            }
+            "BlockHeader" => {
+                for (component, pieces) in header_groups(def) {
+                    let mut kids = vec![];
+                    for p in pieces {
+                        let inner = if str_of(p, "kind") == "Label" {
+                            self.text(str_of(p, "text"), BLOCK_TEXT, DEMI_BOLD)
+                        } else {
+                            let param =
+                                serde_json::json!({ "kind": "Param", "name": str_of(p, "name") });
+                            let opts = ChipOptions {
+                                boxed: true,
+                                force_boolean: str_of(p, "value_type") == "Bool",
+                                ..Default::default()
+                            };
+                            self.chip(&param, &opts)?
+                        };
+                        kids.push((centred_in(inner, None, 30.0), Anchor::Centre));
+                    }
+                    let mut inner = row(7.0, kids);
+                    let (w, h) = (
+                        inner.w + if component { 16.0 } else { 0.0 },
+                        if component { 40.0 } else { 30.0 },
+                    );
+                    inner.x = centred(w, inner.w);
+                    inner.y = centred(h, inner.h);
+                    items.push((
+                        Node::new(Kind::DefinitionGroup { component }, w, h).with(vec![inner]),
+                        Anchor::Centre,
+                    ));
+                }
+            }
+            _ => items.push((
+                self.text(str_of(ins, "name"), BLOCK_TEXT, DEMI_BOLD),
+                Anchor::Centre,
+            )),
+        }
+        Ok(row(7.0, items))
+    }
+
+    /// `callHeadPieces`: a call's labels before its first branch, and a slot
+    /// per input, each 30 high with its text or chip centred.
+    fn call_head_pieces(&self, ins: &Value, def: Option<&Value>) -> Out<Vec<Node>> {
+        let Some(def) = def else {
+            return Ok(vec![centred_in(
+                self.text("(deleted block)", BLOCK_TEXT, DEMI_BOLD),
+                None,
+                30.0,
+            )]);
+        };
+        let pieces = def_pieces(def);
+        let first = pieces.iter().position(|p| str_of(p, "kind") == "Branch");
+        let args = ins
+            .get("args")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let mut out = vec![];
+        let mut arg = 0;
+        for (i, p) in pieces.iter().enumerate() {
+            match str_of(p, "kind") {
+                "Input" => {
+                    let bool = str_of(p, "value_type") == "Bool";
+                    let value = args
+                        .get(arg)
+                        .filter(|v| truthy(v))
+                        .cloned()
+                        .unwrap_or_else(|| default_slot(bool));
+                    arg += 1;
+                    let chip = self.chip(
+                        &value,
+                        &ChipOptions {
+                            boxed: bool,
+                            ..Default::default()
+                        },
+                    )?;
+                    out.push(centred_in(chip, None, 30.0));
+                }
+                "Label" if first.is_none_or(|f| i < f) => {
+                    out.push(centred_in(
+                        self.text(str_of(p, "text"), BLOCK_TEXT, DEMI_BOLD),
+                        None,
+                        30.0,
+                    ));
+                }
+                _ => {}
+            }
+        }
+        Ok(out)
+    }
+
+    /// The call-site preview a definition with branches carries.
+    fn branch_header(&self, def: &Value) -> Option<BranchHeader> {
+        let pieces = def_pieces(def);
+        let branches: Vec<(String, String)> = pieces
+            .iter()
+            .filter(|p| str_of(p, "kind") == "Branch")
+            .enumerate()
+            .map(|(i, p)| (str_of(p, "name").to_string(), branch_separator(def, i)))
+            .collect();
+        if branches.is_empty() {
+            return None;
+        }
+        let shape = def
+            .get("shape")
+            .and_then(Value::as_str)
+            .unwrap_or("Normal")
+            .to_string();
+        Some(BranchHeader { branches, shape })
+    }
+
+    /// `BranchHeaderPreview`: the preview node, its outer size and padding.
+    fn branch_preview(&self, pv: &BranchHeader, fields_w: f64) -> Out<(Node, f64, f64, f64, f64)> {
+        let reporter = pv.shape == "ReturnsValue" || pv.shape == "ReturnsBool";
+        let boolean = pv.shape == "ReturnsBool";
+        let no_tab = reporter || pv.shape == "Ending";
+        let n = pv.branches.len() as f64;
+        let height = PV_HEAD
+            + n * PV_MOUTH
+            + (n - 1.0).max(0.0) * MID_HEIGHT
+            + FOOT_HEIGHT
+            + if no_tab { 0.0 } else { TAB_DEPTH };
+        let pad_y = if reporter { 12.0 } else { 0.0 };
+        let outer_h = height + 2.0 * pad_y;
+        let pad_x = if reporter {
+            if boolean { outer_h / 2.0 } else { 22.0 }
+        } else {
+            0.0
+        };
+        let mut pieces = vec![];
+        let mut piece_max = 0.0_f64;
+        for (i, (name, _)) in pv.branches.iter().enumerate() {
+            let icon = (self.icon("git-branch", 16.0), Anchor::Centre);
+            let label = (self.text(name, BLOCK_TEXT, DEMI_BOLD), Anchor::Centre);
+            let r = row(6.0, vec![icon, label]);
+            let pw = 150.0_f64.max(r.w + 28.0);
+            piece_max = piece_max.max(pw);
+            let ry = js_round((PV_MOUTH - r.h) / 2.0);
+            let surface = surface(
+                "stack",
+                pw,
+                PV_MOUTH + TAB_DEPTH,
+                vec![],
+                vec![],
+                true,
+                (false, vec![]),
+            );
+            let y = PV_HEAD + i as f64 * (PV_MOUTH + MID_HEIGHT);
+            pieces.push(
+                Node::new(Kind::Group, pw, PV_MOUTH + TAB_DEPTH)
+                    .at(SPINE, y)
+                    .with(vec![
+                        Node::new(Kind::Surface { surface }, pw, PV_MOUTH + TAB_DEPTH),
+                        r.at(14.0, ry),
+                    ]),
+            );
+        }
+        let width = 218.0_f64.max(fields_w + 42.0).max(SPINE + piece_max + 24.0);
+        let outer_w = width + 2.0 * pad_x;
+        let mut shell = surface(
+            "wrap",
+            width,
+            height,
+            vec![PV_MOUTH; pv.branches.len()],
+            vec![],
+            !no_tab,
+            (false, vec![]),
+        );
+        shell.head_notch = !reporter;
+        shell.head_height = PV_HEAD;
+        let mut inner = vec![Node::new(Kind::Surface { surface: shell }, width, height)];
+        for (i, (_, sep)) in pv.branches.iter().enumerate() {
+            if i + 1 < pv.branches.len() && !sep.is_empty() {
+                let t = self.text(sep, BLOCK_TEXT, NORMAL);
+                let y = PV_HEAD
+                    + i as f64 * (PV_MOUTH + MID_HEIGHT)
+                    + PV_MOUTH
+                    + js_round((MID_HEIGHT - t.h) / 2.0);
+                inner.push(t.at(SPINE + 8.0, y));
+            }
+        }
+        inner.extend(pieces);
+        let node = Node::new(Kind::Group, outer_w, outer_h)
+            .at(14.0, PV_TOP)
+            .with(vec![
+                Node::new(Kind::Group, width, height)
+                    .at(pad_x, pad_y)
+                    .with(inner),
+            ]);
+        Ok((node, outer_w, outer_h, pad_x, pad_y))
     }
 
     /// Whether the block, and each of its mouths, takes square part tabs.
@@ -485,7 +801,10 @@ impl Context<'_> {
     /// A row's pieces with its components in place (`BlockRegistry.rowPieces`),
     /// each present component's pieces gathered in a capsule (`headGroups`).
     fn head_groups<'r>(&self, ins: &Value, spec: &'r Row) -> Vec<Item<'r>> {
-        let present = |c: &Component| ins.get(&c.key).is_some_and(|v| !v.is_null());
+        let present = |c: &Component| match c.index {
+            Some(i) => component_enabled(ins.get("args").and_then(|a| a.get(i))),
+            None => ins.get(&c.key).is_some_and(|v| !v.is_null()),
+        };
         let mut extra = vec![];
         for c in spec.components.iter().filter(|c| present(c)) {
             let mut pieces: Vec<Item> = c.pieces.iter().map(Item::Piece).collect();
@@ -561,6 +880,7 @@ impl Context<'_> {
             }
             Piece::Value {
                 key,
+                index,
                 unit,
                 bool,
                 r#box,
@@ -578,11 +898,12 @@ impl Context<'_> {
                 } else {
                     serde_json::json!({ "kind": "Number", "value": 0 })
                 };
-                let value = ins
-                    .get(key)
-                    .filter(|v| truthy(v))
-                    .cloned()
-                    .unwrap_or(fallback);
+                let slot = ins.get(key);
+                let slot = match index {
+                    Some(i) => slot.and_then(|a| a.get(*i)),
+                    None => slot,
+                };
+                let value = slot.filter(|v| truthy(v)).cloned().unwrap_or(fallback);
                 let pick_on_click = expression
                     .as_ref()
                     .is_none_or(|e| !ins.get(e).is_some_and(truthy));
@@ -717,9 +1038,13 @@ impl Context<'_> {
         if kind == "Op" && op.is_none() {
             return unsupported(format!("operator {}", str_of(value, "op")));
         }
+        let call_def = (kind == "Call")
+            .then(|| self.definition(str_of(value, "block_id")))
+            .flatten();
         let boolean = opts.force_boolean
             || kind == "Bool"
-            || (kind == "Op" && reg.is_bool_op(str_of(value, "op")));
+            || (kind == "Op" && reg.is_bool_op(str_of(value, "op")))
+            || call_def.is_some_and(|d| str_of(d, "shape") == "ReturnsBool");
         let is_ref = matches!(kind, "Op" | "Var" | "Param" | "Call");
         let show_box = opts.boxed || is_ref || boolean;
         let word = |t: &str, weight| (self.text(t, BLOCK_TEXT, weight), Anchor::Centre);
@@ -729,6 +1054,20 @@ impl Context<'_> {
             "Number" | "Text" => items.push((self.leaf(value, opts)?, Anchor::Centre)),
             "Var" | "Param" => items.push(word(str_of(value, "name"), DEMI_BOLD)),
             "Bool" => {}
+            "Call" => match call_def {
+                Some(def) => {
+                    let icon = def
+                        .get("icon")
+                        .and_then(Value::as_str)
+                        .filter(|i| !i.is_empty())
+                        .unwrap_or("blocks");
+                    items.push((self.icon(icon, 14.0), Anchor::Centre));
+                    for piece in self.call_pieces(value, def)? {
+                        items.push((piece, Anchor::Centre));
+                    }
+                }
+                None => items.push(word("custom block", DEMI_BOLD)),
+            },
             "Op" => {
                 let op = op.expect("checked above");
                 if !op.prefix.is_empty() {
@@ -794,29 +1133,169 @@ impl Context<'_> {
             other => return unsupported(format!("{other} values")),
         }
         let mut content = row(3.0, items);
-        let w = (if boolean { 48.0 } else { 36.0_f64 }).max(
-            content.w
-                + if boolean {
-                    22.0
-                } else if show_box {
-                    12.0
-                } else {
-                    0.0
-                },
+        let branches: Vec<(String, String)> = call_def
+            .map(|d| {
+                def_pieces(d)
+                    .iter()
+                    .filter(|p| str_of(p, "kind") == "Branch")
+                    .enumerate()
+                    .map(|(i, p)| (str_of(p, "name").to_string(), branch_separator(d, i)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let chip_kind = Kind::Chip {
+            boolean,
+            boxed: show_box,
+            flat: opts.flat_leaf,
+        };
+        if branches.is_empty() {
+            let pad = if boolean {
+                22.0
+            } else if show_box {
+                12.0
+            } else {
+                0.0
+            };
+            let w = (if boolean { 48.0 } else { 36.0_f64 }).max(content.w + pad);
+            let h = 27.0_f64.max(content.h + if show_box { 4.0 } else { 0.0 });
+            content.x = centred(w, content.w);
+            content.y = centred(h, content.h);
+            return Ok(Node::new(chip_kind, w, h).with(vec![content]));
+        }
+
+        // A reporter with branches carries a C-shaped body under its words.
+        let head = 50.0_f64.max(content.h + 16.0);
+        let lists = value
+            .get("branches")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let mut mouths = vec![];
+        for k in 0..branches.len() {
+            let body = lists
+                .get(k)
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            mouths.push(self.mouth(body)?);
+        }
+        let mut width = 218.0_f64.max(content.w + 42.0);
+        for (col, _, _) in &mouths {
+            width = width.max(col.w + 44.0);
+        }
+        let mut tops = vec![];
+        let mut top = head;
+        for (_, h, _) in &mouths {
+            tops.push(top);
+            top += h + MID_HEIGHT;
+        }
+        let height = top - MID_HEIGHT + FOOT_HEIGHT;
+        let full_h = height + 24.0;
+        let pad_x = if boolean { full_h / 2.0 } else { 22.0 };
+        let full_w = width + 2.0 * pad_x;
+        let mut shell = surface(
+            "wrap",
+            width,
+            height,
+            mouths.iter().map(|m| m.1).collect(),
+            mouths.iter().map(|m| m.2).collect(),
+            false,
+            (false, vec![]),
         );
-        let h = 27.0_f64.max(content.h + if show_box { 4.0 } else { 0.0 });
-        content.x = centred(w, content.w);
-        content.y = centred(h, content.h);
-        Ok(Node::new(
-            Kind::Chip {
-                boolean,
-                boxed: show_box,
-                flat: opts.flat_leaf,
-            },
-            w,
-            h,
-        )
-        .with(vec![content]))
+        shell.head_notch = false;
+        shell.head_height = head;
+        let mut body = vec![Node::new(Kind::Surface { surface: shell }, width, height)];
+        let heights: Vec<f64> = mouths.iter().map(|m| m.1).collect();
+        for (k, (col, h, _)) in mouths.into_iter().enumerate() {
+            body.push(
+                Node::new(Kind::Group, width - SPINE, h)
+                    .at(SPINE, tops[k])
+                    .with(vec![col]),
+            );
+        }
+        for (k, (_, sep)) in branches.iter().enumerate() {
+            if k + 1 < branches.len() && !sep.is_empty() {
+                let t = self.text(sep, BLOCK_TEXT, NORMAL);
+                let y = tops[k] + heights[k] + js_round((MID_HEIGHT - t.h) / 2.0);
+                body.push(t.at(28.0, y));
+            }
+        }
+        content.x = centred(full_w, content.w);
+        content.y = centred(full_h, content.h) + 12.0 + head / 2.0 - full_h / 2.0;
+        let body = Node::new(Kind::Group, width, height)
+            .at(pad_x, 12.0)
+            .with(body);
+        Ok(Node::new(chip_kind, full_w, full_h).with(vec![body, content]))
+    }
+
+    /// `ValueChip.callPieces`: a call's labels and argument slots, from its
+    /// custom row when it has one.
+    fn call_pieces(&self, value: &Value, def: &Value) -> Out<Vec<Node>> {
+        let args = value
+            .get("args")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let arg_chip = |i: usize, bool: bool, choices: Option<Vec<Choice>>| -> Out<Node> {
+            let v = args
+                .get(i)
+                .filter(|v| truthy(v))
+                .cloned()
+                .unwrap_or_else(|| default_slot(bool));
+            let opts = ChipOptions {
+                boxed: matches!(str_of(&v, "kind"), "Op" | "Var" | "Param" | "Call"),
+                leaf_options: choices,
+                leaf_placeholder: "choose".into(),
+                ..Default::default()
+            };
+            self.chip(&v, &opts)
+        };
+        let control = |name: &str| {
+            let icon = self.icon(name, 13.0);
+            let c = centred(24.0, 13.0);
+            Node::new(Kind::Group, 24.0, 24.0).with(vec![icon.at(c, c)])
+        };
+        let mut out = vec![];
+        if let Some(spec) = custom_call_row(def) {
+            for item in self.head_groups(value, &spec) {
+                let flat = match item {
+                    Item::Capsule(items) => items,
+                    other => vec![other],
+                };
+                for item in flat {
+                    out.push(match item {
+                        Item::Piece(Piece::Value {
+                            index,
+                            bool,
+                            options,
+                            ..
+                        }) => {
+                            let choices = options.as_ref().map(|o| self.choices(o)).transpose()?;
+                            arg_chip(index.unwrap_or(0), *bool, choices)?
+                        }
+                        Item::Piece(Piece::Label { text }) => {
+                            self.text(text, BLOCK_TEXT, DEMI_BOLD)
+                        }
+                        Item::Add => control("plus"),
+                        Item::Remove => control("x"),
+                        _ => return unsupported("buttons on reporter calls"),
+                    });
+                }
+            }
+            return Ok(out);
+        }
+        let mut arg = 0;
+        for p in def_pieces(def) {
+            match str_of(p, "kind") {
+                "Label" => out.push(self.text(str_of(p, "text"), BLOCK_TEXT, DEMI_BOLD)),
+                "Input" => {
+                    out.push(arg_chip(arg, str_of(p, "value_type") == "Bool", None)?);
+                    arg += 1;
+                }
+                _ => {}
+            }
+        }
+        Ok(out)
     }
 
     /// A number or text slot's leaf, in the order `ValueChip` picks one.
@@ -1002,6 +1481,202 @@ pub fn key_label(k: &str) -> String {
     }
 }
 
+/// What a definition header with branches previews.
+struct BranchHeader {
+    branches: Vec<(String, String)>,
+    shape: String,
+}
+
+fn def_pieces(def: &Value) -> &[Value] {
+    def.get("pieces")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+}
+
+/// A node centred in an item of its own width (or `w`) and height `h`, as a
+/// 30-high call piece holds its text or chip.
+fn centred_in(inner: Node, w: Option<f64>, h: f64) -> Node {
+    let w = w.unwrap_or(inner.w);
+    let (x, y) = (centred(w, inner.w), centred(h, inner.h));
+    Node::new(Kind::Group, w, h).with(vec![inner.at(x, y)])
+}
+
+/// What an empty slot holds: an empty boolean, or a zero.
+fn default_slot(bool: bool) -> Value {
+    if bool {
+        serde_json::json!({ "kind": "Bool" })
+    } else {
+        serde_json::json!({ "kind": "Number", "value": 0 })
+    }
+}
+
+/// `InstructionBlock.branchSeparator`: the first label after branch `slot`.
+fn branch_separator(def: &Value, slot: usize) -> String {
+    let pieces = def_pieces(def);
+    let Some(at) = pieces
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| str_of(p, "kind") == "Branch")
+        .nth(slot)
+        .map(|(i, _)| i)
+    else {
+        return String::new();
+    };
+    for p in &pieces[at + 1..] {
+        match str_of(p, "kind") {
+            "Branch" => break,
+            "Label" => return str_of(p, "text").into(),
+            _ => {}
+        }
+    }
+    String::new()
+}
+
+/// `InstructionBlock.headerGroups`: a definition's pieces, each component
+/// input starting a boxed group that runs to the next branch.
+fn header_groups(def: Option<&Value>) -> Vec<(bool, Vec<&Value>)> {
+    static DELETED: std::sync::LazyLock<Value> = std::sync::LazyLock::new(
+        || serde_json::json!({ "kind": "Label", "text": "(deleted block)" }),
+    );
+    let Some(def) = def else {
+        return vec![(false, vec![&*DELETED])];
+    };
+    let mut groups: Vec<(bool, Vec<&Value>)> = vec![];
+    let mut open = false;
+    for p in def_pieces(def) {
+        match str_of(p, "kind") {
+            "Button" => continue,
+            "Branch" => {
+                open = false;
+                continue;
+            }
+            _ => {}
+        }
+        if p.get("component").and_then(Value::as_bool).unwrap_or(false) {
+            groups.push((true, vec![p]));
+            open = true;
+        } else if open {
+            groups.last_mut().expect("open group").1.push(p);
+        } else {
+            groups.push((false, vec![p]));
+        }
+    }
+    groups
+}
+
+/// `BlockRegistry.customCallRow`: a row for a definition with components,
+/// buttons or multi-line inputs; plain ones draw from their pieces.
+pub fn custom_call_row(def: &Value) -> Option<Row> {
+    let pieces = def_pieces(def);
+    let special = |p: &Value| {
+        p.get("component").and_then(Value::as_bool).unwrap_or(false)
+            || str_of(p, "kind") == "Button"
+            || (str_of(p, "kind") == "Input"
+                && (p.get("multiline").and_then(Value::as_bool).unwrap_or(false)
+                    || p.get("ui").is_some_and(|u| !u.is_null())))
+    };
+    if !pieces.iter().any(special) {
+        return None;
+    }
+    let mut row = Row::default();
+    let mut group: Option<usize> = None;
+    let mut arg = 0;
+    let mut branched = false;
+    for p in pieces {
+        let kind = str_of(p, "kind");
+        if kind == "Branch" {
+            group = None;
+            branched = true;
+            continue;
+        }
+        if kind == "Input" && p.get("component").and_then(Value::as_bool).unwrap_or(false) {
+            let name = str_of(p, "name").to_string();
+            row.components.push(Component {
+                key: str_of(p, "id").into(),
+                label: name.clone(),
+                icon: None,
+                pieces: vec![Piece::Label { text: name }],
+                conflicts: vec![],
+                index: Some(arg),
+            });
+            arg += 1;
+            group = Some(row.components.len() - 1);
+            continue;
+        }
+        let index = if kind == "Input" {
+            arg += 1;
+            arg - 1
+        } else {
+            0
+        };
+        let ui = p.get("ui").filter(|u| !u.is_null());
+        if kind == "Input"
+            && ui
+                .and_then(|u| u.get("screen_only"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        {
+            continue;
+        }
+        let piece = match kind {
+            "Button" => Some(Piece::Button {
+                action: None,
+                text: Some(str_of(p, "text").into()),
+                icon: Some("settings-2".into()),
+                image: None,
+                screen: Some(str_of(p, "id").into()),
+            }),
+            "Input" => {
+                let options = ui
+                    .and_then(|u| u.get("choices"))
+                    .and_then(|c| serde_json::from_value::<Vec<Choice>>(c.clone()).ok())
+                    .filter(|c| !c.is_empty())
+                    .map(Options::List);
+                let bool = str_of(p, "value_type") == "Bool";
+                let multiline =
+                    p.get("multiline").and_then(Value::as_bool).unwrap_or(false) && !bool;
+                Some(Piece::Value {
+                    field: format!("CallArg:{index}"),
+                    key: "args".into(),
+                    index: Some(index),
+                    unit: None,
+                    bool,
+                    r#box: multiline,
+                    box_label: multiline.then(|| str_of(p, "name").to_string()),
+                    options,
+                    placeholder: None,
+                    key_capture: false,
+                    pick: None,
+                    pick_action: None,
+                    expression: None,
+                    monospace: false,
+                })
+            }
+            "Label" if !branched => Some(Piece::Label {
+                text: str_of(p, "text").into(),
+            }),
+            _ => None,
+        };
+        if let Some(piece) = piece {
+            match group {
+                Some(g) => row.components[g].pieces.push(piece),
+                None => row.head.push(piece),
+            }
+        }
+    }
+    Some(row)
+}
+
+/// `BlockRegistry.componentEnabled`.
+fn component_enabled(v: Option<&Value>) -> bool {
+    v.is_some_and(|v| {
+        (str_of(v, "kind") == "Op" && str_of(v, "op") == "True")
+            || (str_of(v, "kind") == "Number"
+                && v.get("value").and_then(Value::as_f64) != Some(0.0))
+    })
+}
+
 /// A dropdown or text piece's current text (`InstructionBlock.pieceValue`).
 fn piece_value(ins: &Value, key: &str) -> String {
     match ins.get(key) {
@@ -1075,4 +1750,29 @@ fn truthy(v: &Value) -> bool {
     !matches!(v, Value::Null | Value::Bool(false))
         && v.as_str() != Some("")
         && v.as_f64() != Some(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::centred;
+
+    /// Offsets Qt 6.12 gave centred items, probed with plain `Item`s.
+    #[test]
+    fn centring_rounds_like_qt() {
+        let qt = [
+            (36.0, 6.78125, 15.0),
+            (262.0, 66.703125, 98.0),
+            (30.0, 27.0, 1.0),
+            (27.0, 16.0, 6.0),
+            (27.0, 17.0, 5.0),
+            (36.0, 7.5, 14.0),
+            (37.0, 6.5, 16.0),
+            (11.0, 3.25, 4.0),
+            (36.4, 7.0, 14.0),
+            (35.5, 7.0, 14.0),
+        ];
+        for (parent, child, want) in qt {
+            assert_eq!(centred(parent, child), want, "{child} in {parent}");
+        }
+    }
 }
