@@ -5,6 +5,7 @@
 //! compared pixel for pixel before any layout is ported.
 
 pub mod controls;
+pub mod popups;
 pub mod scene;
 pub use blockstitch_view::silhouette;
 
