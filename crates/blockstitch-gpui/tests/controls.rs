@@ -1,0 +1,136 @@
+//! The controls' behaviour on GPUI's test platform: keys, clicks, typed and
+//! composed text reach the right place and do what Qt Quick does.
+
+use std::rc::Rc;
+
+use blockstitch_gpui::controls::{ControlEvent, Kit, StitchControl};
+use blockstitch_view::controls::Control;
+use gpui::{
+    Entity, EntityInputHandler, Focusable, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext, point, px,
+};
+
+fn open(
+    cx: &mut TestAppContext,
+    spec: serde_json::Value,
+) -> (Entity<StitchControl>, &mut VisualTestContext) {
+    let control: Control = serde_json::from_value(spec).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        StitchControl::new(control, kit, window, cx)
+    });
+    cx.update(|window, cx| {
+        let handle = view.read(cx).focus_handle(cx);
+        window.focus(&handle, cx);
+    });
+    (view, cx)
+}
+
+fn events(
+    view: &Entity<StitchControl>,
+    cx: &mut VisualTestContext,
+) -> Rc<std::cell::RefCell<Vec<ControlEvent>>> {
+    let seen = Rc::new(std::cell::RefCell::new(vec![]));
+    let s = seen.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(view, move |_, ev: &ControlEvent, _| {
+            s.borrow_mut().push(ev.clone())
+        })
+        .detach();
+    });
+    seen
+}
+
+#[gpui::test]
+fn check_box_toggles_on_click_and_space(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "check", "props": {"text": "Grid"}}),
+    );
+    let seen = events(&view, cx);
+    cx.simulate_click(point(px(5.0), px(5.0)), Modifiers::none());
+    // Space presses on key down and toggles on key up, like AbstractButton.
+    cx.simulate_keystrokes("space");
+    assert_eq!(seen.borrow().len(), 1);
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("space").unwrap(),
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        *seen.borrow(),
+        [ControlEvent::Toggled(true), ControlEvent::Toggled(false)]
+    );
+}
+
+#[gpui::test]
+fn slider_steps_with_arrows(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "slider", "props": {"value": 0.5, "stepSize": 0.25}}),
+    );
+    cx.simulate_keystrokes("right right left");
+    let Control::Slider(s) = &view.read_with(cx, |v, _| v.control.clone()) else {
+        panic!()
+    };
+    assert_eq!(s.value, 0.75);
+}
+
+#[gpui::test]
+fn combo_moves_with_arrows(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "combo", "props": {"model": ["a", "b", "c"]}}),
+    );
+    let seen = events(&view, cx);
+    cx.simulate_keystrokes("down down down up");
+    assert_eq!(
+        *seen.borrow(),
+        [
+            ControlEvent::Selected(1),
+            ControlEvent::Selected(2),
+            ControlEvent::Selected(1)
+        ]
+    );
+}
+
+#[gpui::test]
+fn field_types_edits_and_undoes(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "field", "props": {"text": ""}}),
+    );
+    cx.simulate_input("héllo world");
+    cx.simulate_keystrokes("ctrl-backspace");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo ");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("x");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "x");
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo ");
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo world");
+    cx.simulate_keystrokes("home shift-right shift-right ctrl-x end");
+    cx.simulate_keystrokes("ctrl-v");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "llo worldhé");
+}
+
+#[gpui::test]
+fn field_composes_with_an_input_method(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "field", "props": {"text": "ab"}}),
+    );
+    cx.simulate_keystrokes("left");
+    cx.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            v.replace_and_mark_text_in_range(None, "に", None, window, cx);
+            assert_eq!(v.marked_text_range(window, cx), Some(1..2));
+            v.replace_and_mark_text_in_range(None, "にほ", None, window, cx);
+            assert_eq!(v.text().unwrap(), "ab", "a preedit isn't text yet");
+            v.replace_text_in_range(None, "日本", window, cx);
+        })
+    });
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "a日本b");
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "ab");
+}

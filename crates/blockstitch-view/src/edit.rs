@@ -63,9 +63,36 @@ fn word_separator(u: u16) -> bool {
     matches!(
         char::from_u32(u32::from(u)),
         Some(
-            '.' | ',' | '?' | '!' | '@' | '#' | '$' | ':' | ';' | '-' | '<' | '>' | '[' | ']'
-                | '(' | ')' | '{' | '}' | '=' | '/' | '+' | '%' | '&' | '^' | '*' | '\''
-                | '"' | '`' | '~' | '|' | '\\'
+            '.' | ','
+                | '?'
+                | '!'
+                | '@'
+                | '#'
+                | '$'
+                | ':'
+                | ';'
+                | '-'
+                | '<'
+                | '>'
+                | '['
+                | ']'
+                | '('
+                | ')'
+                | '{'
+                | '}'
+                | '='
+                | '/'
+                | '+'
+                | '%'
+                | '&'
+                | '^'
+                | '*'
+                | '\''
+                | '"'
+                | '`'
+                | '~'
+                | '|'
+                | '\\'
         )
     )
 }
@@ -251,10 +278,34 @@ impl LineEdit {
         self.move_cursor(end, true);
     }
 
+    /// A double click: the word at `cursor`, less trailing spaces
+    /// (`selectWordAtPos`).
+    pub fn select_word_at(&mut self, cursor: usize) {
+        let cursor = cursor.min(self.text.len());
+        let next = if cursor + 1 > self.text.len() {
+            cursor
+        } else {
+            cursor + 1
+        };
+        let c = self.previous_word(next);
+        self.move_cursor(c, false);
+        let mut end = self.next_word(c);
+        while end > cursor && end > 0 && white_space(self.text[end - 1]) {
+            end -= 1;
+        }
+        self.move_cursor(end, true);
+    }
+
     fn separate_selection(&mut self) -> bool {
         if self.has_selection() {
             self.separate();
-            self.add(Kind::SetSelection, self.cursor, 0, self.sel_start, self.sel_end);
+            self.add(
+                Kind::SetSelection,
+                self.cursor,
+                0,
+                self.sel_start,
+                self.sel_end,
+            );
             true
         } else {
             false
@@ -304,7 +355,11 @@ impl LineEdit {
 
     fn internal_delete(&mut self, backspace: bool) {
         if self.cursor < self.text.len() {
-            let kind = if backspace { Kind::Remove } else { Kind::Delete };
+            let kind = if backspace {
+                Kind::Remove
+            } else {
+                Kind::Delete
+            };
             self.add(kind, self.cursor, self.text[self.cursor], -1, -1);
             self.text.remove(self.cursor);
         }
@@ -329,7 +384,13 @@ impl LineEdit {
             return;
         }
         if self.has_selection() {
-            self.add(Kind::SetSelection, self.cursor, 0, self.sel_start, self.sel_end);
+            self.add(
+                Kind::SetSelection,
+                self.cursor,
+                0,
+                self.sel_start,
+                self.sel_end,
+            );
         }
         let units: Vec<u16> = s.encode_utf16().collect();
         self.text.splice(pos..pos, units.iter().copied());
@@ -346,7 +407,13 @@ impl LineEdit {
         if self.sel_end >= pos as isize {
             self.sel_end += n as isize;
         }
-        self.add(Kind::SetSelection, self.cursor, 0, self.sel_start, self.sel_end);
+        self.add(
+            Kind::SetSelection,
+            self.cursor,
+            0,
+            self.sel_start,
+            self.sel_end,
+        );
     }
 
     fn backspace(&mut self) {
