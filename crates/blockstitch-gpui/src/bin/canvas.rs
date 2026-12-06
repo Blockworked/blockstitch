@@ -151,6 +151,7 @@ impl Canvas {
             definitions: &doc.definitions,
             origin: Default::default(),
             look: None,
+            trail: Default::default(),
         };
         let dark = f.mode == "dark";
         let icons = Icons::default();

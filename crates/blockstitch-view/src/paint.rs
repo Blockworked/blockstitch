@@ -4,7 +4,7 @@
 
 use crate::icons::Icons;
 use crate::layout::centred;
-use crate::layout::{Kind, Node, Tone};
+use crate::layout::{Edge, Kind, Node, Tone};
 use crate::measure::{NORMAL, TextMeasure};
 use crate::scene::{Item, Text};
 use crate::silhouette;
@@ -258,19 +258,42 @@ impl Painter<'_> {
                 boxed,
                 call,
                 branches,
+                edge: lit,
+                reference,
                 ..
             } => {
-                if *boxed || *boolean {
+                // A drop target shows its box even as a bare leaf.
+                if *boxed || *boolean || *lit == Edge::Target {
                     let svg = chip_outline(w, h, *boolean, *branches);
                     // A custom call's edge is its color, quietened toward the border.
-                    let edge = match call {
-                        Some(color) => {
+                    let edge = match (lit, call) {
+                        (Edge::Lit | Edge::Target, _) => self.tone(reference),
+                        (_, Some(color)) => {
                             let own = color.clone().unwrap_or_else(|| self.c("accent"));
                             mix(&own, &self.c("border"), 0.3)
                         }
-                        None => self.c("border"),
+                        _ => self.c("border"),
                     };
-                    out.extend(self.shape(&svg, x, y, &self.c("field"), &edge));
+                    let [mut glow, mut line] = self.shape(&svg, x, y, &self.c("field"), &edge);
+                    if *lit == Edge::Target {
+                        if let Item::Path {
+                            stroke,
+                            stroke_width,
+                            ..
+                        } = &mut glow
+                        {
+                            *stroke = Some(alpha(&edge, 0.35));
+                            *stroke_width = 6.0;
+                        }
+                    }
+                    if let Item::Path { stroke_width, .. } = &mut line {
+                        *stroke_width = match lit {
+                            Edge::Target => 2.4,
+                            Edge::Lit => 1.6,
+                            Edge::Plain => 1.0,
+                        };
+                    }
+                    out.extend([glow, line]);
                 }
             }
             Kind::Pill { boolean, edge } => {
@@ -442,6 +465,14 @@ pub fn mix(a: &str, b: &str, k: f64) -> String {
         })
         .collect();
     format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2])
+}
+
+/// `Qt.rgba(r, g, b, a)` of `color`, named as Qt names it (`#AArrggbb`).
+pub fn alpha(color: &str, a: f64) -> String {
+    let hex = color.trim_start_matches('#');
+    let hex = if hex.len() == 8 { &hex[2..] } else { hex };
+    let w = ((a as f32) * 65535.0 + 0.5) as u32;
+    format!("#{:02x}{hex}", (w - (w >> 8) + 0x80) >> 8)
 }
 
 /// A number as JS writes it.

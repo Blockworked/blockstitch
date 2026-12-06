@@ -106,6 +106,7 @@ fn check(name: &str, sweep: &Sweep, geo: &Geometry) -> Vec<String> {
         definitions: &doc.definitions,
         origin: Default::default(),
         look: None,
+        trail: Default::default(),
     };
     let strands: Vec<StrandRef> = doc
         .strands
