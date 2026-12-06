@@ -96,3 +96,71 @@ function scene(root, win) {
     return { width: win.width, height: win.height, dpr: win.screen ? win.screen.devicePixelRatio : 1,
         background: col(win.color), items: out };
 }
+
+// The layout the Rust engine reproduces: every block, mouth, value chip,
+// leaf, dropdown, icon and text under a strand, in scene coordinates, plus
+// how Qt measured each string so the engine can be fed the same widths.
+function typeName(item) {
+    return String(item).split("(")[0].replace(/_QMLTYPE_\d+(_QML_\d+)?$/, "");
+}
+
+const geometryTypes = { InstructionBlock: 1, BlockMouth: 1, ValueChip: 1, TextLeaf: 1, StitchComboBox: 1, LucideIcon: 1, QQuickText: 1 };
+
+function geometry(root) {
+    const strands = [], boxes = [], measures = [], seen = {};
+    let metrics = null;
+    function measure(m) {
+        const key = JSON.stringify(m);
+        if (!seen[key]) { seen[key] = true; measures.push(m); }
+    }
+    function advance(font, text) {
+        if (!metrics) metrics = Qt.createQmlObject("import QtQuick; TextMetrics {}", root);
+        metrics.font = font;
+        metrics.text = text;
+        return metrics.advanceWidth;
+    }
+    function walk(item, inStrand) {
+        if (!item || !item.visible) return;
+        const p = item.mapToItem(null, 0, 0);
+        if (item.sid !== undefined && item.blockList !== undefined) {
+            strands.push({ id: item.sid, x: p.x, y: p.y, sx: item.sx, sy: item.sy });
+            inStrand = true;
+        }
+        const type = typeName(item);
+        if (inStrand && geometryTypes[type]) {
+            const box = { type: type, x: p.x, y: p.y, w: item.width, h: item.height };
+            if (type === "InstructionBlock") {
+                box.id = item.instruction ? String(item.instruction.id) : "";
+                for (let i = 0; i < item.children.length; ++i) {
+                    const s = item.children[i];
+                    if (s.outlinePath === undefined || s.mouthHeights === undefined) continue;
+                    box.svg = s.outlinePath;
+                    box.surface = { shape: s.shape, width: s.width, height: s.height, headHeight: s.headHeight,
+                        midHeight: s.midHeight, footHeight: s.footHeight, spine: s.spine,
+                        mouthHeights: Array.from(s.mouthHeights || []), headNotch: s.headNotch, footTab: s.footTab,
+                        flatEnds: Array.from(s.flatEnds || []), partTab: s.partTab, partMouths: Array.from(s.partMouths || []) };
+                }
+            }
+            if (type === "LucideIcon") box.name = item.name;
+            if (type === "QQuickText") {
+                box.text = item.text;
+                measure({ kind: "text", text: item.text, size: item.font.pixelSize, weight: weightOf(item.font), w: item.implicitWidth, h: item.implicitHeight });
+            }
+            if (type === "StitchComboBox") {
+                box.text = item.displayText;
+                measure({ kind: "advance", text: item.displayText, size: item.font.pixelSize, weight: weightOf(item.font), w: advance(item.font, item.displayText) });
+            }
+            if (type === "TextLeaf") {
+                const input = item.children[0];
+                box.text = input.text;
+                measure({ kind: "input", text: input.text, size: input.font.pixelSize, weight: weightOf(input.font), w: input.contentWidth });
+            }
+            boxes.push(box);
+            // Leaves, dropdowns and icons draw their own insides.
+            if (type === "TextLeaf" || type === "StitchComboBox" || type === "LucideIcon") return;
+        }
+        for (let i = 0; i < item.children.length; ++i) walk(item.children[i], inStrand);
+    }
+    walk(root, false);
+    return { strands: strands, boxes: boxes, measures: measures };
+}

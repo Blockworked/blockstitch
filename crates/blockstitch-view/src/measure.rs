@@ -1,0 +1,70 @@
+//! How a frontend measures text for layout. Qt and GPUI each answer from
+//! their own font stack; tests answer from widths Qt recorded.
+
+use std::collections::HashMap;
+
+use serde::Deserialize;
+
+/// Font weights the blocks use, as Qt numbers them.
+pub const NORMAL: u16 = 400;
+pub const DEMI_BOLD: u16 = 600;
+
+pub trait TextMeasure {
+    /// A `Text` item's implicit width and height.
+    fn text(&self, text: &str, size: f64, weight: u16) -> (f64, f64);
+    /// `TextMetrics.advanceWidth`, what combo boxes size themselves by.
+    fn advance(&self, text: &str, size: f64, weight: u16) -> f64;
+    /// A text field's `contentWidth`.
+    fn input(&self, text: &str, size: f64, weight: u16) -> f64;
+}
+
+/// One measurement as `tests/parity/dump.js` records it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Measured {
+    pub kind: String,
+    pub text: String,
+    pub size: f64,
+    pub weight: u16,
+    pub w: f64,
+    #[serde(default)]
+    pub h: f64,
+}
+
+/// Answers from a fixed list of measurements, and panics on anything else,
+/// so a test notices a string the fixture never measured.
+#[derive(Debug, Default)]
+pub struct Table(HashMap<(String, String, u64, u16), (f64, f64)>);
+
+impl Table {
+    pub fn new(list: &[Measured]) -> Self {
+        Self(
+            list.iter()
+                .map(|m| {
+                    let key = (m.kind.clone(), m.text.clone(), m.size.to_bits(), m.weight);
+                    (key, (m.w, m.h))
+                })
+                .collect(),
+        )
+    }
+
+    fn get(&self, kind: &str, text: &str, size: f64, weight: u16) -> (f64, f64) {
+        *self
+            .0
+            .get(&(kind.into(), text.into(), size.to_bits(), weight))
+            .unwrap_or_else(|| {
+                panic!("no {kind} measurement for {text:?} at {size}px weight {weight}")
+            })
+    }
+}
+
+impl TextMeasure for Table {
+    fn text(&self, text: &str, size: f64, weight: u16) -> (f64, f64) {
+        self.get("text", text, size, weight)
+    }
+    fn advance(&self, text: &str, size: f64, weight: u16) -> f64 {
+        self.get("advance", text, size, weight).0
+    }
+    fn input(&self, text: &str, size: f64, weight: u16) -> f64 {
+        self.get("input", text, size, weight).0
+    }
+}

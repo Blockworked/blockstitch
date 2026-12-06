@@ -3,8 +3,8 @@ import QtQuick.Window
 import com.blockworked.Blockstitch 1.0
 import "dump.js" as Dump
 
-// The G0 parity scene: a canvas with stack, header, wrap and reporter blocks.
-// Run with `qml6 Scene.qml -- [dark|light]`; prints one "PARITY-DUMP {json}"
+// The parity scene: one document (docs/*.json) on a canvas.
+// Run with `qml6 Scene.qml -- [dark|light] [geometry] [doc=<file>]`; prints one "PARITY-DUMP {json}"
 // line once it has settled, then stays open for a screenshot.
 Window {
     id: win
@@ -13,17 +13,25 @@ Window {
     color: Theme.canvas
     title: "blockstitch-qml parity"
 
+    // The document to show: `doc=<file>` (default docs/basic.json), with the
+    // host rows, operators, variables and lists it needs.
+    readonly property var doc: {
+        const arg = Qt.application.arguments.find(a => a.startsWith("doc="));
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", arg ? "file://" + arg.slice(4) : Qt.resolvedUrl("docs/basic.json"), false);
+        xhr.send();
+        return JSON.parse(xhr.responseText);
+    }
     readonly property string mode: Qt.application.arguments.indexOf("light") >= 0 ? "light" : "dark"
     Component.onCompleted: {
         Theme.mode = mode;
         Motion.durationScale = 0;
-        BlockRegistry.registerRows({
-            Start: { shape: "header", icon: "play", head: [{ kind: "label", text: "when started" }] },
-            Say: { icon: "message-square", head: [{ kind: "label", text: "say" }, { kind: "value", field: "SayText", key: "text" }] },
-            Wait: { icon: "clock", head: [{ kind: "label", text: "wait" }, { kind: "value", field: "WaitDuration", key: "duration", unit: "ms" }] }
-        });
-        canvas.variables = ["score"];
-        canvas.strands = sample.strands;
+        BlockRegistry.registerRows(doc.rows || {});
+        BlockRegistry.registerOperators(doc.operators || {});
+        canvas.variables = doc.variables || [];
+        canvas.lists = doc.lists || [];
+        canvas.blockDefinitions = doc.definitions || [];
+        canvas.strands = doc.strands;
     }
 
     BlockCanvas {
@@ -32,32 +40,14 @@ Window {
         lazyStrands: false
     }
 
-    QtObject {
-        id: sample
-        readonly property var strands: [
-            { id: "a", x: -410, y: -250, instructions: [
-                { id: "start", type: "Start" },
-                { id: "set", type: "SetVariable", name: "score", value: { kind: "Number", value: 0 } },
-                { id: "rep", type: "Repeat", count: { kind: "Number", value: 10 }, body: [
-                    { id: "say", type: "Say", text: { kind: "Text", value: "Hello, world" } },
-                    { id: "chg", type: "ChangeVariable", name: "score", value: { kind: "Number", value: 1 } }
-                ] },
-                { id: "wait", type: "Wait", duration: { kind: "Op", op: "Add", args: [
-                    { kind: "Number", value: 100 }, { kind: "Number", value: 50 }], saved: { kind: "Number", value: 0 } } }
-            ] },
-            { id: "b", x: 20, y: -250, instructions: [
-                { id: "if", type: "If", condition: { kind: "Op", op: "Gt", args: [
-                    { kind: "Var", name: "score" }, { kind: "Number", value: 5 }], saved: { kind: "Bool" } }, body: [
-                    { id: "say2", type: "Say", text: { kind: "Op", op: "Join", args: [
-                        { kind: "Text", value: "score is " }, { kind: "Var", name: "score" }], saved: { kind: "Text", value: "" } } }
-                ] },
-                { id: "brk", type: "EscapeLoop" }
-            ] }
-        ]
-    }
-
     Timer {
         interval: 1500; running: true
-        onTriggered: console.log("PARITY-DUMP " + JSON.stringify(Dump.scene(win.contentItem, win)))
+        onTriggered: {
+            if (Qt.application.arguments.indexOf("geometry") >= 0) {
+                console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { document: doc })));
+                Qt.quit();
+            } else
+                console.log("PARITY-DUMP " + JSON.stringify(Dump.scene(win.contentItem, win)));
+        }
     }
 }
