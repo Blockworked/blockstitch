@@ -4135,12 +4135,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "hello there",
+"size": 13,
+"weight": 400,
+"w": 61.234375
+},
+{
 "kind": "text",
 "text": "move",
 "size": 13,
 "weight": 400,
 "w": 30.84375,
 "h": 17
+},
+{
+"kind": "input",
+"text": "5",
+"size": 13,
+"weight": 400,
+"w": 7.640625
 },
 {
 "kind": "text",
@@ -4151,12 +4165,33 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "2",
+"size": 13,
+"weight": 400,
+"w": 7.109375
+},
+{
 "kind": "text",
 "text": "now",
 "size": 13,
 "weight": 400,
 "w": 23.03125,
 "h": 17
+},
+{
+"kind": "input",
+"text": "1",
+"size": 13,
+"weight": 400,
+"w": 5.28125
+},
+{
+"kind": "input",
+"text": "3",
+"size": 13,
+"weight": 400,
+"w": 7.484375
 },
 {
 "kind": "text",
@@ -4263,6 +4298,20 @@ false
 "h": 16
 },
 {
+"kind": "input",
+"text": "line one\nline two",
+"size": 13,
+"weight": 400,
+"w": 45.734375
+},
+{
+"kind": "input",
+"text": "x",
+"size": 13,
+"weight": 400,
+"w": 7.25
+},
+{
 "kind": "text",
 "text": "say",
 "size": 13,
@@ -4301,6 +4350,20 @@ false
 "weight": 400,
 "w": 11.046875,
 "h": 17
+},
+{
+"kind": "input",
+"text": "9",
+"size": 13,
+"weight": 400,
+"w": 7.734375
+},
+{
+"kind": "input",
+"text": "Abc",
+"size": 13,
+"weight": 400,
+"w": 22.796875
 },
 {
 "kind": "text",

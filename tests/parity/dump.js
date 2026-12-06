@@ -117,9 +117,15 @@ function strandScene(root, win) {
         for (let i = 0; i < item.children.length; ++i) find(item.children[i]);
     })(root);
     const s = scene(root, win, starts);
+    return Object.assign({ items: s.items }, metrics(root, s.items));
+}
+
+// The font metrics behind every text baseline in `items`, and how Qt
+// measured each painted string, for texts the geometry skips.
+function metrics(root, items) {
     const fonts = [], seen = {};
     const fm = Qt.createQmlObject("import QtQuick; FontMetrics {}", root);
-    for (const it of s.items) {
+    for (const it of items) {
         if (it.kind !== "text") continue;
         const key = it.size + "/" + it.weight;
         if (seen[key]) continue;
@@ -129,15 +135,15 @@ function strandScene(root, win) {
         fonts.push({ size: it.size, weight: it.weight, ascent: fm.ascent, height: fm.height, descent: fm.descent });
     }
     fm.destroy();
-    // How Qt measured every painted string, for texts the geometry skips.
     const measures = [], had = {};
-    for (const it of s.items) {
-        if (it.kind !== "text" || it.input) continue;
-        const m = { kind: "text", text: it.text, size: it.size, weight: it.weight, w: it.contentWidth, h: it.contentHeight };
+    for (const it of items) {
+        if (it.kind !== "text") continue;
+        const m = it.input ? { kind: "input", text: it.text, size: it.size, weight: it.weight, w: it.contentWidth }
+            : { kind: "text", text: it.text, size: it.size, weight: it.weight, w: it.contentWidth, h: it.contentHeight };
         const key = JSON.stringify(m);
         if (!had[key]) { had[key] = true; measures.push(m); }
     }
-    return { items: s.items, fonts: fonts, measures: measures };
+    return { fonts: fonts, measures: measures };
 }
 
 // The layout the Rust engine reproduces: every block, mouth, value chip,

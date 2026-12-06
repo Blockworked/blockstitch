@@ -39,7 +39,7 @@ pub fn theme(name: &str, dark: bool) -> &'static str {
 const CLEAR: &str = "#00000000";
 
 impl Painter<'_> {
-    fn c(&self, name: &str) -> String {
+    pub(crate) fn c(&self, name: &str) -> String {
         theme(name, self.dark).into()
     }
     fn tone(&self, t: &Tone) -> String {
@@ -50,7 +50,7 @@ impl Painter<'_> {
             Tone::Color(c) => c.clone(),
         }
     }
-    fn font(&self, size: f64, weight: u16) -> FontMetrics {
+    pub(crate) fn font(&self, size: f64, weight: u16) -> FontMetrics {
         self.fonts
             .iter()
             .find(|f| f.size == size && f.weight == weight)
@@ -59,7 +59,7 @@ impl Painter<'_> {
             .unwrap_or_else(|| panic!("no font metrics for {size}px weight {weight}"))
     }
     /// One line's height, as Qt lays text out (whole pixels).
-    fn line(&self, size: f64, weight: u16) -> f64 {
+    pub(crate) fn line(&self, size: f64, weight: u16) -> f64 {
         self.font(size, weight).height.ceil()
     }
 
