@@ -1,0 +1,5013 @@
+[
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+504,
+445
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": 32,
+"y": 140
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+94,
+319
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -378,
+"y": 14
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+74,
+385
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -398,
+"y": 80
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+83.53,
+472.06
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -388,
+"y": 167
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+122.95,
+348.05
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -349,
+"y": 43
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+74,
+159
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -398,
+"y": -146
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+74,
+497
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -398,
+"y": 192
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+74,
+169
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -398,
+"y": -136
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+74,
+345
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -398,
+"y": 40
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+414.94,
+81.32
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -57,
+"y": -224
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+120.01,
+265.75
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -352,
+"y": -39
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+504,
+436
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+94,
+260
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": -378,
+"y": -46
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+94,
+270
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": -378,
+"y": -36
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+504,
+196
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+584.34,
+349.16
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": 112,
+"y": 43
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+95.2,
+350.48
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": -377,
+"y": 44
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+74,
+169
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+504,
+195
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+94,
+209
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+524,
+485
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+156.53,
+262.95
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": -315,
+"y": -42
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+205
+],
+"to": [
+506.99,
+341.88
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+94,
+209
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+504,
+435
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+504,
+59
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+74,
+395
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+130.63,
+342.03
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"x": -341,
+"y": 37
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+82,
+255
+],
+"to": [
+203.57,
+95.66
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"x": -268,
+"y": -209
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+524,
+110
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+74,
+346
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+94,
+260
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+74,
+170
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+574.35,
+304.14
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": 102,
+"y": -2
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+332
+],
+"to": [
+499.28,
+450.16
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+74,
+60
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": -398,
+"y": -246
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+94,
+260
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+524,
+360
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+504,
+238
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": 32,
+"y": -68
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+255.65,
+139.48
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": -216,
+"y": -167
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+382
+],
+"to": [
+712.65,
+88.56
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": 241,
+"y": -217
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+504,
+238
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 32,
+"y": -68
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+74,
+160
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": -398,
+"y": -146
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+74,
+110
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": -398,
+"y": -196
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+504,
+446
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 32,
+"y": 140
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+669.32,
+195.73
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 197,
+"y": -110
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+56
+],
+"to": [
+884.95,
+107.39
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 413,
+"y": -199
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+524,
+538
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+74,
+396
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+504,
+250
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+504,
+446
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+172.71,
+300.26
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": -299,
+"y": -6
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+106
+],
+"to": [
+75.72,
+393.47
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+504,
+249
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 32,
+"y": -56
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+94,
+209
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": -378,
+"y": -96
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+94,
+259
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": -378,
+"y": -46
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+524,
+299
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 52,
+"y": -6
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+794.91,
+208.15
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 323,
+"y": -97
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+181
+],
+"to": [
+639.95,
+354.07
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 168,
+"y": 49
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+94,
+260
+],
+"edits": [
+{
+"kind": "strandsMerged",
+"strand": "c",
+"target": "a",
+"path": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+524,
+300
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "c",
+"x": 52,
+"y": -6
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+74,
+60
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "c",
+"x": -398,
+"y": -246
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+74,
+346
+],
+"edits": [
+{
+"kind": "strandsMerged",
+"strand": "c",
+"target": "a",
+"path": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+764.37,
+537.23
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "c",
+"x": 292,
+"y": 231
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+246
+],
+"to": [
+449.72,
+391.36
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "c",
+"x": -22,
+"y": 85
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+296
+],
+"to": [
+74,
+170
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+296
+],
+"to": [
+504,
+186
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0
+}
+],
+"targetY": -110
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+296
+],
+"to": [
+524,
+110
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+296
+],
+"to": [
+504,
+238
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 32,
+"y": -68
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+296
+],
+"to": [
+748.86,
+193.99
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 277,
+"y": -112
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+432
+],
+"to": [
+504,
+60
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1
+}
+],
+"x": 32,
+"y": -246
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+432
+],
+"to": [
+524,
+360
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 1
+}
+],
+"target": "c",
+"targetPath": [
+{
+"index": 0,
+"slot": 1
+},
+{
+"index": 0
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+432
+],
+"to": [
+74,
+120
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 1
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+432
+],
+"to": [
+850.96,
+230.84
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1
+}
+],
+"x": 379,
+"y": -75
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+432
+],
+"to": [
+567.39,
+302.72
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1
+}
+],
+"x": 95,
+"y": -3
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+74,
+497
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 5
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+504,
+249
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 32,
+"y": -56
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+504,
+237
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 32,
+"y": -68
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+94,
+319
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2,
+"slot": 0
+},
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+676.99,
+251.91
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 205,
+"y": -53
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+512,
+481
+],
+"to": [
+830.46,
+303.18
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "c",
+"path": [
+{
+"index": 1,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"x": 358,
+"y": -2
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 0
+}
+],
+"tail": 5
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"tail": 4
+}
+]
+},
+{
+"doc": "basic",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+156
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"tail": 3
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+74,
+369
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -398,
+"y": 64
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+74,
+109
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -398,
+"y": -196
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+504,
+511.62
+],
+"edits": [
+{
+"kind": "strandsMerged",
+"strand": "a",
+"target": "b",
+"path": [
+{
+"index": 7
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+74,
+259
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -398,
+"y": -46
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+280.94,
+116.2
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -191,
+"y": -189
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+412.25,
+331.11
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "a",
+"x": -60,
+"y": 26
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+504,
+301.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+74,
+59
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -398,
+"y": -246
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+504,
+461.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 6
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+504,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+802.41,
+543.02
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": 330,
+"y": 238
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+171.79,
+136.63
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"x": -300,
+"y": -168
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+504,
+169
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+504,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+74,
+119
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+74,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+756.74,
+139.82
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": 285,
+"y": -165
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+284.46,
+120.75
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"x": -188,
+"y": -184
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+74,
+259
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": -398,
+"y": -46
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+504,
+461.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 6
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+504,
+59
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": 32,
+"y": -246
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+74,
+309
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": -398,
+"y": 4
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+316.01,
+110.26
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": -156,
+"y": -195
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+205
+],
+"to": [
+780.91,
+539.12
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 3
+}
+],
+"x": 309,
+"y": 234
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+504,
+109
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+504,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+504,
+351.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+74,
+169
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+434.71,
+497.91
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": -37,
+"y": 193
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+255
+],
+"to": [
+860.62,
+398.9
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 4
+}
+],
+"x": 389,
+"y": 94
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+74,
+259
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+504,
+511.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 7
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+74,
+269
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+74,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+587.49,
+77.37
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"x": 115,
+"y": -228
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+305
+],
+"to": [
+99.92,
+153.56
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "a",
+"path": [
+{
+"index": 5
+}
+],
+"x": -372,
+"y": -151
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+74,
+369
+],
+"edits": [
+{
+"kind": "strandsMerged",
+"strand": "b",
+"target": "a",
+"path": [
+{
+"index": 6
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+74,
+269
+],
+"edits": [
+{
+"kind": "strandsMerged",
+"strand": "b",
+"target": "a",
+"path": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+504,
+411.62
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 32,
+"y": 107
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+504,
+59
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": 32,
+"y": -246
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+87.22,
+45.12
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": -385,
+"y": -260
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+55
+],
+"to": [
+172.09,
+97.76
+],
+"edits": [
+{
+"kind": "strandMoved",
+"strand": "b",
+"x": -300,
+"y": -207
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+504,
+461.62
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 32,
+"y": 157
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+504,
+59
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 32,
+"y": -246
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+74,
+119
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+74,
+219
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+793.93,
+364.32
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": 322,
+"y": 59
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+105
+],
+"to": [
+169.75,
+176.17
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 1
+}
+],
+"x": -302,
+"y": -129
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+504,
+461.62
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"x": 32,
+"y": 157
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+504,
+59
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"x": 32,
+"y": -246
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+74,
+159
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 2
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+74,
+269
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+141.2,
+298.8
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"x": -331,
+"y": -6
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+155
+],
+"to": [
+882.93,
+294.81
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 2
+}
+],
+"x": 411,
+"y": -10
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+504,
+361.62
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"x": 32,
+"y": 57
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+74,
+219
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+74,
+319
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 5
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+74,
+269
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+686.72,
+429.98
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"x": 215,
+"y": 125
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+297.62
+],
+"to": [
+453.61,
+404.87
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 3
+}
+],
+"x": -18,
+"y": 100
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+74,
+210
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+74,
+120
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+504,
+120
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+504,
+462.62
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"x": 32,
+"y": 157
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+168.08,
+328.45
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"x": -304,
+"y": 22
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+348.62
+],
+"to": [
+65.26,
+320.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 4
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 5
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+504,
+110
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 1
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+74,
+220
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+504,
+302.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+504,
+312.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+487.82,
+518.29
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"x": 16,
+"y": 212
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+398.62
+],
+"to": [
+347.9,
+161.85
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 5
+}
+],
+"x": -124,
+"y": -144
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+74,
+260
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 4
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+504,
+402.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 5
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+74,
+210
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"target": "a",
+"targetPath": [
+{
+"index": 3
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+504,
+412.62
+],
+"edits": [
+{
+"kind": "tailMerged",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"target": "b",
+"targetPath": [
+{
+"index": 5
+}
+],
+"targetY": null
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+589.34,
+364.88
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"x": 117,
+"y": 59
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+492,
+448.62
+],
+"to": [
+720.02,
+440.33
+],
+"edits": [
+{
+"kind": "instructionSplit",
+"strand": "b",
+"path": [
+{
+"index": 6
+}
+],
+"x": 248,
+"y": 134
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+55
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 0
+}
+],
+"tail": 6
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+105
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 1
+}
+],
+"tail": 5
+}
+]
+},
+{
+"doc": "pieces",
+"origin": [
+450,
+280
+],
+"from": [
+62,
+155
+],
+"to": [
+940,
+300
+],
+"edits": [
+{
+"kind": "blockDragOutside",
+"strand": "a",
+"path": [
+{
+"index": 2
+}
+],
+"tail": 4
+}
+]
+}
+]

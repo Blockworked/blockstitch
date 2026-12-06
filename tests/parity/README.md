@@ -25,6 +25,7 @@ rasterizing and text, not layout.
 | `popups-gpui.sh` | G3: `blockstitch-gpui`'s live popups (`bin/popups`) screenshotted against `Popups.qml`, every case dark and light at 1x and 2x |
 | `gallery.sh` | G3: `blockstitch-gpui`'s live controls (`bin/gallery`) screenshotted against `Gallery.qml`, dark and light at 1x and 2x |
 | `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
+| `drag/`, `drag.sh`, `fixtures/drag/` | G4: block drags (press, eight moves, release) on a real BlockCanvas; `drag::BlockDrag` replaying the same pointer must send the same edit signal |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:
