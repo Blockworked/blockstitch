@@ -1,0 +1,281 @@
+[
+ {
+  "popup": "appearance"
+ },
+ {
+  "popup": "appearance",
+  "mode": "dark",
+  "color": "#FF8C1A"
+ },
+ {
+  "popup": "appearance",
+  "custom": true
+ },
+ {
+  "popup": "appearance",
+  "custom": true,
+  "mode": "dark",
+  "color": "#12AB9F",
+  "icon": "star"
+ },
+ {
+  "popup": "appearance",
+  "color": "#123456"
+ },
+ {
+  "popup": "appearance",
+  "allowCustomColor": false,
+  "icon": "zap"
+ },
+ {
+  "popup": "appearance",
+  "width": 520
+ },
+ {
+  "popup": "icon"
+ },
+ {
+  "popup": "icon",
+  "mode": "dark",
+  "icon": "star",
+  "search": "star"
+ },
+ {
+  "popup": "icon",
+  "search": "zzzz"
+ },
+ {
+  "popup": "icon",
+  "search": "arrow",
+  "width": 600,
+  "height": 500
+ },
+ {
+  "popup": "inputs"
+ },
+ {
+  "popup": "inputs",
+  "def": {
+   "id": "s",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "go",
+     "id": "a"
+    },
+    {
+     "kind": "Input",
+     "name": "speed",
+     "id": "b"
+    }
+   ]
+  }
+ },
+ {
+  "popup": "inputs",
+  "def": {
+   "id": "s",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "go",
+     "id": "a"
+    },
+    {
+     "kind": "Input",
+     "name": "speed",
+     "id": "b"
+    }
+   ]
+  },
+  "allowDefaults": false,
+  "mode": "dark"
+ },
+ {
+  "popup": "inputs",
+  "def": {
+   "id": "i",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "move",
+     "id": "a"
+    },
+    {
+     "kind": "Input",
+     "name": "steps",
+     "value_type": "Number",
+     "id": "b",
+     "default_value": {
+      "kind": "Number",
+      "value": 10
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "words",
+     "id": "c",
+     "multiline": true,
+     "default_value": {
+      "kind": "Text",
+      "value": "hello\nthere"
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "on",
+     "value_type": "Bool",
+     "id": "d",
+     "default_value": {
+      "kind": "Bool",
+      "value": true
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "mode",
+     "id": "e",
+     "ui": {
+      "choices": [
+       {
+        "label": "Fast",
+        "value": "f"
+       },
+       {
+        "label": "Slow",
+        "value": "s"
+       }
+      ]
+     },
+     "default_value": {
+      "kind": "Text",
+      "value": "s"
+     }
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "g",
+     "inputs": [
+      "b"
+     ],
+     "title": "Setup"
+    },
+    {
+     "kind": "Input",
+     "name": "bad",
+     "value_type": "Number",
+     "id": "h",
+     "default_value": {
+      "kind": "Number",
+      "value": "x"
+     },
+     "ui": {
+      "screen_only": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "popup": "inputs",
+  "def": {
+   "id": "i",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "move",
+     "id": "a"
+    },
+    {
+     "kind": "Input",
+     "name": "steps",
+     "value_type": "Number",
+     "id": "b",
+     "default_value": {
+      "kind": "Number",
+      "value": 10
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "words",
+     "id": "c",
+     "multiline": true,
+     "default_value": {
+      "kind": "Text",
+      "value": "hello\nthere"
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "on",
+     "value_type": "Bool",
+     "id": "d",
+     "default_value": {
+      "kind": "Bool",
+      "value": true
+     }
+    },
+    {
+     "kind": "Input",
+     "name": "mode",
+     "id": "e",
+     "ui": {
+      "choices": [
+       {
+        "label": "Fast",
+        "value": "f"
+       },
+       {
+        "label": "Slow",
+        "value": "s"
+       }
+      ]
+     },
+     "default_value": {
+      "kind": "Text",
+      "value": "s"
+     }
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "g",
+     "inputs": [
+      "b"
+     ],
+     "title": "Setup"
+    },
+    {
+     "kind": "Input",
+     "name": "bad",
+     "value_type": "Number",
+     "id": "h",
+     "default_value": {
+      "kind": "Number",
+      "value": "x"
+     },
+     "ui": {
+      "screen_only": true
+     }
+    }
+   ]
+  },
+  "mode": "dark",
+  "height": 1400
+ },
+ {
+  "popup": "details"
+ },
+ {
+  "popup": "details",
+  "mode": "dark",
+  "identifier": "ME_JUMP",
+  "description": "Jumps up"
+ },
+ {
+  "popup": "details",
+  "width": 500
+ }
+]

@@ -130,6 +130,26 @@ fn paint_items(
                     gpui::BorderStyle::Solid,
                 ));
             }
+            Item::Gradient {
+                x,
+                y,
+                w,
+                h,
+                radius,
+                border,
+                border_width,
+                opacity,
+                horizontal,
+                stops,
+            } => paint_gradient(
+                (ox + x, oy + y, *w, *h),
+                *radius,
+                stops,
+                *horizontal,
+                (border.as_deref(), *border_width),
+                *opacity,
+                window,
+            ),
             Item::Path {
                 x,
                 y,
@@ -223,9 +243,87 @@ fn paint_items(
     }
 }
 
+/// A linear gradient as GPUI draws one: two stops a quad, so a strip of
+/// several stops is a quad a span, rounded only at its ends.
+fn paint_gradient(
+    (x, y, w, h): (f64, f64, f64, f64),
+    radius: f64,
+    stops: &[scene::Stop],
+    horizontal: bool,
+    (border, border_width): (Option<&str>, f64),
+    opacity: f64,
+    window: &mut Window,
+) {
+    let angle = if horizontal { 90.0 } else { 180.0 };
+    let r = px(radius as f32);
+    let n = stops.len().saturating_sub(1);
+    for (k, pair) in stops.windows(2).enumerate() {
+        let (a, b) = (&pair[0], &pair[1]);
+        let (lo, hi) = (a.position.clamp(0.0, 1.0), b.position.clamp(0.0, 1.0));
+        if hi <= lo {
+            continue;
+        }
+        let bounds = if horizontal {
+            Bounds::new(
+                p(x + lo * w, y),
+                size(px(((hi - lo) * w) as f32), px(h as f32)),
+            )
+        } else {
+            Bounds::new(
+                p(x, y + lo * h),
+                size(px(w as f32), px(((hi - lo) * h) as f32)),
+            )
+        };
+        let (first, last) = (k == 0, k + 1 == n);
+        let corners = if horizontal {
+            Corners {
+                top_left: if first { r } else { px(0.) },
+                bottom_left: if first { r } else { px(0.) },
+                top_right: if last { r } else { px(0.) },
+                bottom_right: if last { r } else { px(0.) },
+            }
+        } else {
+            Corners {
+                top_left: if first { r } else { px(0.) },
+                top_right: if first { r } else { px(0.) },
+                bottom_left: if last { r } else { px(0.) },
+                bottom_right: if last { r } else { px(0.) },
+            }
+        };
+        let fill = gpui::linear_gradient(
+            angle,
+            gpui::linear_color_stop(color(&a.color, opacity), 0.0),
+            gpui::linear_color_stop(color(&b.color, opacity), 1.0),
+        );
+        window.paint_quad(quad(
+            bounds,
+            corners,
+            fill,
+            Edges::all(px(0.)),
+            color("#00000000", 1.0),
+            gpui::BorderStyle::Solid,
+        ));
+    }
+    if let Some(border) = border.filter(|_| border_width > 0.0) {
+        let bounds = Bounds::new(p(x, y), size(px(w as f32), px(h as f32)));
+        window.paint_quad(quad(
+            bounds,
+            Corners::all(r),
+            color("#00000000", 1.0),
+            Edges::all(px(border_width as f32)),
+            color(border, opacity),
+            gpui::BorderStyle::Solid,
+        ));
+    }
+}
+
 pub fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut App) {
     let font = Font {
-        family: FONT_FAMILY.into(),
+        family: t
+            .family
+            .clone()
+            .unwrap_or_else(|| FONT_FAMILY.into())
+            .into(),
         features: FontFeatures::default(),
         fallbacks: None,
         weight: FontWeight(t.weight as f32),

@@ -197,6 +197,7 @@ pub fn paint_card(cx: &Context, painter: &Painter, card: &Card, c: &Comment, out
         elide: false,
         line_height: 0.0,
         breaks: vec![],
+        family: None,
     }));
     let (bx, by, _, _) = card.button;
     let chevron = if c.collapsed {
@@ -245,6 +246,7 @@ pub fn paint_card(cx: &Context, painter: &Painter, card: &Card, c: &Comment, out
                 elide: false,
                 line_height: painter.line(TEXT_SIZE, NORMAL),
                 breaks: card.breaks.clone(),
+                family: None,
             }));
         }
         out.push(Item::Unclip);

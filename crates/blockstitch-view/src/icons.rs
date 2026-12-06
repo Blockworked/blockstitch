@@ -46,6 +46,12 @@ impl Icons {
             .or_else(|| builtin().get("info"))
             .map_or("", String::as_str)
     }
+    /// Every built-in name, sorted as `Object.keys(Icons.paths).sort()`.
+    pub fn names() -> Vec<&'static str> {
+        let mut out: Vec<&str> = builtin().keys().map(String::as_str).collect();
+        out.sort_unstable();
+        out
+    }
     pub fn count() -> usize {
         builtin().len()
     }

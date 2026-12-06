@@ -208,6 +208,8 @@ pub struct Field {
     pub right_padding: Option<f64>,
     /// The text's color, when not the theme's.
     pub color: Option<String>,
+    /// In the monospace family, as a hex color field is.
+    pub mono: bool,
     #[serde(flatten)]
     pub state: State,
 }
@@ -252,6 +254,7 @@ impl Painter<'_> {
             elide: false,
             line_height: 0.0,
             breaks: vec![],
+            family: None,
         }
     }
 
@@ -695,12 +698,13 @@ impl Painter<'_> {
             border_width: if st.focus { 1.5 } else { 1.0 },
             opacity: 1.0,
         });
-        let line = self.line(FIELD_TEXT, NORMAL);
-        let ascent = self.font(FIELD_TEXT, NORMAL).ascent;
+        let font = self.font_in(f.mono, FIELD_TEXT, NORMAL);
+        let (line, ascent) = (font.height.ceil(), font.ascent);
         if !f.text.is_empty() {
             let color = f.color.clone().unwrap_or_else(|| self.c("text"));
             let mut t = self.label("", FIELD_TEXT, (x, y, w, h), color, 1.0);
             t.text = f.text.clone();
+            t.family = f.mono.then(|| "monospace".into());
             t.left_padding = 10.0;
             t.baseline = 5.0 + (h - 10.0 - line) / 2.0 + ascent;
             t.content_width = self.measure.input(&f.text, FIELD_TEXT, NORMAL);

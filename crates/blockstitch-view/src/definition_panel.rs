@@ -196,6 +196,7 @@ impl Ctx<'_> {
             elide: false,
             line_height: 0.0,
             breaks: vec![],
+            family: None,
         }
     }
 

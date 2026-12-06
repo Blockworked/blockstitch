@@ -81,6 +81,7 @@ impl Measure {
             weight,
             ascent,
             height: ascent + descent,
+            mono: false,
         }
     }
 }

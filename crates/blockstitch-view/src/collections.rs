@@ -381,6 +381,7 @@ impl Card {
             elide: true,
             line_height: 0.0,
             breaks: vec![],
+            family: None,
         }));
         let state = |p: Part| State {
             hovered: look.hovered == Some(p),

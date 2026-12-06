@@ -149,6 +149,7 @@ fn paint(which: &str, p: &Painter, out: &mut Vec<Item>) {
                     elide: false,
                     line_height: 0.0,
                     breaks: vec![],
+                    family: None,
                 }));
             }
             p.paint_scroll_bar(b, 640.0, 100.0, false, 0.75, out);
