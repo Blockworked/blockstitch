@@ -10,7 +10,17 @@ Menu {
     implicitWidth: 220
     background: Rectangle { implicitWidth: 220; radius: 8; color: Theme.panelRaised; border.color: Theme.border }
     contentItem: StitchListView {
-        implicitHeight: contentHeight
+        // From the rows themselves: contentHeight lags a menu built on first
+        // use, so its first popup wasn't kept inside the window.
+        implicitHeight: {
+            let h = 0;
+            for (let i = 0; i < control.count; ++i) {
+                const it = control.itemAt(i);
+                if (it && it.visible)
+                    h += it.height;
+            }
+            return h;
+        }
         model: control.contentModel
         interactive: Window.window ? contentHeight + control.topPadding + control.bottomPadding > Window.window.height : false
         clip: true

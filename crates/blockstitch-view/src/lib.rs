@@ -8,6 +8,7 @@ pub mod edit;
 pub mod icons;
 pub mod layout;
 pub mod measure;
+pub mod menus;
 pub mod motion;
 pub mod paint;
 pub mod palette;

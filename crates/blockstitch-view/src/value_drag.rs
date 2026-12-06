@@ -115,7 +115,7 @@ pub struct SlotRect {
 }
 
 /// Walks laid-out strands with the block and slot each node sits in.
-fn walk<'n>(
+pub(crate) fn walk<'n>(
     node: &'n Node,
     x: f64,
     y: f64,
@@ -159,7 +159,10 @@ fn chip_at(trail: &[(Option<String>, Option<Slot>)]) -> Option<ChipAt> {
     })
 }
 
-fn location(ids: &HashMap<String, (String, Vec<Step>)>, at: &ChipAt) -> Option<Location> {
+pub(crate) fn location(
+    ids: &HashMap<String, (String, Vec<Step>)>,
+    at: &ChipAt,
+) -> Option<Location> {
     let (strand, index) = ids.get(&at.block)?;
     Some(Location::Field {
         strand_id: strand.clone(),
