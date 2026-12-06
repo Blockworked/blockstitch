@@ -1,0 +1,1916 @@
+{
+ "cases": [
+  {
+   "name": "new block",
+   "steps": [
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "jump"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "height"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Bool"
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "type",
+     "text": "  times  "
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "sepType",
+     "ordinal": 0,
+     "text": "else"
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "move",
+     "delta": -1
+    },
+    {
+     "op": "move",
+     "delta": 1
+    },
+    {
+     "op": "move",
+     "delta": -10
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "edit then add commits",
+   "steps": [
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "walk"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "type",
+     "text": ""
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "type",
+     "text": ""
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": ""
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "edit",
+     "piece": 2,
+     "text": "  "
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "escape",
+   "steps": [
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "fly"
+    },
+    {
+     "op": "escape"
+    },
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "soar"
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "escape"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "names",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 2,
+     "text": "value1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 2,
+     "text": "other"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 3,
+     "text": "value1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": ""
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "x"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "components",
+   "steps": [
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 5
+    },
+    {
+     "op": "move",
+     "delta": 1
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "component after branch",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "branches move",
+   "steps": [
+    {
+     "op": "moveBranch",
+     "ordinal": 0,
+     "delta": 1
+    },
+    {
+     "op": "moveBranch",
+     "ordinal": 1,
+     "delta": -1
+    },
+    {
+     "op": "moveBranch",
+     "ordinal": 0,
+     "delta": -1
+    },
+    {
+     "op": "moveBranch",
+     "ordinal": 3,
+     "delta": 1
+    },
+    {
+     "op": "moveBranch",
+     "ordinal": 2,
+     "delta": 1
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "branches remove middle",
+   "steps": [
+    {
+     "op": "removeBranch",
+     "ordinal": 1
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "branches remove last",
+   "steps": [
+    {
+     "op": "removeBranch",
+     "ordinal": 3
+    },
+    {
+     "op": "removeBranch",
+     "ordinal": 2
+    },
+    {
+     "op": "removeBranch",
+     "ordinal": 1
+    },
+    {
+     "op": "removeBranch",
+     "ordinal": 0
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "branches remove first",
+   "steps": [
+    {
+     "op": "removeBranch",
+     "ordinal": 0
+    },
+    {
+     "op": "removeBranch",
+     "ordinal": 0
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "branch remove selected",
+   "steps": [
+    {
+     "op": "edit",
+     "piece": 4
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "edit",
+     "piece": 1
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "separators",
+   "steps": [
+    {
+     "op": "sepType",
+     "ordinal": 1,
+     "text": "  also "
+    },
+    {
+     "op": "sepCommit",
+     "ordinal": 1
+    },
+    {
+     "op": "sepType",
+     "ordinal": 0,
+     "text": ""
+    },
+    {
+     "op": "sepCommit",
+     "ordinal": 0
+    },
+    {
+     "op": "sepType",
+     "ordinal": 2,
+     "text": "then"
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "sepType",
+     "ordinal": 0,
+     "text": "x"
+    },
+    {
+     "op": "move",
+     "delta": 1
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "separator then add",
+   "steps": [
+    {
+     "op": "sepType",
+     "ordinal": 1,
+     "text": "mid"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "sepType",
+     "ordinal": 2,
+     "text": "end"
+    },
+    {
+     "op": "removeBranch",
+     "ordinal": 0
+    },
+    {
+     "op": "sepType",
+     "ordinal": 0,
+     "text": "q"
+    },
+    {
+     "op": "moveBranch",
+     "ordinal": 0,
+     "delta": 1
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "add header before branches",
+   "steps": [
+    {
+     "op": "edit",
+     "piece": 7
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Button",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 0
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Bool"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "defaults",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "speed"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "12.5"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "abc"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "  "
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "1e3"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Text",
+     "text": "hi"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Bool"
+    },
+    {
+     "op": "default",
+     "piece": 2,
+     "kind": "Bool",
+     "text": true
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "default",
+     "piece": 2,
+     "kind": "Bool",
+     "text": false
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "Infinity"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "choices",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "mode"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "multiline",
+     "piece": 1,
+     "on": true
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": "Fast | f\nSlow|s\n\n  Medium  \n"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Text",
+     "text": "s"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": "Fast|f\nSlow|s\nOther"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": "A|x\nB|x"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": ""
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": " | v"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": "Only"
+    },
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Text",
+     "text": "gone"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "many choices",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "choices",
+     "piece": 1,
+     "text": "c0\nc1\nc2\nc3\nc4\nc5\nc6\nc7\nc8\nc9\nc10\nc11\nc12\nc13\nc14\nc15\nc16\nc17\nc18\nc19\nc20\nc21\nc22\nc23\nc24\nc25\nc26\nc27\nc28\nc29\nc30\nc31\nc32\nc33\nc34\nc35\nc36\nc37\nc38\nc39\nc40\nc41\nc42\nc43\nc44\nc45\nc46\nc47\nc48\nc49\nc50\nc51\nc52\nc53\nc54\nc55\nc56\nc57\nc58\nc59\nc60\nc61\nc62\nc63\nc64\nc65\nc66\nc67\nc68\nc69\nc70\nc71\nc72\nc73\nc74\nc75\nc76\nc77\nc78\nc79\nc80\nc81\nc82\nc83\nc84\nc85\nc86\nc87\nc88\nc89\nc90\nc91\nc92\nc93\nc94\nc95\nc96\nc97\nc98\nc99\nc100\nc101\nc102\nc103\nc104\nc105\nc106\nc107\nc108\nc109\nc110\nc111\nc112\nc113\nc114\nc115\nc116\nc117\nc118\nc119\nc120\nc121\nc122\nc123\nc124\nc125\nc126\nc127\nc128\nc129"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "buttons",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "a"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 2,
+     "text": "b"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Button",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "button",
+     "piece": 3,
+     "patch": {
+      "inputs": []
+     }
+    },
+    {
+     "op": "ui",
+     "piece": 1,
+     "patch": {
+      "screen_only": true
+     }
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "button",
+     "piece": 3,
+     "patch": {
+      "inputs": [
+       "@1"
+      ]
+     }
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "button",
+     "piece": 3,
+     "patch": {
+      "title": "  "
+     }
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "button",
+     "piece": 3,
+     "patch": {
+      "title": "Setup"
+     }
+    },
+    {
+     "op": "edit",
+     "piece": 1
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "component toggles",
+   "steps": [
+    {
+     "op": "addComponent"
+    },
+    {
+     "op": "ui",
+     "piece": 1,
+     "patch": {
+      "screen_only": true
+     }
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "ui",
+     "piece": 1,
+     "patch": {
+      "screen_only": false
+     }
+    },
+    {
+     "op": "ui",
+     "piece": 1,
+     "patch": {
+      "choices": [
+       {
+        "label": "a",
+        "value": "a"
+       }
+      ]
+     }
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "multiline",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "multiline",
+     "piece": 1,
+     "on": true
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Bool"
+    },
+    {
+     "op": "multiline",
+     "piece": 2,
+     "on": true
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "colors",
+   "steps": [
+    {
+     "op": "color",
+     "color": "#9966FF"
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "pickField",
+     "s": 0.25,
+     "v": 0.5
+    },
+    {
+     "op": "pickHue",
+     "h": 120
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "hex",
+     "text": "12ab9f"
+    },
+    {
+     "op": "hex",
+     "text": "#zzz"
+    },
+    {
+     "op": "hex",
+     "text": "  #808080 "
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "pickHue",
+     "h": 359.99
+    },
+    {
+     "op": "pickField",
+     "s": 0,
+     "v": 0
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "color",
+     "color": "#000000"
+    },
+    {
+     "op": "custom"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "shapes",
+   "steps": [
+    {
+     "op": "returns",
+     "on": true
+    },
+    {
+     "op": "shape",
+     "shape": "ReturnsBool"
+    },
+    {
+     "op": "returns",
+     "on": false
+    },
+    {
+     "op": "shape",
+     "shape": "Ending"
+    },
+    {
+     "op": "returns",
+     "on": true
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "limited shapes",
+   "steps": [
+    {
+     "op": "returns",
+     "on": true
+    },
+    {
+     "op": "returns",
+     "on": false
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "config": {
+    "shapes": [
+     "Ending",
+     "ReturnsBool"
+    ]
+   }
+  },
+  {
+   "name": "no reporter branches",
+   "steps": [
+    {
+     "op": "returns",
+     "on": true
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "config": {
+    "allowReporterBranches": false
+   }
+  },
+  {
+   "name": "no reporter branches load",
+   "steps": [
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "r",
+    "shape": "ReturnsValue",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "r"
+     },
+     {
+      "kind": "Branch",
+      "name": "b"
+     }
+    ]
+   },
+   "config": {
+    "allowReporterBranches": false
+   }
+  },
+  {
+   "name": "keeps fields",
+   "steps": [
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "k1",
+    "shape": "ReturnsValue",
+    "color": "#123456",
+    "icon": "",
+    "extra": 5,
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "get",
+      "id": "q1",
+      "extra": "x"
+     },
+     {
+      "kind": "Input",
+      "name": "n",
+      "value_type": "Number",
+      "id": "q2",
+      "default_value": {
+       "kind": "Number",
+       "value": 4
+      },
+      "ui": {
+       "hint": 1
+      }
+     },
+     {
+      "kind": "Input",
+      "name": "t",
+      "id": "q3",
+      "multiline": true,
+      "default_value": {
+       "kind": "Text",
+       "value": "a\nb"
+      }
+     },
+     {
+      "kind": "Input",
+      "name": "on",
+      "value_type": "Bool",
+      "component": true,
+      "id": "q4",
+      "default_value": {
+       "kind": "Bool",
+       "value": true
+      }
+     },
+     {
+      "kind": "Button",
+      "text": "cfg",
+      "id": "q5",
+      "inputs": [
+       "q2"
+      ],
+      "title": ""
+     },
+     {
+      "kind": "Label",
+      "text": "end"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no defaults keeps stored",
+   "steps": [
+    {
+     "op": "default",
+     "piece": 1,
+     "kind": "Number",
+     "text": "9"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "k1",
+    "shape": "ReturnsValue",
+    "color": "#123456",
+    "icon": "",
+    "extra": 5,
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "get",
+      "id": "q1",
+      "extra": "x"
+     },
+     {
+      "kind": "Input",
+      "name": "n",
+      "value_type": "Number",
+      "id": "q2",
+      "default_value": {
+       "kind": "Number",
+       "value": 4
+      },
+      "ui": {
+       "hint": 1
+      }
+     },
+     {
+      "kind": "Input",
+      "name": "t",
+      "id": "q3",
+      "multiline": true,
+      "default_value": {
+       "kind": "Text",
+       "value": "a\nb"
+      }
+     },
+     {
+      "kind": "Input",
+      "name": "on",
+      "value_type": "Bool",
+      "component": true,
+      "id": "q4",
+      "default_value": {
+       "kind": "Bool",
+       "value": true
+      }
+     },
+     {
+      "kind": "Button",
+      "text": "cfg",
+      "id": "q5",
+      "inputs": [
+       "q2"
+      ],
+      "title": ""
+     },
+     {
+      "kind": "Label",
+      "text": "end"
+     }
+    ]
+   },
+   "config": {
+    "allowDefaults": false
+   }
+  },
+  {
+   "name": "empty load",
+   "steps": [
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "e",
+    "pieces": []
+   }
+  },
+  {
+   "name": "details",
+   "steps": [
+    {
+     "op": "details",
+     "identifier": "  ME_X ",
+     "description": " does x "
+    },
+    {
+     "op": "icon",
+     "name": "star"
+    },
+    {
+     "op": "fail",
+     "message": "Backend says no"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "no branches offered",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "config": {
+    "allowBranches": false
+   }
+  },
+  {
+   "name": "button names",
+   "steps": [
+    {
+     "op": "add",
+     "kind": "Button",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Button",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "edit",
+     "piece": 3,
+     "text": "branch1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "remove all",
+   "steps": [
+    {
+     "op": "remove"
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "separator remove second to last",
+   "steps": [
+    {
+     "op": "removeBranch",
+     "ordinal": 2
+    },
+    {
+     "op": "submit"
+    }
+   ],
+   "def": {
+    "id": "b1",
+    "shape": "Normal",
+    "color": "#59C059",
+    "icon": "repeat",
+    "identifier": "ME_IF",
+    "description": "If else",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if",
+      "id": "p1"
+     },
+     {
+      "kind": "Input",
+      "name": "cond",
+      "value_type": "Bool",
+      "id": "p2"
+     },
+     {
+      "kind": "Branch",
+      "name": "then",
+      "id": "p3"
+     },
+     {
+      "kind": "Label",
+      "text": "else",
+      "id": "p4"
+     },
+     {
+      "kind": "Branch",
+      "name": "otherwise",
+      "id": "p5"
+     },
+     {
+      "kind": "Branch",
+      "name": "finally",
+      "id": "p6"
+     },
+     {
+      "kind": "Label",
+      "text": "",
+      "id": "p7"
+     },
+     {
+      "kind": "Branch",
+      "name": "last",
+      "id": "p8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "empty names",
+   "def": {
+    "id": "z",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "do"
+     },
+     {
+      "kind": "Input",
+      "name": ""
+     },
+     {
+      "kind": "Branch",
+      "name": ""
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 1,
+     "text": "a"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    },
+    {
+     "op": "edit",
+     "piece": 2,
+     "text": "  "
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "separator focus",
+   "def": {
+    "id": "y",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "if"
+     },
+     {
+      "kind": "Branch",
+      "name": "a"
+     },
+     {
+      "kind": "Branch",
+      "name": "b"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "op": "sepType",
+     "ordinal": 0,
+     "text": "or"
+    },
+    {
+     "op": "edit",
+     "piece": 0,
+     "text": "when"
+    },
+    {
+     "op": "sepFocus",
+     "ordinal": 0
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "remove"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  },
+  {
+   "name": "unselected add",
+   "steps": [
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "add",
+     "kind": "Input",
+     "valueType": "Any"
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "add",
+     "kind": "Branch",
+     "valueType": "Any"
+    },
+    {
+     "op": "canvas"
+    },
+    {
+     "op": "add",
+     "kind": "Label",
+     "valueType": "Any"
+    },
+    {
+     "op": "submit"
+    }
+   ]
+  }
+ ]
+}

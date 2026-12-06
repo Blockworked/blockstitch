@@ -6,6 +6,7 @@ pub mod area;
 pub mod collections;
 pub mod comments;
 pub mod controls;
+pub mod definition;
 pub mod drag;
 pub mod edit;
 pub mod icons;
