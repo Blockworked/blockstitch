@@ -16,6 +16,10 @@ pub trait TextMeasure {
     fn advance(&self, text: &str, size: f64, weight: u16) -> f64;
     /// A text field's `contentWidth`.
     fn input(&self, text: &str, size: f64, weight: u16) -> f64;
+    /// A wrapping-free text area's `contentWidth` and line count.
+    fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64);
+    /// `FontMetrics.height`.
+    fn line_height(&self, size: f64, weight: u16) -> f64;
 }
 
 /// One measurement as `tests/parity/dump.js` records it.
@@ -66,5 +70,11 @@ impl TextMeasure for Table {
     }
     fn input(&self, text: &str, size: f64, weight: u16) -> f64 {
         self.get("input", text, size, weight).0
+    }
+    fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64) {
+        self.get("edit", text, size, weight)
+    }
+    fn line_height(&self, size: f64, weight: u16) -> f64 {
+        self.get("lineHeight", "", size, weight).0
     }
 }

@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::measure::{DEMI_BOLD, NORMAL, TextMeasure};
-use crate::rows::{Piece, Registry};
+use crate::rows::{Choice, Component, Options, Piece, Registry, Row};
 use crate::silhouette::Surface;
 use crate::tokens::BLOCK_TEXT;
 
@@ -48,6 +48,34 @@ pub enum Kind {
     },
     /// A unit piece's box (`wait [ms 100]`).
     Field,
+    /// A text piece's field.
+    TextField {
+        text: String,
+        placeholder: String,
+    },
+    /// A row's button piece.
+    Button,
+    /// A component's pieces, in a capsule ending with its "x".
+    Capsule,
+    AddComponent,
+    RemoveComponent,
+    /// A value slot with fixed choices.
+    EnumLeaf {
+        text: String,
+    },
+    /// A key shortcut drawn as keycaps.
+    Keycap,
+    /// A value slot the host fills from a picker.
+    Pick,
+    /// The first line of a multi-line text, with a "+N lines" badge.
+    Summary,
+    Badge,
+    /// Every line of a multi-line text, typed in place.
+    BoxLeaf {
+        text: String,
+    },
+    /// The text boxes under a block's row.
+    Boxes,
     Icon {
         name: String,
         size: f64,
@@ -139,24 +167,29 @@ enum Anchor {
     Centre,
 }
 
-/// A QML `Row`: children side by side, skipping any with no size.
+/// A QML `Row`: children side by side. One with no size isn't positioned
+/// and takes no spacing, but its anchors still apply.
 fn row(spacing: f64, items: Vec<(Node, Anchor)>) -> Node {
-    let items: Vec<_> = items
-        .into_iter()
-        .filter(|(n, _)| n.w > 0.0 && n.h > 0.0)
-        .collect();
-    let h = items.iter().fold(0.0_f64, |m, (n, _)| m.max(n.h));
+    let sized = |n: &Node| n.w > 0.0 && n.h > 0.0;
+    let h = items
+        .iter()
+        .filter(|(n, _)| sized(n))
+        .fold(0.0_f64, |m, (n, _)| m.max(n.h));
     let mut x = 0.0;
+    let mut first = true;
     let mut children = Vec::with_capacity(items.len());
-    for (i, (mut n, anchor)) in items.into_iter().enumerate() {
-        if i > 0 {
-            x += spacing;
-        }
-        n.x = x;
+    for (mut n, anchor) in items {
         if anchor == Anchor::Centre {
             n.y = centred(h, n.h);
         }
-        x += n.w;
+        if sized(&n) {
+            if !first {
+                x += spacing;
+            }
+            first = false;
+            n.x = x;
+            x += n.w;
+        }
         children.push(n);
     }
     Node::new(Kind::Group, x, h).with(children)
@@ -243,30 +276,70 @@ impl Context<'_> {
         let header = reg.is_header(ty);
         let cap = reg.is_cap(ty);
         let row_spec = reg.row(ty);
-        let pieces = row_spec.map(|r| r.head.as_slice()).unwrap_or_default();
+        let wrap = reg.is_wrap(ty);
+        let groups = row_spec
+            .map(|r| self.head_groups(ins, r))
+            .unwrap_or_default();
         let icon = (self.icon(reg.icon_for(ty), 16.0), Anchor::Centre);
         let id = ins.get("id").map(value_text).unwrap_or_default();
+        let blk = &BlockInfo {
+            ins,
+            header,
+            part: reg.connector(ty) == "part",
+        };
 
-        if !reg.is_wrap(ty) {
-            if pieces
+        if !wrap {
+            // Text boxes get lines of their own under the row.
+            let is_box = |i: &Item| matches!(i, Item::Piece(Piece::Value { r#box: true, .. }));
+            let boxed: Vec<&Piece> = groups
                 .iter()
-                .any(|p| matches!(p, Piece::Value { r#box: true, .. }))
-            {
-                return unsupported("text box pieces");
-            }
+                .flat_map(Item::pieces)
+                .filter(|p| matches!(p, Piece::Value { r#box: true, .. }))
+                .collect();
+            let boxed = if header { vec![] } else { boxed };
             let mut items = vec![icon];
-            for p in pieces {
-                items.push((self.piece(ins, p, header)?, Anchor::Centre));
+            for g in groups.iter().filter(|g| header || !is_box(g)) {
+                items.push((self.item(blk, g, false)?, Anchor::Centre));
             }
             let fields = row(7.0, items);
             let min: f64 = if header { 108.0 } else { 132.0 };
-            let w = min.max(fields.w + if header { 24.0 } else { 28.0 });
-            let h = if cap {
+            let mut w = min.max(fields.w + if header { 24.0 } else { 28.0 });
+            let mut h = if cap {
                 ROW_HEIGHT - TAB_DEPTH
             } else {
                 ROW_HEIGHT
             };
             let fy = js_round((ROW_HEIGHT - fields.h - 8.0) / 2.0);
+            let mut children = vec![fields.at(14.0, fy)];
+            if !boxed.is_empty() {
+                let mut lines = vec![];
+                for p in boxed {
+                    let mut line = vec![];
+                    if let Piece::Value {
+                        box_label: Some(label),
+                        ..
+                    } = p
+                    {
+                        let mut caption = self.text(label, BLOCK_TEXT - 1.0, NORMAL);
+                        if let Kind::Text { dim, .. } = &mut caption.kind {
+                            *dim = true;
+                        }
+                        caption.w = self
+                            .measure
+                            .advance(label, BLOCK_TEXT - 1.0, NORMAL)
+                            .max(46.0);
+                        caption.h += 6.0;
+                        line.push((caption, Anchor::Top));
+                    }
+                    line.push((self.piece(blk, p, true)?, Anchor::Centre));
+                    lines.push(row(8.0, line));
+                }
+                let mut boxes = column(6.0, lines);
+                boxes.kind = Kind::Boxes;
+                w = w.max(37.0 + boxes.w + 16.0);
+                h += boxes.h + 8.0;
+                children.push(boxes.at(37.0, ROW_HEIGHT - TAB_DEPTH - 4.0));
+            }
             let shape = if header {
                 "header"
             } else if cap {
@@ -284,7 +357,7 @@ impl Context<'_> {
                 w,
                 h,
             )
-            .with(vec![fields.at(14.0, fy)]));
+            .with(children));
         }
 
         // A wrap block: its head row, then one mouth per body.
@@ -292,8 +365,8 @@ impl Context<'_> {
         if row_spec.is_none() {
             head.push((self.control_head(ins, ty)?, Anchor::Centre));
         } else {
-            for p in pieces {
-                head.push((self.piece(ins, p, header)?, Anchor::Centre));
+            for g in &groups {
+                head.push((self.item(blk, g, false)?, Anchor::Centre));
             }
         }
         let head = row(7.0, head);
@@ -385,7 +458,7 @@ impl Context<'_> {
             items.push((
                 self.chip(
                     &cond,
-                    ChipOptions {
+                    &ChipOptions {
                         boxed: true,
                         ..Default::default()
                     },
@@ -400,7 +473,7 @@ impl Context<'_> {
             "Repeat" => {
                 items.push(word("repeat"));
                 let count = ins.get("count").cloned().unwrap_or(Value::Null);
-                items.push((self.chip(&count, ChipOptions::default())?, Anchor::Top));
+                items.push((self.chip(&count, &ChipOptions::default())?, Anchor::Top));
             }
             "Forever" => items.push(word("forever")),
             "While" => items.push(word("while")),
@@ -409,10 +482,75 @@ impl Context<'_> {
         Ok(row(7.0, items))
     }
 
-    fn piece(&self, ins: &Value, piece: &Piece, header: bool) -> Out<Node> {
+    /// A row's pieces with its components in place (`BlockRegistry.rowPieces`),
+    /// each present component's pieces gathered in a capsule (`headGroups`).
+    fn head_groups<'r>(&self, ins: &Value, spec: &'r Row) -> Vec<Item<'r>> {
+        let present = |c: &Component| ins.get(&c.key).is_some_and(|v| !v.is_null());
+        let mut extra = vec![];
+        for c in spec.components.iter().filter(|c| present(c)) {
+            let mut pieces: Vec<Item> = c.pieces.iter().map(Item::Piece).collect();
+            pieces.push(Item::Remove);
+            extra.push(Item::Capsule(pieces));
+        }
+        let missing = spec.components.iter().any(|c| {
+            !present(c)
+                && !c
+                    .conflicts
+                    .iter()
+                    .any(|k| ins.get(k).is_some_and(|v| !v.is_null()))
+        });
+        if missing {
+            extra.push(Item::Add);
+        }
+        let mut out = vec![];
+        let mut placed = false;
+        for p in &spec.head {
+            if matches!(p, Piece::Components) {
+                out.append(&mut extra);
+                placed = true;
+            } else {
+                out.push(Item::Piece(p));
+            }
+        }
+        if !placed {
+            out.append(&mut extra);
+        }
+        out
+    }
+
+    fn item(&self, blk: &BlockInfo, item: &Item, in_box: bool) -> Out<Node> {
+        Ok(match item {
+            Item::Piece(p) => self.piece(blk, p, in_box)?,
+            Item::Capsule(items) => {
+                let kids = items
+                    .iter()
+                    .map(|i| Ok((self.item(blk, i, false)?, Anchor::Centre)))
+                    .collect::<Out<Vec<_>>>()?;
+                let mut inner = row(7.0, kids);
+                let (w, h) = (inner.w + 16.0, inner.h + 8.0);
+                inner.x = centred(w, inner.w);
+                inner.y = centred(h, inner.h);
+                Node::new(Kind::Capsule, w, h).with(vec![inner])
+            }
+            Item::Add => {
+                let icon = self.icon("plus", 13.0);
+                let c = centred(22.0, 13.0);
+                Node::new(Kind::AddComponent, 22.0, 22.0).with(vec![icon.at(c, c)])
+            }
+            Item::Remove => {
+                let icon = self.icon("x", 12.0);
+                Node::new(Kind::RemoveComponent, 24.0, 22.0).with(vec![
+                    icon.at(centred(24.0, 12.0) + 3.0, centred(22.0, 12.0)),
+                ])
+            }
+        })
+    }
+
+    fn piece(&self, blk: &BlockInfo, piece: &Piece, in_box: bool) -> Out<Node> {
+        let ins = blk.ins;
         match piece {
             Piece::Label { text } => {
-                let (size, weight) = if header {
+                let (size, weight) = if blk.header {
                     (BLOCK_TEXT - 1.0, DEMI_BOLD)
                 } else {
                     (BLOCK_TEXT, NORMAL)
@@ -422,7 +560,18 @@ impl Context<'_> {
                 Ok(t)
             }
             Piece::Value {
-                key, unit, bool, ..
+                key,
+                unit,
+                bool,
+                r#box,
+                options,
+                placeholder,
+                key_capture,
+                pick,
+                pick_action,
+                expression,
+                monospace,
+                ..
             } => {
                 let fallback = if *bool {
                     serde_json::json!({ "kind": "Bool" })
@@ -434,13 +583,28 @@ impl Context<'_> {
                     .filter(|v| truthy(v))
                     .cloned()
                     .unwrap_or(fallback);
-                let force_boolean = *bool && str_of(&value, "kind") == "Bool";
+                let pick_on_click = expression
+                    .as_ref()
+                    .is_none_or(|e| !ins.get(e).is_some_and(truthy));
+                let active_pick = match (pick, pick_action) {
+                    (Some(p), _) => Some(p.icon.clone()),
+                    (None, Some(a)) if !a.is_empty() && pick_on_click => {
+                        Some(Some("chevron-down".into()))
+                    }
+                    _ => None,
+                };
                 let opts = ChipOptions {
                     boxed: *bool,
-                    force_boolean,
+                    force_boolean: *bool && str_of(&value, "kind") == "Bool",
                     flat_leaf: unit.is_some(),
+                    leaf_options: options.as_ref().map(|o| self.choices(o)).transpose()?,
+                    leaf_placeholder: placeholder.clone().unwrap_or_else(|| "choose".into()),
+                    multiline: *r#box && in_box,
+                    monospace: *monospace,
+                    key_mode: *key_capture,
+                    active_pick,
                 };
-                let chip = self.chip(&value, opts)?;
+                let chip = self.chip(&value, &opts)?;
                 let Some(unit) = unit else { return Ok(chip) };
                 let mut label = self.text(unit, BLOCK_TEXT, NORMAL);
                 if let Kind::Text { dim, .. } = &mut label.kind {
@@ -457,10 +621,10 @@ impl Context<'_> {
                 options,
                 placeholder,
             } => {
-                let current = ins.get(key).map(value_text).unwrap_or_default();
+                let current = piece_value(ins, key);
                 let choices = self.choices(options)?;
-                let text = match choices.iter().find(|(v, _)| *v == current) {
-                    Some((_, label)) => label.clone(),
+                let text = match choices.iter().find(|c| c.value == current) {
+                    Some(c) => c.label.clone(),
                     None if !current.is_empty() => current,
                     None => placeholder.clone().unwrap_or_else(|| "choose".into()),
                 };
@@ -471,35 +635,80 @@ impl Context<'_> {
                     28.0,
                 ))
             }
+            Piece::Text {
+                key,
+                placeholder,
+                min_width,
+                max_width,
+            } => {
+                let text = piece_value(ins, key);
+                let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
+                let w = max_width
+                    .unwrap_or(200.0)
+                    .min(min_width.unwrap_or(64.0).max(cw + 20.0));
+                let placeholder = placeholder.clone().unwrap_or_default();
+                Ok(Node::new(Kind::TextField { text, placeholder }, w, 28.0))
+            }
+            Piece::Button {
+                text, icon, image, ..
+            } => {
+                if image
+                    .as_ref()
+                    .is_some_and(|k| !piece_value(ins, k).is_empty())
+                {
+                    return unsupported("button pictures");
+                }
+                let mut items = vec![];
+                if let Some(icon) = icon {
+                    items.push((self.icon(icon, 14.0), Anchor::Centre));
+                }
+                let label = text.clone().unwrap_or_default();
+                if !label.is_empty() {
+                    items.push((self.text(&label, BLOCK_TEXT, NORMAL), Anchor::Centre));
+                }
+                let mut inner = row(6.0, items);
+                let (w, h) = (inner.w + 14.0, 28.0);
+                inner.x = centred(w, inner.w);
+                inner.y = centred(h, inner.h);
+                Ok(Node::new(Kind::Button, w, h).with(vec![inner]))
+            }
+            Piece::Components => unreachable!("expanded by head_groups"),
         }
     }
 
-    /// The `(value, label)` choices a dropdown offers (`BlockRegistry.choices`).
-    fn choices(&self, options: &str) -> Out<Vec<(String, String)>> {
-        let named = |names: &[String], fallback: &str| -> Vec<(String, String)> {
+    /// The choices a dropdown offers (`BlockRegistry.choices`).
+    fn choices(&self, options: &Options) -> Out<Vec<Choice>> {
+        let choice = |v: &str, l: &str| Choice {
+            value: v.into(),
+            label: l.into(),
+        };
+        let named = |names: &[String], fallback: &str| -> Vec<Choice> {
             if names.is_empty() {
-                vec![(String::new(), fallback.to_string())]
+                vec![choice("", fallback)]
             } else {
-                names.iter().map(|n| (n.clone(), n.clone())).collect()
+                names.iter().map(|n| choice(n, n)).collect()
             }
         };
         Ok(match options {
-            "variables" => {
-                let mut names = self.variables.to_vec();
-                names.sort_by_key(|n| n.to_lowercase());
-                if names.is_empty() {
-                    names.push(DEFAULT_VARIABLE.into());
+            Options::List(list) => list.clone(),
+            Options::Named(name) => match name.as_str() {
+                "variables" => {
+                    let mut names = self.variables.to_vec();
+                    names.sort_by_key(|n| n.to_lowercase());
+                    if names.is_empty() {
+                        names.push(DEFAULT_VARIABLE.into());
+                    }
+                    names.iter().map(|n| choice(n, n)).collect()
                 }
-                names.into_iter().map(|n| (n.clone(), n)).collect()
-            }
-            "lists" => named(self.lists, "list"),
-            "dicts" => named(self.dicts, "dict"),
-            other => return unsupported(format!("{other} dropdowns")),
+                "lists" => named(self.lists, "list"),
+                "dicts" => named(self.dicts, "dict"),
+                other => return unsupported(format!("{other} dropdowns")),
+            },
         })
     }
 
     /// A value slot: a typed leaf, a variable, or an operator around its arguments.
-    pub fn chip(&self, value: &Value, opts: ChipOptions) -> Out<Node> {
+    pub fn chip(&self, value: &Value, opts: &ChipOptions) -> Out<Node> {
         let kind = str_of(value, "kind");
         let reg = self.registry;
         let op = (kind == "Op")
@@ -517,25 +726,7 @@ impl Context<'_> {
 
         let mut items = vec![];
         match kind {
-            "Number" | "Text" => {
-                let text = value.get("value").map(value_text).unwrap_or_default();
-                if text.contains('\n') {
-                    return unsupported("text leaves with line breaks");
-                }
-                let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
-                let w = 36.0_f64.max(600.0_f64.min(cw + 18.0));
-                items.push((
-                    Node::new(
-                        Kind::Leaf {
-                            text,
-                            flat: opts.flat_leaf,
-                        },
-                        w,
-                        27.0,
-                    ),
-                    Anchor::Centre,
-                ));
-            }
+            "Number" | "Text" => items.push((self.leaf(value, opts)?, Anchor::Centre)),
             "Var" | "Param" => items.push(word(str_of(value, "name"), DEMI_BOLD)),
             "Bool" => {}
             "Op" => {
@@ -553,14 +744,41 @@ impl Context<'_> {
                     if i > 0 && !op.infix_at(i).is_empty() {
                         parts.push(word(op.infix_at(i), NORMAL));
                     }
-                    if op.enum_arg == Some(i) && str_of(arg, "kind") == "Text" {
-                        return unsupported("operator dropdowns");
+                    let en = op
+                        .enum_arg
+                        .as_ref()
+                        .filter(|e| e.index == i && str_of(arg, "kind") == "Text");
+                    if let Some(en) = en {
+                        let choices = match &en.source {
+                            Some(source) => self.choices(&Options::Named(source.clone()))?,
+                            None => en.options.clone(),
+                        };
+                        let v = arg
+                            .get("value")
+                            .filter(|v| truthy(v))
+                            .map(value_text)
+                            .unwrap_or_default();
+                        let text = match choices.iter().find(|c| c.value == v) {
+                            Some(c) => c.label.clone(),
+                            None if !v.is_empty() => v,
+                            None => "choose".into(),
+                        };
+                        let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
+                        parts.push((
+                            Node::new(
+                                Kind::Combo { text },
+                                170.0_f64.min(56.0_f64.max(adv + 34.0)),
+                                27.0,
+                            ),
+                            Anchor::Centre,
+                        ));
+                    } else {
+                        let nested = ChipOptions {
+                            boxed: matches!(str_of(arg, "kind"), "Op" | "Var" | "Param" | "Call"),
+                            ..Default::default()
+                        };
+                        parts.push((self.chip(arg, &nested)?, Anchor::Centre));
                     }
-                    let nested = ChipOptions {
-                        boxed: matches!(str_of(arg, "kind"), "Op" | "Var" | "Param" | "Call"),
-                        ..Default::default()
-                    };
-                    parts.push((self.chip(arg, nested)?, Anchor::Centre));
                     items.push((row(3.0, parts), Anchor::Centre));
                 }
                 if op.prefix.is_empty() && op.suffix.is_empty() && args.is_empty() {
@@ -600,14 +818,212 @@ impl Context<'_> {
         )
         .with(vec![content]))
     }
+
+    /// A number or text slot's leaf, in the order `ValueChip` picks one.
+    fn leaf(&self, value: &Value, opts: &ChipOptions) -> Out<Node> {
+        let text = value.get("value").map(value_text).unwrap_or_default();
+        let is_text = str_of(value, "kind") == "Text";
+        if opts.key_mode {
+            let parts = key_parts(&text);
+            let w;
+            let inner = if parts.is_empty() {
+                let hint = self.text("Click to set key", BLOCK_TEXT, NORMAL);
+                w = 36.0_f64.max(hint.w + 24.0);
+                hint
+            } else {
+                let mut caps = vec![];
+                for (i, part) in parts.iter().enumerate() {
+                    let mut cap = vec![];
+                    if i > 0 {
+                        cap.push((self.text("+", BLOCK_TEXT - 1.0, NORMAL), Anchor::Centre));
+                    }
+                    cap.push((
+                        self.text(&key_label(part), BLOCK_TEXT, NORMAL),
+                        Anchor::Centre,
+                    ));
+                    caps.push((row(4.0, cap), Anchor::Centre));
+                }
+                let caps = row(4.0, caps);
+                w = 36.0_f64.max(caps.w + 24.0);
+                caps
+            };
+            let h = 30.0;
+            let (x, y) = (centred(w, inner.w), centred(h, inner.h));
+            return Ok(Node::new(Kind::Keycap, w, h).with(vec![inner.at(x, y)]));
+        }
+        if let Some(choices) = opts.leaf_options.as_ref().filter(|_| is_text) {
+            let shown = match choices.iter().find(|c| c.value == text) {
+                Some(c) => c.label.clone(),
+                None if !text.is_empty() => text,
+                None => opts.leaf_placeholder.clone(),
+            };
+            let adv = self.measure.advance(&shown, BLOCK_TEXT, NORMAL);
+            return Ok(Node::new(
+                Kind::EnumLeaf { text: shown },
+                190.0_f64.min(56.0_f64.max(adv + 36.0)),
+                28.0,
+            ));
+        }
+        if let Some(icon) = &opts.active_pick {
+            let mut items = vec![];
+            if let Some(icon) = icon.as_deref().filter(|i| !i.is_empty()) {
+                items.push((self.icon(icon, 13.0), Anchor::Centre));
+            }
+            items.push((self.text(&text, BLOCK_TEXT, NORMAL), Anchor::Centre));
+            let mut inner = row(6.0, items);
+            let (w, h) = (36.0_f64.max(inner.w + 18.0), 27.0);
+            inner.x = centred(w, inner.w);
+            inner.y = centred(h, inner.h);
+            return Ok(Node::new(Kind::Pick, w, h).with(vec![inner]));
+        }
+        if opts.multiline {
+            if opts.monospace {
+                return unsupported("monospace text boxes");
+            }
+            let (cw, lines) = self.measure.edit(&text, BLOCK_TEXT, NORMAL);
+            let lh = self.measure.line_height(BLOCK_TEXT, NORMAL);
+            let w = 260.0_f64.max(600.0_f64.min(cw + 44.0));
+            let h = lines.clamp(1.0, 10.0) * lh + 14.0;
+            return Ok(Node::new(Kind::BoxLeaf { text }, w, h));
+        }
+        let lines = text.split('\n').count();
+        if lines > 1 {
+            let first = text.split('\n').next().unwrap_or("");
+            let mut line = self.text(first, BLOCK_TEXT, NORMAL);
+            line.w = line.w.min(260.0);
+            let badge_text = if lines == 2 {
+                "+1 line".to_string()
+            } else {
+                format!("+{} lines", lines - 1)
+            };
+            let mut label = self.text(&badge_text, 10.0, NORMAL);
+            if let Kind::Text { dim, .. } = &mut label.kind {
+                *dim = true;
+            }
+            let (bw, bh) = (label.w + 10.0, 17.0);
+            let (lx, ly) = (centred(bw, label.w), centred(bh, label.h));
+            let badge = Node::new(Kind::Badge, bw, bh).with(vec![label.at(lx, ly)]);
+            let mut inner = row(6.0, vec![(line, Anchor::Centre), (badge, Anchor::Centre)]);
+            let (w, h) = (inner.w + 16.0, 27.0);
+            inner.x = centred(w, inner.w);
+            inner.y = centred(h, inner.h);
+            return Ok(Node::new(Kind::Summary, w, h).with(vec![inner]));
+        }
+        let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
+        let w = 36.0_f64.max(600.0_f64.min(cw + 18.0));
+        Ok(Node::new(
+            Kind::Leaf {
+                text,
+                flat: opts.flat_leaf,
+            },
+            w,
+            27.0,
+        ))
+    }
 }
 
-/// How a slot's owner shows a chip (`ValueChip`'s `boxed`, `forceBoolean`, `flatLeaf`).
-#[derive(Debug, Clone, Copy, Default)]
+/// The block a piece sits on.
+struct BlockInfo<'a> {
+    ins: &'a Value,
+    header: bool,
+    #[allow(dead_code)]
+    part: bool,
+}
+
+/// One entry of a row after components are placed (`headGroups`).
+enum Item<'r> {
+    Piece(&'r Piece),
+    Capsule(Vec<Item<'r>>),
+    Add,
+    Remove,
+}
+
+impl<'r> Item<'r> {
+    /// Every piece in this entry, capsules included.
+    fn pieces(&self) -> Vec<&'r Piece> {
+        match self {
+            Item::Piece(p) => vec![p],
+            Item::Capsule(items) => items.iter().flat_map(Item::pieces).collect(),
+            _ => vec![],
+        }
+    }
+}
+
+/// "Control+Alt+o" -> ["Control", "Alt", "o"]; a bare "+" is the plus key.
+pub fn key_parts(text: &str) -> Vec<String> {
+    let mut parts = vec![];
+    let mut cur = String::new();
+    for c in text.chars() {
+        if c == '+' && !cur.is_empty() {
+            parts.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(c);
+        }
+    }
+    if !cur.is_empty() {
+        parts.push(cur);
+    }
+    parts
+}
+
+/// What a keycap shows for one key name (`ValueChip.keyPartLabel`).
+pub fn key_label(k: &str) -> String {
+    let named = match k {
+        "Control" | "LeftControl" | "RightControl" => "Ctrl",
+        "Shift" | "LeftShift" | "RightShift" => "Shift",
+        "Meta" => "Super",
+        "Escape" => "Esc",
+        "Return" => "Enter",
+        "Space" => "Space",
+        "Delete" => "Del",
+        "Insert" => "Ins",
+        "PageUp" => "PgUp",
+        "PageDown" => "PgDn",
+        "UpArrow" => "\u{2191}",
+        "DownArrow" => "\u{2193}",
+        "LeftArrow" => "\u{2190}",
+        "RightArrow" => "\u{2192}",
+        "CapsLock" => "Caps",
+        "PrintScr" => "PrtSc",
+        "Option" => "Alt",
+        "AltGr" => "AltGr",
+        _ => "",
+    };
+    if !named.is_empty() {
+        return named.into();
+    }
+    if let Some(rest) = k.strip_prefix("Other:") {
+        return format!("Key {rest}");
+    }
+    if k.chars().count() == 1 {
+        k.to_uppercase()
+    } else {
+        k.into()
+    }
+}
+
+/// A dropdown or text piece's current text (`InstructionBlock.pieceValue`).
+fn piece_value(ins: &Value, key: &str) -> String {
+    match ins.get(key) {
+        None | Some(Value::Null) => String::new(),
+        Some(v) => value_text(v),
+    }
+}
+
+/// How a slot's owner shows a chip: `ValueChip`'s `boxed`, `forceBoolean`,
+/// `flatLeaf`, `leafOptions`, `multiline`, `keyMode` and its picker.
+#[derive(Debug, Clone, Default)]
 pub struct ChipOptions {
     pub boxed: bool,
     pub force_boolean: bool,
     pub flat_leaf: bool,
+    pub leaf_options: Option<Vec<Choice>>,
+    pub leaf_placeholder: String,
+    pub multiline: bool,
+    pub monospace: bool,
+    pub key_mode: bool,
+    /// The picker's icon, when the slot is filled from one.
+    pub active_pick: Option<Option<String>>,
 }
 
 fn surface(

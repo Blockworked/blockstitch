@@ -15,6 +15,30 @@ pub enum Shape {
     Cap,
 }
 
+/// One `(value, label)` entry of a dropdown.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Choice {
+    #[serde(deserialize_with = "text_value")]
+    pub value: String,
+    pub label: String,
+}
+
+/// Where a dropdown's choices come from: the canvas's variables, lists or
+/// dicts by name, or a fixed list.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum Options {
+    Named(String),
+    List(Vec<Choice>),
+}
+
+/// A picker button inside a value slot (`pick` / `pickAction`).
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+pub struct Pick {
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
 /// One piece of a row, as a host registers it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -22,6 +46,7 @@ pub enum Piece {
     Label {
         text: String,
     },
+    #[serde(rename_all = "camelCase")]
     Value {
         field: String,
         key: String,
@@ -29,15 +54,72 @@ pub enum Piece {
         unit: Option<String>,
         #[serde(default)]
         bool: bool,
+        /// A multi-line text box on a line of its own under the row.
         #[serde(default)]
         r#box: bool,
+        #[serde(default)]
+        box_label: Option<String>,
+        /// Fixed choices: the slot is a dropdown while it holds text.
+        #[serde(default)]
+        options: Option<Options>,
+        #[serde(default)]
+        placeholder: Option<String>,
+        #[serde(default)]
+        key_capture: bool,
+        #[serde(default)]
+        pick: Option<Pick>,
+        #[serde(default)]
+        pick_action: Option<String>,
+        /// The pick button hides while this instruction field is set.
+        #[serde(default)]
+        expression: Option<String>,
+        #[serde(default)]
+        monospace: bool,
     },
     Dropdown {
         key: String,
-        options: String,
+        options: Options,
         #[serde(default)]
         placeholder: Option<String>,
     },
+    #[serde(rename_all = "camelCase")]
+    Text {
+        key: String,
+        #[serde(default)]
+        placeholder: Option<String>,
+        #[serde(default)]
+        min_width: Option<f64>,
+        #[serde(default)]
+        max_width: Option<f64>,
+    },
+    Button {
+        #[serde(default)]
+        action: Option<String>,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        icon: Option<String>,
+        /// An instruction field holding a picture (a data: URI) to show.
+        #[serde(default)]
+        image: Option<String>,
+    },
+    /// Where the row's components go, if not at its end.
+    Components,
+}
+
+/// An optional part of a row, added with the row's "+" and removed with its "x".
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Component {
+    pub key: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub pieces: Vec<Piece>,
+    /// Fields whose presence keeps this component from being offered.
+    #[serde(default)]
+    pub conflicts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -59,6 +141,8 @@ pub struct Row {
     /// Per mouth, the connector the blocks inside it take.
     #[serde(default)]
     pub mouth_connectors: Vec<String>,
+    #[serde(default)]
+    pub components: Vec<Component>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -82,8 +166,25 @@ pub struct Operator {
     pub suffix: String,
     pub result: Kind,
     /// The argument drawn as a dropdown while it holds text.
-    #[serde(default, rename = "enumArg", deserialize_with = "enum_index")]
-    pub enum_arg: Option<usize>,
+    #[serde(default, rename = "enumArg")]
+    pub enum_arg: Option<EnumArg>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct EnumArg {
+    pub index: usize,
+    /// Fixed choices, or the canvas's lists or dicts through `source`.
+    #[serde(default)]
+    pub options: Vec<Choice>,
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+fn text_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) => s,
+        other => other.to_string(),
+    })
 }
 
 fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
@@ -97,14 +198,6 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D:
         Infix::One(s) => vec![s],
         Infix::Many(v) => v,
     })
-}
-
-fn enum_index<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<usize>, D::Error> {
-    #[derive(Deserialize)]
-    struct EnumArg {
-        index: usize,
-    }
-    Ok(Option::<EnumArg>::deserialize(d)?.map(|e| e.index))
 }
 
 impl Operator {
@@ -256,13 +349,21 @@ fn value(field: &str, key: &str) -> Piece {
         unit: None,
         bool: false,
         r#box: false,
+        box_label: None,
+        options: None,
+        placeholder: None,
+        key_capture: false,
+        pick: None,
+        pick_action: None,
+        expression: None,
+        monospace: false,
     }
 }
 fn dropdown(options: &str) -> Piece {
     let placeholder = (options == "lists").then(|| "Choose list".to_string());
     Piece::Dropdown {
         key: "name".into(),
-        options: options.into(),
+        options: Options::Named(options.into()),
         placeholder,
     }
 }
@@ -366,6 +467,56 @@ fn builtin_rows() -> HashMap<String, Row> {
 
 fn builtin_operators() -> HashMap<String, Operator> {
     use Kind::*;
+    let choices = |list: &[(&str, &str)]| -> Vec<Choice> {
+        list.iter()
+            .map(|(v, l)| Choice {
+                value: v.to_string(),
+                label: l.to_string(),
+            })
+            .collect()
+    };
+    let math = choices(&[
+        ("Abs", "abs"),
+        ("Floor", "floor"),
+        ("Ceiling", "ceiling"),
+        ("Sign", "sign"),
+        ("Sqrt", "sqrt"),
+        ("Sin", "sin"),
+        ("Cos", "cos"),
+        ("Tan", "tan"),
+        ("Asin", "asin"),
+        ("Acos", "acos"),
+        ("Atan", "atan"),
+        ("Ln", "ln"),
+        ("Log", "log"),
+        ("Log2", "log2"),
+        ("EPower", "e ^"),
+        ("TenPower", "10 ^"),
+    ]);
+    let case = choices(&[("Upper", "uppercase"), ("Lower", "lowercase")]);
+    let time = choices(&[
+        ("Year", "year"),
+        ("Month", "month"),
+        ("Date", "date"),
+        ("DayOfWeek", "day of week"),
+        ("Hour", "hour"),
+        ("Minute", "minute"),
+        ("Second", "second"),
+    ]);
+    let fixed = |index, options: &Vec<Choice>| {
+        Some(EnumArg {
+            index,
+            options: options.clone(),
+            source: None,
+        })
+    };
+    let named = |index, source: &str| {
+        Some(EnumArg {
+            index,
+            options: vec![],
+            source: Some(source.into()),
+        })
+    };
     let op = |prefix: &str, infix: &str, suffix: &str, result, enum_arg| Operator {
         prefix: prefix.into(),
         infix: if infix.is_empty() {
@@ -384,7 +535,7 @@ fn builtin_operators() -> HashMap<String, Operator> {
         ("Div", op("", "/", "", Number, None)),
         ("Mod", op("", "mod", "", Number, None)),
         ("Round", op("round", "", "", Number, None)),
-        ("Math", op("", "of", "", Number, Some(0))),
+        ("Math", op("", "of", "", Number, fixed(0, &math))),
         ("Random", op("pick random", "to", "", Number, None)),
         ("Join", op("join", "", "", Text, None)),
         ("NewLine", op("new line", "", "", Text, None)),
@@ -393,7 +544,7 @@ fn builtin_operators() -> HashMap<String, Operator> {
         ("LastIndexOf", op("last index of", "in", "", Number, None)),
         ("LetterOf", op("letter", "of", "", Text, None)),
         ("Length", op("length of", "", "", Number, None)),
-        ("Case", op("", "to", "", Text, Some(1))),
+        ("Case", op("", "to", "", Text, fixed(1, &case))),
         ("Eq", op("", "=", "", Bool, None)),
         ("Neq", op("", "\u{2260}", "", Bool, None)),
         ("Gt", op("", ">", "", Bool, None)),
@@ -405,21 +556,45 @@ fn builtin_operators() -> HashMap<String, Operator> {
         ("Not", op("not", "", "", Bool, None)),
         ("True", op("true", "", "", Bool, None)),
         ("False", op("false", "", "", Bool, None)),
-        ("CurrentTime", op("current", "", "", Number, Some(0))),
-        ("ListItem", op("item", "of", "", Text, Some(1))),
-        ("ListItemNumber", op("item # of", "in", "", Number, Some(1))),
-        ("ListAmount", op("amount of", "in", "", Number, Some(1))),
-        ("ListLength", op("length of", "", "", Number, Some(0))),
-        ("ListContains", op("", "contains", "", Bool, Some(0))),
-        ("ListItemExists", op("item", "exists in", "", Bool, Some(1))),
-        ("ListIsEmpty", op("is", "", "empty?", Bool, Some(0))),
-        ("ListAsJson", op("", "", "as JSON", Text, Some(0))),
-        ("DictValue", op("value", "in", "", Text, Some(1))),
-        ("DictHasKey", op("", "has key", "", Bool, Some(0))),
-        ("DictSize", op("size of", "", "", Number, Some(0))),
-        ("DictKeys", op("keys of", "", "", Text, Some(0))),
-        ("DictAsJson", op("", "", "as JSON", Text, Some(0))),
-        ("DictIsEmpty", op("is", "", "empty?", Bool, Some(0))),
+        (
+            "CurrentTime",
+            op("current", "", "", Number, fixed(0, &time)),
+        ),
+        ("ListItem", op("item", "of", "", Text, named(1, "lists"))),
+        (
+            "ListItemNumber",
+            op("item # of", "in", "", Number, named(1, "lists")),
+        ),
+        (
+            "ListAmount",
+            op("amount of", "in", "", Number, named(1, "lists")),
+        ),
+        (
+            "ListLength",
+            op("length of", "", "", Number, named(0, "lists")),
+        ),
+        (
+            "ListContains",
+            op("", "contains", "", Bool, named(0, "lists")),
+        ),
+        (
+            "ListItemExists",
+            op("item", "exists in", "", Bool, named(1, "lists")),
+        ),
+        (
+            "ListIsEmpty",
+            op("is", "", "empty?", Bool, named(0, "lists")),
+        ),
+        ("ListAsJson", op("", "", "as JSON", Text, named(0, "lists"))),
+        ("DictValue", op("value", "in", "", Text, named(1, "dicts"))),
+        ("DictHasKey", op("", "has key", "", Bool, named(0, "dicts"))),
+        ("DictSize", op("size of", "", "", Number, named(0, "dicts"))),
+        ("DictKeys", op("keys of", "", "", Text, named(0, "dicts"))),
+        ("DictAsJson", op("", "", "as JSON", Text, named(0, "dicts"))),
+        (
+            "DictIsEmpty",
+            op("is", "", "empty?", Bool, named(0, "dicts")),
+        ),
         ("RecordField", op("field", "of record", "", Any, None)),
         (
             "RecordHasField",

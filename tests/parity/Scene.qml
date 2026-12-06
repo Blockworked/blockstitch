@@ -22,6 +22,8 @@ Window {
         xhr.send();
         return JSON.parse(xhr.responseText);
     }
+    // As read, before the registry hangs its caches on the rows.
+    readonly property string docText: JSON.stringify(doc)
     readonly property string mode: Qt.application.arguments.indexOf("light") >= 0 ? "light" : "dark"
     Component.onCompleted: {
         Theme.mode = mode;
@@ -44,8 +46,11 @@ Window {
         interval: 1500; running: true
         onTriggered: {
             if (Qt.application.arguments.indexOf("geometry") >= 0) {
-                console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { document: doc })));
-                Qt.quit();
+                try {
+                    console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { document: JSON.parse(win.docText) })));
+                } finally {
+                    Qt.quit();
+                }
             } else
                 console.log("PARITY-DUMP " + JSON.stringify(Dump.scene(win.contentItem, win)));
         }
