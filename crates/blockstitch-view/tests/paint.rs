@@ -109,6 +109,7 @@ fn every_document_paints_like_qml() {
             definitions: &dump.document.definitions,
             origin: Default::default(),
             look: None,
+            trail: Default::default(),
         };
         let icons = Icons::default();
         let painter = Painter {

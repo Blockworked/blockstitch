@@ -75,6 +75,12 @@ pub struct Look {
     pub mouths: HashMap<(String, usize), MouthLook>,
     /// Wrap blocks shown at another width than their own, while it eases.
     pub widths: HashMap<String, f64>,
+    /// The chip a value drag carries away, shown blank meanwhile.
+    pub vacated: Option<crate::layout::ChipAt>,
+    /// The slot a dragged value would drop into.
+    pub target: Option<crate::layout::ChipAt>,
+    /// A hovered chip.
+    pub lit: Option<crate::layout::ChipAt>,
 }
 
 /// The attach preview: the dragged block's silhouette where it would land.
@@ -603,6 +609,7 @@ impl BlockDrag {
             definitions: cx.definitions,
             origin: Default::default(),
             look: Some(look),
+            trail: Default::default(),
         };
         let mut below = vec![];
         let mut above = None;

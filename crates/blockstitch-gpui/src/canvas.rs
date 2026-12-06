@@ -166,6 +166,7 @@ impl StitchCanvas {
             definitions: &self.doc.definitions,
             origin: Default::default(),
             look: None,
+            trail: Default::default(),
         }
     }
 

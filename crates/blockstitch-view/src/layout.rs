@@ -49,6 +49,12 @@ pub enum Kind {
         call: Option<Option<String>>,
         /// It holds branches, so it draws as a big rounded box.
         branches: bool,
+        /// A press on it drags its value: a box, but not an empty boolean.
+        draggable: bool,
+        /// How its edge is lit (hover, drag ghost, drop target).
+        edge: Edge,
+        /// The color a lit edge takes (`ValueChip.refColor`).
+        reference: Tone,
     },
     Leaf {
         text: String,
@@ -122,6 +128,16 @@ pub enum Kind {
     },
 }
 
+/// A value chip's edge: plain, lit (hovered, or the ghost a drag carries),
+/// or the slot a dragged value would drop into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Edge {
+    #[default]
+    Plain,
+    Lit,
+    Target,
+}
+
 /// Which theme color text or an icon takes.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Tone {
@@ -143,7 +159,17 @@ pub struct Node {
     pub h: f64,
     /// Paint order among siblings, as QML's z (a dragged block's is 50).
     pub z: f64,
+    /// The value slot this node is the chip of, if any.
+    pub slot: Option<Slot>,
     pub children: Vec<Node>,
+}
+
+/// Where a chip sits: a block field, or an argument of the chip around it
+/// (`ValueChip.location`, named one step at a time).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Slot {
+    Field(String),
+    Arg(usize),
 }
 
 impl Node {
@@ -155,8 +181,13 @@ impl Node {
             w,
             h,
             z: 0.0,
+            slot: None,
             children: vec![],
         }
+    }
+    fn slot(mut self, slot: Slot) -> Self {
+        self.slot = Some(slot);
+        self
     }
     fn at(mut self, x: f64, y: f64) -> Self {
         self.x = x;
@@ -265,8 +296,25 @@ pub struct Context<'a> {
     /// The definition whose parameters the strand being laid out reads
     /// (`BlockCanvas.parameterOrigin`): its header's.
     pub origin: std::cell::RefCell<Option<String>>,
-    /// How a block drag in progress changes mouths.
+    /// How a drag in progress changes mouths and chips.
     pub look: Option<&'a crate::drag::Look>,
+    /// The blocks and slots being laid out, outermost first.
+    pub trail: std::cell::RefCell<Vec<Trail>>,
+}
+
+/// One step of where layout is: a block, or a slot in it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Trail {
+    Block(String),
+    Slot(Slot),
+}
+
+/// A chip on the canvas: its block's id, the field, and argument steps.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ChipAt {
+    pub block: String,
+    pub field: String,
+    pub path: Vec<usize>,
 }
 
 /// What a variable dropdown offers when there are none.
@@ -320,6 +368,46 @@ impl Context<'_> {
     }
 
     pub fn block(&self, ins: &Value) -> Out<Node> {
+        let id = ins.get("id").map(value_text).unwrap_or_default();
+        self.trail.borrow_mut().push(Trail::Block(id));
+        let node = self.block_in(ins);
+        self.trail.borrow_mut().pop();
+        node
+    }
+
+    /// Where layout is now, if inside a block's slot.
+    pub fn here(&self) -> Option<ChipAt> {
+        let trail = self.trail.borrow();
+        let at = trail.iter().rposition(|t| matches!(t, Trail::Block(_)))?;
+        let Trail::Block(block) = &trail[at] else {
+            unreachable!()
+        };
+        let mut steps = trail[at + 1..].iter();
+        let Some(Trail::Slot(Slot::Field(field))) = steps.next() else {
+            return None;
+        };
+        let path = steps
+            .map(|t| match t {
+                Trail::Slot(Slot::Arg(i)) => Some(*i),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(ChipAt {
+            block: block.clone(),
+            field: field.clone(),
+            path,
+        })
+    }
+
+    /// The chip for one slot, tagged with it.
+    fn slot_chip(&self, slot: Slot, value: &Value, opts: &ChipOptions) -> Out<Node> {
+        self.trail.borrow_mut().push(Trail::Slot(slot.clone()));
+        let chip = self.chip(value, opts);
+        self.trail.borrow_mut().pop();
+        Ok(chip?.slot(slot))
+    }
+
+    fn block_in(&self, ins: &Value) -> Out<Node> {
         let ty = str_of(ins, "type");
         let reg = self.registry;
         let custom = matches!(ty, "CallBlock" | "BranchCallBlock" | "BlockHeader");
@@ -722,14 +810,15 @@ impl Context<'_> {
                         .filter(|v| truthy(v))
                         .cloned()
                         .unwrap_or_else(|| default_slot(bool));
-                    arg += 1;
-                    let chip = self.chip(
+                    let chip = self.slot_chip(
+                        Slot::Field(format!("CallArg:{arg}")),
                         &value,
                         &ChipOptions {
                             boxed: bool,
                             ..Default::default()
                         },
                     )?;
+                    arg += 1;
                     out.push(centred_in(chip, None, 30.0));
                 }
                 "Label" if first.is_none_or(|f| i < f) => {
@@ -899,7 +988,8 @@ impl Context<'_> {
         if is_if || ty == "While" {
             let cond = ins.get("condition").cloned().unwrap_or(Value::Null);
             items.push((
-                self.chip(
+                self.slot_chip(
+                    Slot::Field("Condition".into()),
                     &cond,
                     &ChipOptions {
                         boxed: true,
@@ -916,7 +1006,9 @@ impl Context<'_> {
             "Repeat" => {
                 items.push(word("repeat"));
                 let count = ins.get("count").cloned().unwrap_or(Value::Null);
-                items.push((self.chip(&count, &ChipOptions::default())?, Anchor::Top));
+                let slot = Slot::Field("RepeatCount".into());
+                let chip = self.slot_chip(slot, &count, &ChipOptions::default())?;
+                items.push((chip, Anchor::Top));
             }
             "Forever" => items.push(word("forever")),
             "While" => items.push(word("while")),
@@ -1004,6 +1096,7 @@ impl Context<'_> {
                 Ok(tall(self.text(text, size, weight), 30.0))
             }
             Piece::Value {
+                field,
                 key,
                 index,
                 unit,
@@ -1049,8 +1142,9 @@ impl Context<'_> {
                     monospace: *monospace,
                     key_mode: *key_capture,
                     active_pick,
+                    preview: false,
                 };
-                let chip = self.chip(&value, &opts)?;
+                let chip = self.slot_chip(Slot::Field(field.clone()), &value, &opts)?;
                 let Some(unit) = unit else { return Ok(chip) };
                 let mut label = self.text(unit, BLOCK_TEXT, NORMAL);
                 if let Kind::Text { tone, .. } = &mut label.kind {
@@ -1178,6 +1272,66 @@ impl Context<'_> {
             .map(String::from);
         let show_box = opts.boxed || is_ref || boolean;
         let word = |t: &str, weight| (self.text(t, BLOCK_TEXT, weight), Anchor::Centre);
+        let here = self.here();
+        let looked = |f: fn(&crate::drag::Look) -> &Option<ChipAt>| {
+            here.is_some() && self.look.is_some_and(|l| f(l) == &here)
+        };
+        let edge = if looked(|l| &l.target) {
+            Edge::Target
+        } else if looked(|l| &l.lit) || opts.preview {
+            Edge::Lit
+        } else {
+            Edge::Plain
+        };
+        let reference = match (&call_color, kind) {
+            (Some(c), _) => Tone::Color(c.clone()),
+            (None, "Param") => self
+                .origin
+                .borrow()
+                .as_deref()
+                .and_then(|o| self.definition(o))
+                .and_then(|d| d.get("color"))
+                .and_then(Value::as_str)
+                .filter(|c| !c.is_empty())
+                .map_or(Tone::Accent, |c| Tone::Color(c.into())),
+            _ => Tone::Accent,
+        };
+        if looked(|l| &l.vacated) {
+            // What the slot shows while its value is away: the value it
+            // displaced, Number 0 in a nested slot, or an empty box.
+            let restored = value.get("saved").filter(|v| truthy(v)).cloned().or_else(|| {
+                (!here.as_ref().unwrap().path.is_empty())
+                    .then(|| serde_json::json!({"kind": "Number", "value": 0}))
+            });
+            let blank = Kind::Chip {
+                boolean: false,
+                boxed: restored.is_none(),
+                flat: opts.flat_leaf,
+                call: (kind == "Call").then(|| call_color.clone()),
+                branches: false,
+                draggable: false,
+                edge,
+                reference,
+            };
+            let Some(v) = restored else {
+                return Ok(Node::new(blank, if boolean { 48.0 } else { 36.0 }, 27.0));
+            };
+            // Laid out one step deeper, so it isn't taken for the vacated chip.
+            self.trail.borrow_mut().push(Trail::Slot(Slot::Arg(usize::MAX)));
+            let inner = self.chip(&v, &ChipOptions {
+                boxed: false,
+                flat_leaf: opts.flat_leaf,
+                leaf_options: opts.leaf_options.clone(),
+                leaf_placeholder: opts.leaf_placeholder.clone(),
+                key_mode: opts.key_mode,
+                active_pick: opts.active_pick.clone(),
+                ..Default::default()
+            });
+            self.trail.borrow_mut().pop();
+            let inner = inner?;
+            let (w, h) = (inner.w, inner.h);
+            return Ok(Node::new(blank, w, h).with(vec![inner]));
+        }
 
         let mut items = vec![];
         match kind {
@@ -1253,7 +1407,8 @@ impl Context<'_> {
                                 Kind::Combo { text },
                                 170.0_f64.min(56.0_f64.max(adv + 34.0)),
                                 27.0,
-                            ),
+                            )
+                            .slot(Slot::Arg(i)),
                             Anchor::Centre,
                         ));
                     } else {
@@ -1261,7 +1416,7 @@ impl Context<'_> {
                             boxed: matches!(str_of(arg, "kind"), "Op" | "Var" | "Param" | "Call"),
                             ..Default::default()
                         };
-                        parts.push((self.chip(arg, &nested)?, Anchor::Centre));
+                        parts.push((self.slot_chip(Slot::Arg(i), arg, &nested)?, Anchor::Centre));
                     }
                     items.push((row(3.0, parts), Anchor::Centre));
                 }
@@ -1294,6 +1449,9 @@ impl Context<'_> {
             flat: opts.flat_leaf,
             call: (kind == "Call").then(|| call_color.clone()),
             branches: !branches.is_empty(),
+            draggable: show_box && kind != "Bool",
+            edge,
+            reference,
         };
         if branches.is_empty() {
             let pad = if boolean {
@@ -1402,7 +1560,7 @@ impl Context<'_> {
                 leaf_placeholder: "choose".into(),
                 ..Default::default()
             };
-            self.chip(&v, &opts)
+            self.slot_chip(Slot::Arg(i), &v, &opts)
         };
         let control = |name: &str| {
             let icon = self.icon(name, 13.0);
@@ -1856,6 +2014,8 @@ pub struct ChipOptions {
     pub key_mode: bool,
     /// The picker's icon, when the slot is filled from one.
     pub active_pick: Option<Option<String>>,
+    /// The ghost a value drag carries (`dragPreview`): lit like a hover.
+    pub preview: bool,
 }
 
 fn surface(

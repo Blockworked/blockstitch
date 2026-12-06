@@ -98,6 +98,7 @@ fn replay(geo: &Geometry, g: &Gesture) -> (Vec<Edit>, Vec<String>) {
         definitions: &doc.definitions,
         origin: Default::default(),
         look: None,
+        trail: Default::default(),
     };
     let strands: Vec<StrandRef> = doc
         .strands
@@ -274,6 +275,7 @@ fn every_edit_applies_to_json_and_keeps_every_block() {
             definitions: &doc.definitions,
             origin: Default::default(),
             look: None,
+            trail: Default::default(),
         };
         let mut strands = doc.strands.clone();
         let mut before = vec![];
