@@ -1,0 +1,169 @@
+[
+{
+"layout": "rail"
+},
+{
+"layout": "chips"
+},
+{
+"layout": "accordion"
+},
+{
+"layout": "tiles"
+},
+{
+"layout": "flyout"
+},
+{
+"layout": "rail",
+"category": "events"
+},
+{
+"layout": "rail",
+"category": "control"
+},
+{
+"layout": "rail",
+"category": "data"
+},
+{
+"layout": "rail",
+"category": "operators"
+},
+{
+"layout": "rail",
+"category": "input"
+},
+{
+"layout": "rail",
+"category": "system"
+},
+{
+"layout": "rail",
+"category": "custom"
+},
+{
+"layout": "rail",
+"category": "community"
+},
+{
+"layout": "rail",
+"category": "looks"
+},
+{
+"layout": "chips",
+"category": "control"
+},
+{
+"layout": "accordion",
+"category": "control"
+},
+{
+"layout": "tiles",
+"category": "control"
+},
+{
+"layout": "flyout",
+"category": "control",
+"flyoutOpen": true
+},
+{
+"layout": "chips",
+"category": "data"
+},
+{
+"layout": "accordion",
+"category": "data"
+},
+{
+"layout": "tiles",
+"category": "data"
+},
+{
+"layout": "flyout",
+"category": "data",
+"flyoutOpen": true
+},
+{
+"layout": "chips",
+"category": "custom"
+},
+{
+"layout": "accordion",
+"category": "custom"
+},
+{
+"layout": "tiles",
+"category": "custom"
+},
+{
+"layout": "flyout",
+"category": "custom",
+"flyoutOpen": true
+},
+{
+"layout": "flyout",
+"category": "all",
+"flyoutOpen": true
+},
+{
+"layout": "rail",
+"search": "set"
+},
+{
+"layout": "rail",
+"search": "lenght"
+},
+{
+"layout": "rail",
+"search": "xyzzy"
+},
+{
+"layout": "rail",
+"search": "score"
+},
+{
+"layout": "rail",
+"search": "pack"
+},
+{
+"layout": "accordion",
+"search": "if"
+},
+{
+"layout": "rail",
+"scroll": 400
+},
+{
+"layout": "rail",
+"category": "data",
+"scroll": 150
+},
+{
+"layout": "rail",
+"width": 420
+},
+{
+"layout": "rail",
+"width": 240,
+"height": 500
+},
+{
+"layout": "rail",
+"mode": "dark"
+},
+{
+"layout": "rail",
+"category": "data",
+"mode": "dark"
+},
+{
+"layout": "rail",
+"trash": "active"
+},
+{
+"layout": "rail",
+"trash": "armed",
+"mode": "dark"
+}
+]

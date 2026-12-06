@@ -115,7 +115,19 @@ pub struct Config {
     pub app_categories: Vec<Category>,
     pub sections: Vec<SectionSpec>,
     pub variables: Vec<String>,
+    /// `[{name, items, editor_visible, ...}]`, and the same with `entries`.
+    pub lists: Vec<Value>,
+    pub dicts: Vec<Value>,
     pub block_definitions: Vec<Value>,
+    /// The host's prefabs by type (`BlockRegistry.registerPrefabs`).
+    pub prefabs: HashMap<String, Value>,
+    /// The category the accordion opens on.
+    #[serde(default = "events")]
+    pub accordion_category: String,
+}
+
+fn events() -> String {
+    "events".into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -785,4 +797,278 @@ pub fn edit_distance(a: &[u16], b: &[u16], limit: usize) -> usize {
         prev = row;
     }
     prev[b.len()]
+}
+
+/// blockstitch-core's operator descriptors (BLESS=1 in its descriptors test
+/// rewrites the file).
+fn descriptors() -> &'static [Value] {
+    static TABLE: std::sync::OnceLock<Vec<Value>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("descriptors.json")).unwrap())
+}
+
+fn number(v: f64) -> Value {
+    serde_json::json!({"kind": "Number", "value": v})
+}
+fn text(v: &str) -> Value {
+    serde_json::json!({"kind": "Text", "value": v})
+}
+
+/// Names sorted as `localeCompare` sorts them.
+pub fn sorted_names(names: &[String]) -> Vec<String> {
+    let mut out = names.to_vec();
+    out.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| b.cmp(a)));
+    out
+}
+
+/// `BlockRegistry.freshCallArgs`: each input's default, else its typed blank.
+pub fn fresh_call_args(def: &Value) -> Vec<Value> {
+    let pieces = def.get("pieces").and_then(Value::as_array);
+    pieces
+        .into_iter()
+        .flatten()
+        .filter(|p| str_of(p, "kind") == "Input")
+        .map(|p| {
+            let first_choice = p
+                .get("ui")
+                .and_then(|u| u.get("choices"))
+                .and_then(Value::as_array)
+                .and_then(|c| c.first())
+                .map(|c| text(&c.get("value").map_or(String::new(), |v| match v {
+                    Value::String(s) => s.clone(),
+                    v => v.to_string(),
+                })));
+            let d = p
+                .get("default_value")
+                .filter(|v| !v.is_null())
+                .cloned()
+                .or(first_choice);
+            let bool = str_of(p, "value_type") == "Bool";
+            if let Some(d) = &d {
+                if bool && str_of(d, "kind") == "Bool" {
+                    if let Some(b) = d.get("value").and_then(Value::as_bool) {
+                        let op = if b { "True" } else { "False" };
+                        return serde_json::json!({"kind": "Op", "op": op, "args": [], "saved": number(0.0)});
+                    }
+                }
+                let ok = match str_of(d, "kind") {
+                    "Number" => d.get("value").and_then(Value::as_f64).is_some_and(f64::is_finite),
+                    "Text" => d.get("value").is_some_and(Value::is_string),
+                    _ => false,
+                };
+                if !bool && ok {
+                    return d.clone();
+                }
+            }
+            if bool {
+                serde_json::json!({"kind": "Bool"})
+            } else if truthy(p.get("multiline")) {
+                text("")
+            } else {
+                number(0.0)
+            }
+        })
+        .collect()
+}
+
+/// A custom block definition returns a value (`isReporter`).
+pub fn is_reporter(def: &Value) -> bool {
+    matches!(str_of(def, "shape"), "ReturnsValue" | "ReturnsBool")
+}
+
+/// A palette entry's fresh custom call (`customInstruction`).
+pub fn custom_instruction(def: &Value) -> Value {
+    let count = def
+        .get("pieces")
+        .and_then(Value::as_array)
+        .map_or(0, |p| p.iter().filter(|p| str_of(p, "kind") == "Branch").count());
+    let mut i = serde_json::json!({
+        "id": "palette-call",
+        "type": if count > 0 { "BranchCallBlock" } else { "CallBlock" },
+        "block_id": str_of(def, "id"),
+        "args": fresh_call_args(def),
+    });
+    if count > 0 {
+        i["branches"] = Value::Array(vec![Value::Array(vec![]); count]);
+    }
+    i
+}
+
+/// A palette entry's fresh custom reporter (`customValue`).
+pub fn custom_value(def: &Value) -> Value {
+    serde_json::json!({
+        "kind": "Call",
+        "block_id": str_of(def, "id"),
+        "args": fresh_call_args(def),
+        "branches": [],
+        "saved": number(0.0),
+    })
+}
+
+impl Palette<'_> {
+    pub fn category_name(&self, id: &str) -> String {
+        self.categories()
+            .into_iter()
+            .find(|c| c.id == id)
+            .map_or_else(|| id.to_string(), |c| c.name)
+    }
+
+    /// A section button's label (`actionText`).
+    pub fn action_text(action: &str, text: &str) -> String {
+        if !text.is_empty() {
+            return text.into();
+        }
+        match action {
+            "makeVariable" => "Make a Variable",
+            "makeList" => "Make a List",
+            "makeDict" => "Make a Dict",
+            a => a,
+        }
+        .into()
+    }
+
+    /// The blocks a category offers (`categoryCount`).
+    pub fn category_count(&self, c: &str) -> usize {
+        if c == "custom" || c == "community" {
+            return self
+                .config
+                .block_definitions
+                .iter()
+                .filter(|d| truthy(d.get("read_only")) == (c == "community"))
+                .count();
+        }
+        self.resolved_sections()
+            .iter()
+            .filter(|s| s.category == c)
+            .map(|s| {
+                s.items
+                    .iter()
+                    .filter(|i| matches!(i.kind, ItemKind::Instruction | ItemKind::Operator))
+                    .count()
+            })
+            .sum()
+    }
+
+    fn names(list: &[Value]) -> Vec<String> {
+        list.iter().map(|l| str_of(l, "name").to_string()).collect()
+    }
+
+    /// A palette block's fresh instruction: the host's prefab, else the shared
+    /// blocks' defaults (`prefab`, `builtinPrefab`).
+    pub fn prefab(&self, ty: &str) -> Value {
+        if let Some(p) = self.config.prefabs.get(ty) {
+            let mut i = p.clone();
+            i["type"] = ty.into();
+            if str_of(&i, "id").is_empty() {
+                i["id"] = format!("palette-{ty}").into();
+            }
+            return i;
+        }
+        let list = self
+            .config
+            .lists
+            .first()
+            .map_or(String::new(), |l| str_of(l, "name").to_string());
+        let variable = sorted_names(&self.config.variables)
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| crate::layout::DEFAULT_VARIABLE.into());
+        let mut i = serde_json::json!({"id": format!("palette-{ty}"), "type": ty});
+        let set = |i: &mut Value, k: &str, v: Value| i[k] = v;
+        match ty {
+            "AddToList" => {
+                set(&mut i, "name", list.into());
+                set(&mut i, "value", text("thing"));
+            }
+            "DeleteOfList" => {
+                set(&mut i, "name", list.into());
+                set(&mut i, "index", number(1.0));
+            }
+            "DeleteAllOfList" | "ReverseList" => set(&mut i, "name", list.into()),
+            "ShiftList" => {
+                set(&mut i, "name", list.into());
+                set(&mut i, "amount", number(1.0));
+            }
+            "InsertIntoList" => {
+                set(&mut i, "name", list.into());
+                set(&mut i, "value", text("thing"));
+                set(&mut i, "index", number(1.0));
+            }
+            "ReplaceItemOfList" => {
+                set(&mut i, "name", list.into());
+                set(&mut i, "index", number(1.0));
+                set(&mut i, "value", text("thing"));
+            }
+            "If" | "While" => {
+                set(&mut i, "condition", serde_json::json!({"kind": "Bool"}));
+                set(&mut i, "body", serde_json::json!([]));
+            }
+            "IfElse" => {
+                set(&mut i, "condition", serde_json::json!({"kind": "Bool"}));
+                set(&mut i, "then_body", serde_json::json!([]));
+                set(&mut i, "else_body", serde_json::json!([]));
+            }
+            "Repeat" => {
+                set(&mut i, "count", number(10.0));
+                set(&mut i, "body", serde_json::json!([]));
+            }
+            "Forever" => set(&mut i, "body", serde_json::json!([])),
+            "Return" => set(&mut i, "value", number(0.0)),
+            "SetVariable" => {
+                set(&mut i, "name", variable.into());
+                set(&mut i, "value", number(0.0));
+            }
+            "ChangeVariable" => {
+                set(&mut i, "name", variable.into());
+                set(&mut i, "value", number(1.0));
+            }
+            _ => {}
+        }
+        i
+    }
+
+    /// A fresh value for an operator entry (`operatorValue`): the host's own
+    /// args, else the descriptor's defaults, else blanks.
+    pub fn operator_value(&self, spec: &OpSpec) -> Value {
+        let given = self
+            .config
+            .extra_operators
+            .iter()
+            .find(|o| o[0].as_str() == Some(spec.0.as_str()))
+            .and_then(|o| o.get(3))
+            .filter(|a| !a.is_null());
+        if let Some(args) = given {
+            return serde_json::json!({"kind": "Op", "op": spec.0, "args": args, "saved": number(0.0)});
+        }
+        if let Some(d) = descriptors().iter().find(|d| str_of(d, "kind") == spec.0) {
+            let op = str_of(d, "op");
+            let enum_arg = self.registry.operator(op).and_then(|o| o.enum_arg.as_ref());
+            let lists = Self::names(&self.config.lists);
+            let dicts = Self::names(&self.config.dicts);
+            let args: Vec<Value> = d["args"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(|(i, arg)| {
+                    let v = arg["default"].clone();
+                    if str_of(&v, "kind") != "Text" || str_of(&v, "value") != "" {
+                        return v;
+                    }
+                    match str_of(arg, "names") {
+                        "list" => return text(lists.first().map_or("", String::as_str)),
+                        "dict" => return text(dicts.first().map_or("", String::as_str)),
+                        _ => {}
+                    }
+                    match enum_arg.filter(|e| e.index == i) {
+                        Some(e) => text(e.options.first().map_or("", |c| c.value.as_str())),
+                        None => v,
+                    }
+                })
+                .collect();
+            return serde_json::json!({"kind": "Op", "op": op, "args": args, "saved": number(0.0)});
+        }
+        let blank = || if spec.1 == "text" { text("") } else { number(0.0) };
+        let args: Vec<Value> = (0..spec.2).map(|_| blank()).collect();
+        serde_json::json!({"kind": "Op", "op": spec.0, "args": args, "saved": number(0.0)})
+    }
 }

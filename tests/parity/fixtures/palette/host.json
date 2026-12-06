@@ -892,6 +892,31 @@
 ],
 "shape": "ReturnsValue"
 }
+],
+"lists": [
+{
+"name": "fruit",
+"items": [
+"apple",
+"pear"
+],
+"editor_visible": true
+},
+{
+"name": "Bag",
+"items": []
+}
+],
+"dicts": [
+{
+"name": "ages",
+"entries": [
+{
+"key": "a",
+"value": "1"
+}
+]
+}
 ]
 },
 "queries": [
