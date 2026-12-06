@@ -1,0 +1,356 @@
+//! Where a dragged stack attaches, ported from `SnapGeometry.qml`: the
+//! containers a stack can join (strands and mouths), measured with the
+//! dragged tail already gone, and the best insertion point near a ghost.
+//! `tests/snap.rs` holds it to a sweep of the real `findSnap`.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::layout::{Context, FOOT_HEIGHT, HEAD_HEIGHT, MID_HEIGHT, Out, SPINE, TAB_DEPTH, str_of};
+
+pub const SNAP_THRESHOLD: f64 = 36.0;
+/// How much closer another spot must be before the current snap lets go.
+pub const SNAP_STICKY: f64 = 8.0;
+
+/// One step of a block path: its index in a list, and for a wrap block the
+/// mouth the next step goes into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    pub index: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<usize>,
+}
+
+/// A list a stack can join: a strand's top level, or one mouth of a block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Container {
+    pub strand: String,
+    pub base: Vec<Step>,
+    pub x: f64,
+    pub y: f64,
+    pub heights: Vec<f64>,
+    pub caps: Vec<bool>,
+    pub header_first: bool,
+    pub accepts: String,
+}
+
+/// The blocks being dragged out of the document, if any.
+#[derive(Debug, Clone, Copy)]
+pub struct Source<'a> {
+    pub strand: &'a str,
+    pub path: &'a [Step],
+    /// A whole strand picked up by its first block.
+    pub whole: bool,
+}
+
+/// The dragged stack's own shape.
+#[derive(Debug, Clone, Copy)]
+pub struct Stack<'a> {
+    pub height: f64,
+    pub ends_cap: bool,
+    pub connector: &'a str,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snap {
+    pub target: String,
+    pub path: Vec<Step>,
+    pub x: f64,
+    pub y: f64,
+    /// Where the target strand moves to when the stack goes in front of it.
+    pub target_y: Option<f64>,
+    pub empty: bool,
+    pub at_end: bool,
+}
+
+/// A strand as the canvas holds it: document position plus blocks.
+pub struct StrandRef<'a> {
+    pub id: &'a str,
+    pub x: f64,
+    pub y: f64,
+    pub blocks: &'a [Value],
+}
+
+fn with_slot(path: &[Step], slot: usize) -> Vec<Step> {
+    let mut p = path.to_vec();
+    if let Some(last) = p.last_mut() {
+        last.slot = Some(slot);
+    }
+    p
+}
+
+fn base_eq(a: &[Step], b: &[Step]) -> bool {
+    a == b
+}
+
+/// Whether `base` lies inside what the source takes with it.
+fn inside_tail(base: &[Step], parent: &[Step], index: usize) -> bool {
+    if base == parent || base.len() <= parent.len() || base[..parent.len()] != *parent {
+        return false;
+    }
+    base[parent.len()].index >= index
+}
+
+struct Measure<'a, 'c> {
+    cx: &'c Context<'a>,
+    source: Option<(&'c str, &'c [Step])>,
+}
+
+impl Measure<'_, '_> {
+    /// `layoutList`: the dragged tail drops out of its own list.
+    fn remaining<'v>(&self, list: &'v [Value], strand: &str, base: &[Step]) -> &'v [Value] {
+        match self.source {
+            Some((s, path)) if s == strand && base_eq(base, &path[..path.len() - 1]) => {
+                &list[..path[path.len() - 1].index.min(list.len())]
+            }
+            _ => list,
+        }
+    }
+    fn heights(&self, list: &[Value], strand: &str, base: &[Step]) -> Out<Vec<f64>> {
+        list.iter()
+            .enumerate()
+            .map(|(i, ins)| {
+                let mut path = base.to_vec();
+                path.push(Step {
+                    index: i,
+                    slot: None,
+                });
+                self.block_height(ins, strand, &path)
+            })
+            .collect()
+    }
+    fn mouth_height(&self, list: &[Value], strand: &str, base: &[Step]) -> Out<f64> {
+        let rest = self.remaining(list, strand, base);
+        let h: f64 = self
+            .heights(rest, strand, base)?
+            .iter()
+            .map(|h| h - TAB_DEPTH)
+            .sum();
+        let cap = rest.last().is_some_and(|b| self.cx.is_cap(b));
+        Ok(26f64.max(h + if cap { TAB_DEPTH } else { 0.0 }))
+    }
+    fn block_height(&self, ins: &Value, strand: &str, path: &[Step]) -> Out<f64> {
+        if !self.cx.registry.is_wrap(str_of(ins, "type")) {
+            return Ok(self.cx.block(ins)?.h);
+        }
+        let bodies = self.cx.bodies(ins);
+        let n = bodies.len();
+        let mut h = HEAD_HEIGHT
+            + FOOT_HEIGHT
+            + n.saturating_sub(1) as f64 * MID_HEIGHT
+            + if self.cx.is_cap(ins) { 0.0 } else { TAB_DEPTH };
+        for (k, body) in bodies.iter().enumerate() {
+            h += self.mouth_height(body, strand, &with_slot(path, k))?;
+        }
+        Ok(h)
+    }
+    fn container(
+        &self,
+        strand: &str,
+        base: Vec<Step>,
+        x: f64,
+        y: f64,
+        list: &[Value],
+        accepts: &str,
+        top: bool,
+    ) -> Out<Container> {
+        let reg = self.cx.registry;
+        Ok(Container {
+            strand: strand.into(),
+            heights: self.heights(list, strand, &base)?,
+            caps: list.iter().map(|b| self.cx.is_cap(b)).collect(),
+            header_first: top
+                && list
+                    .first()
+                    .is_some_and(|b| reg.is_header(str_of(b, "type"))),
+            accepts: accepts.into(),
+            base,
+            x,
+            y,
+        })
+    }
+    fn children(
+        &self,
+        strand: &str,
+        ins: &Value,
+        path: &[Step],
+        x: f64,
+        y: f64,
+        out: &mut Vec<Container>,
+    ) -> Out<()> {
+        let ty = str_of(ins, "type");
+        if !self.cx.registry.is_wrap(ty) {
+            return Ok(());
+        }
+        let mut top = HEAD_HEIGHT;
+        for (k, body) in self.cx.bodies(ins).into_iter().enumerate() {
+            let (cx, cy) = (x + SPINE, y + top);
+            let base = with_slot(path, k);
+            let accepts = if ty == "BranchCallBlock" {
+                ""
+            } else {
+                self.cx.registry.mouth_connector(ty, k)
+            };
+            let c = self.container(strand, base.clone(), cx, cy, body, accepts, false)?;
+            let mut child_top = cy;
+            let heights = c.heights.clone();
+            out.push(c);
+            for (i, child) in body.iter().enumerate() {
+                let mut p = base.clone();
+                p.push(Step {
+                    index: i,
+                    slot: None,
+                });
+                self.children(strand, child, &p, cx, child_top, out)?;
+                child_top += heights[i] - TAB_DEPTH;
+            }
+            top += self.mouth_height(body, strand, &base)? + MID_HEIGHT;
+        }
+        Ok(())
+    }
+}
+
+/// `collectContainers` for strands at canvas `origin`, with `source`'s tail
+/// measured out. Reporter branches aren't containers here yet.
+pub fn containers(
+    cx: &Context,
+    strands: &[StrandRef],
+    origin: (f64, f64),
+    source: Option<Source>,
+) -> Out<Vec<Container>> {
+    let m = Measure {
+        cx,
+        source: source
+            .filter(|s| !s.path.is_empty())
+            .map(|s| (s.strand, s.path)),
+    };
+    let mut out = vec![];
+    for s in strands {
+        let (x, y) = (s.x + origin.0, s.y + origin.1);
+        let accepts = s
+            .blocks
+            .first()
+            .map(|b| cx.registry.connector(str_of(b, "type")))
+            .unwrap_or("");
+        let c = m.container(s.id, vec![], x, y, s.blocks, accepts, true)?;
+        let heights = c.heights.clone();
+        out.push(c);
+        let mut top = y;
+        for (j, ins) in s.blocks.iter().enumerate() {
+            m.children(
+                s.id,
+                ins,
+                &[Step {
+                    index: j,
+                    slot: None,
+                }],
+                x,
+                top,
+                &mut out,
+            )?;
+            top += heights[j] - TAB_DEPTH;
+        }
+    }
+    Ok(out)
+}
+
+/// `findSnap`: the insertion point nearest a ghost whose top-left is
+/// `ghost`, keeping `prev` unless another beats it by `SNAP_STICKY`.
+pub fn find_snap(
+    containers: &[Container],
+    ghost: (f64, f64),
+    origin_y: f64,
+    source: Option<Source>,
+    prev: Option<(&str, &[Step])>,
+    stack: Stack,
+) -> Option<Snap> {
+    let (gx, gy) = ghost;
+    let src = source.filter(|s| !s.path.is_empty());
+    let parent = src.map(|s| &s.path[..s.path.len() - 1]);
+    let src_idx = src.map(|s| s.path[s.path.len() - 1].index);
+    let mut best: Option<Snap> = None;
+    let mut best_eff = f64::INFINITY;
+    for c in containers {
+        if source.is_some_and(|s| s.whole && c.strand == s.strand) {
+            continue;
+        }
+        let mut len = c.heights.len();
+        if let (Some(s), Some(parent), Some(idx)) = (src, parent, src_idx)
+            && !s.whole
+            && c.strand == s.strand
+        {
+            if c.base == parent {
+                len = len.min(idx);
+            } else if inside_tail(&c.base, parent, idx) {
+                continue;
+            }
+        }
+        if (gx - c.x).abs() > SNAP_THRESHOLD || c.accepts != stack.connector {
+            continue;
+        }
+        let top = c.base.is_empty();
+        let header_first = c.header_first && len > 0;
+        let mut y = c.y;
+        for idx in 0..=len {
+            let at = y;
+            if idx < len {
+                y += c.heights[idx] - TAB_DEPTH;
+            }
+            if idx == 0 && header_first {
+                continue;
+            }
+            if idx > 0 && c.caps[idx - 1] {
+                continue;
+            }
+            if stack.ends_cap && idx < len {
+                continue;
+            }
+            let aligned = top || (gx - c.x).abs() < 10.0;
+            let bottom = if aligned && idx == 0 && len > 0 && !stack.ends_cap && stack.height > 0.0
+            {
+                (gy + stack.height - TAB_DEPTH - at).abs()
+            } else {
+                f64::INFINITY
+            };
+            let prepend = top && idx == 0 && len > 0 && stack.height > 0.0;
+            let dist = if prepend {
+                bottom
+            } else {
+                (gy - at).abs().min(bottom)
+            };
+            if dist > SNAP_THRESHOLD {
+                continue;
+            }
+            let mut path = c.base.clone();
+            path.push(Step {
+                index: idx,
+                slot: None,
+            });
+            let current = prev.is_some_and(|(t, p)| t == c.strand && p == path.as_slice());
+            let distance = (gx - c.x).hypot(dist);
+            let eff = if current {
+                (distance - SNAP_STICKY).max(0.0)
+            } else {
+                distance
+            };
+            if best.is_none() || eff < best_eff {
+                let shift = if prepend {
+                    stack.height - TAB_DEPTH
+                } else {
+                    0.0
+                };
+                best = Some(Snap {
+                    target: c.strand.clone(),
+                    path,
+                    x: c.x,
+                    y: at - shift,
+                    target_y: prepend.then(|| crate::layout::js_round(c.y - origin_y - shift)),
+                    empty: len == 0,
+                    at_end: idx == len,
+                });
+                best_eff = eff;
+            }
+        }
+    }
+    best
+}

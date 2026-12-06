@@ -6,4 +6,5 @@ pub mod layout;
 pub mod measure;
 pub mod rows;
 pub mod silhouette;
+pub mod snap;
 pub mod tokens;
