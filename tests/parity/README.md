@@ -25,6 +25,7 @@ rasterizing and text, not layout.
 | `popups-gpui.sh` | G3: `blockstitch-gpui`'s live popups (`bin/popups`) screenshotted against `Popups.qml`, every case dark and light at 1x and 2x |
 | `gallery.sh` | G3: `blockstitch-gpui`'s live controls (`bin/gallery`) screenshotted against `Gallery.qml`, dark and light at 1x and 2x |
 | `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
+| `value/`, `value.sh`, `fixtures/value/` | G4: value (reporter) drags on a real BlockCanvas, recording valueMoveRequested / valueDragOutside (and the block drags a press on a non-draggable chip starts), with every seventh gesture's mid-drag scene |
 | `drag/`, `drag.sh`, `fixtures/drag/` | G4: block drags (press, eight moves, release) on a real BlockCanvas; `drag::BlockDrag` replaying the same pointer must send the same edit signal, and every seventh gesture paint the same frame mid-drag (gap, mouths, preview, lifted tail) |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),

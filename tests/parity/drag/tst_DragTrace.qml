@@ -9,14 +9,15 @@ import "../dump.js" as Dump
 // starts from the same canvas.
 Item {
     id: root
-    width: 900; height: 560
+    // Wider than the canvas, so a drop outside it still lands in the window.
+    width: 1000; height: 560
 
     property var doc: null
     property var log: []
 
     BlockCanvas {
         id: canvas
-        anchors.fill: parent
+        width: 900; height: 560
         lazyStrands: false
         onStrandMoved: (id, x, y) => root.log.push({ kind: "strandMoved", strand: id, x: x, y: y })
         onInstructionSplit: (id, path, x, y) => root.log.push({ kind: "instructionSplit", strand: id, path: path, x: x, y: y })
@@ -54,6 +55,8 @@ Item {
                     // A fresh copy each time, so a settling drop lets go.
                     canvas.strands = JSON.parse(JSON.stringify(doc.strands));
                     canvas.endSettle();
+                    // A field typed into by the last gesture lets go.
+                    root.forceActiveFocus();
                     wait(20);
                     root.log = [];
                     const [fx, fy] = g.from, [tx, ty] = g.to;
