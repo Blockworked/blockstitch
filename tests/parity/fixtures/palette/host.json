@@ -1,0 +1,1138 @@
+{
+"categories": [
+"all",
+"events",
+"control",
+"looks",
+"data",
+"operators",
+"input",
+"custom"
+],
+"sections": [
+{
+"category": "events",
+"title": "Starting",
+"action": "",
+"items": [
+"instruction:Start",
+"instruction:Tap"
+]
+},
+{
+"category": "looks",
+"title": "",
+"action": "",
+"items": [
+"instruction:Say",
+"instruction:Move",
+"instruction:Focus",
+"instruction:Type"
+]
+},
+{
+"category": "data",
+"title": "Values",
+"action": "",
+"items": [
+"variables:@variables",
+"instruction:SetVariable",
+"instruction:Note"
+]
+},
+{
+"category": "data",
+"title": "Lists",
+"action": "makeList",
+"items": [
+"lists:@lists",
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson"
+]
+},
+{
+"category": "data",
+"title": "Dicts",
+"action": "makeDict",
+"items": [
+"dicts:@dicts",
+"operator:DictValue",
+"operator:DictHasKey",
+"operator:DictSize",
+"operator:DictKeys",
+"operator:DictAsJson",
+"operator:DictIsEmpty",
+"instruction:SetDictKey"
+]
+},
+{
+"category": "operators",
+"title": "Structured data",
+"action": "",
+"items": [
+"operator:RecordField",
+"operator:RecordHasField",
+"operator:StructuredListItem",
+"operator:StructuredListLength"
+]
+},
+{
+"category": "operators",
+"title": "",
+"action": "",
+"items": [
+"operator:Add",
+"operator:Sub",
+"operator:Mul",
+"operator:Div",
+"operator:Mod",
+"operator:Round",
+"operator:Math",
+"operator:Random",
+"operator:Join",
+"operator:Join3",
+"operator:NewLine",
+"operator:Tab",
+"operator:IndexOf",
+"operator:LastIndexOf",
+"operator:LetterOf",
+"operator:Length",
+"operator:Case",
+"operator:Eq",
+"operator:Neq",
+"operator:Gt",
+"operator:Lt",
+"operator:Gte",
+"operator:Lte",
+"operator:And",
+"operator:Or",
+"operator:Not",
+"operator:True",
+"operator:False",
+"operator:CurrentTime"
+]
+},
+{
+"category": "input",
+"title": "Keys",
+"action": "pickKey",
+"items": [
+"instruction:Press",
+"operator:Pressed",
+"operator:MouseX"
+]
+}
+],
+"packs": [],
+"queries": [
+{
+"query": "",
+"searching": false,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Start",
+"instruction:Tap",
+"instruction:Say",
+"instruction:Move",
+"instruction:Focus",
+"instruction:Type",
+"variables:@variables",
+"instruction:SetVariable",
+"instruction:Note",
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson",
+"operator:DictValue",
+"operator:DictHasKey",
+"operator:DictSize",
+"operator:DictKeys",
+"operator:DictAsJson",
+"operator:DictIsEmpty",
+"instruction:SetDictKey",
+"operator:RecordField",
+"operator:RecordHasField",
+"operator:StructuredListItem",
+"operator:StructuredListLength",
+"operator:Add",
+"operator:Sub",
+"operator:Mul",
+"operator:Div",
+"operator:Mod",
+"operator:Round",
+"operator:Math",
+"operator:Random",
+"operator:Join",
+"operator:Join3",
+"operator:NewLine",
+"operator:Tab",
+"operator:IndexOf",
+"operator:LastIndexOf",
+"operator:LetterOf",
+"operator:Length",
+"operator:Case",
+"operator:Eq",
+"operator:Neq",
+"operator:Gt",
+"operator:Lt",
+"operator:Gte",
+"operator:Lte",
+"operator:And",
+"operator:Or",
+"operator:Not",
+"operator:True",
+"operator:False",
+"operator:CurrentTime",
+"instruction:Press",
+"operator:Pressed",
+"operator:MouseX"
+],
+"variables": [
+"élan",
+"x"
+],
+"definitions": [
+"d1",
+"d2"
+],
+"packs": []
+},
+{
+"query": "set",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:SetVariable",
+"instruction:SetDictKey"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "var",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:SetVariable"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "say",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Say"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "repaet",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "chnage",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "lenght",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"operator:ListLength",
+"operator:StructuredListLength",
+"operator:Length"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "xyzzy",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "if",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "if then",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "else",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:Move"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "list",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson",
+"operator:StructuredListItem",
+"operator:StructuredListLength"
+],
+"variables": [],
+"definitions": [
+"d2"
+],
+"packs": []
+},
+{
+"query": "join",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Join",
+"operator:Join3"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "rnd",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "random",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Random"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "eq",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Eq",
+"operator:Neq"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "wait",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "  wait  ",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "upper",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Case"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "abs",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Math"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "sqrt",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Math"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "score",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "Score",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "my",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "dict",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:DictValue",
+"operator:DictHasKey",
+"operator:DictSize",
+"operator:DictKeys",
+"operator:DictAsJson",
+"operator:DictIsEmpty",
+"instruction:SetDictKey"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "record",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:RecordField",
+"operator:RecordHasField"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "keyboard",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "clip",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:Tap"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "time",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:CurrentTime"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "forevr",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "contains",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListContains"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "item",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListItemExists",
+"operator:StructuredListItem"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "pressed",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Pressed"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "note",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Note"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "pack",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:Tap",
+"operator:Random"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "greeting",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "é",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"variables:@variables"
+],
+"variables": [
+"élan"
+],
+"definitions": [],
+"packs": []
+},
+{
+"query": "tap ms",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "ms",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "x y",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "focus",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Focus"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "colour",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "delete all",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "reverse",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "insert",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "shift",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "jump",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [
+"d1"
+],
+"packs": []
+},
+{
+"query": "cmmunity",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "blocks",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "sum",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [
+"d2"
+],
+"packs": []
+}
+],
+"document": {
+"config": {
+"instructionTypes": [
+"Start",
+"Say"
+],
+"sectionsListBlocks": true,
+"dictsEnabled": true,
+"dictInstructionTypes": [
+"SetDictKey"
+],
+"variables": [
+"élan",
+"x"
+],
+"extraOperators": [
+[
+"MouseX",
+"number",
+0
+],
+[
+"Pressed",
+"bool",
+1,
+[
+{
+"kind": "Text",
+"value": "a"
+}
+]
+]
+],
+"sections": [
+{
+"category": "events",
+"title": "Starting",
+"items": [
+"Start",
+"Tap"
+]
+},
+{
+"category": "input",
+"title": "Keys",
+"action": "pickKey",
+"actionText": "Pick a key",
+"items": [
+"Press",
+"Pressed",
+"MouseX"
+]
+},
+{
+"category": "data",
+"title": "Values",
+"items": [
+"@variables",
+"SetVariable",
+"Note"
+]
+},
+{
+"category": "looks",
+"items": [
+"Say",
+"Move",
+"Focus",
+"Type"
+]
+}
+],
+"appCategories": [
+{
+"id": "input",
+"name": "Input",
+"icon": "keyboard"
+},
+{
+"id": "looks",
+"name": "Looks",
+"icon": "eye",
+"after": "control"
+}
+],
+"blockDefinitions": [
+{
+"id": "d1",
+"pieces": [
+{
+"kind": "Label",
+"text": "jump"
+},
+{
+"kind": "Input",
+"name": "height"
+}
+],
+"shape": "Stack"
+},
+{
+"id": "d2",
+"pieces": [
+{
+"kind": "Label",
+"text": "sum of"
+},
+{
+"kind": "Input",
+"name": "list"
+}
+],
+"shape": "ReturnsValue"
+}
+]
+},
+"queries": [
+"",
+"set",
+"var",
+"say",
+"repaet",
+"chnage",
+"lenght",
+"xyzzy",
+"if",
+"if then",
+"else",
+"list",
+"join",
+"rnd",
+"random",
+"eq",
+"wait",
+"  wait  ",
+"upper",
+"abs",
+"sqrt",
+"score",
+"Score",
+"my",
+"dict",
+"record",
+"keyboard",
+"clip",
+"time",
+"forevr",
+"contains",
+"item",
+"pressed",
+"note",
+"pack",
+"greeting",
+"é",
+"tap ms",
+"ms",
+"x y",
+"focus",
+"colour",
+"delete all",
+"reverse",
+"insert",
+"shift",
+"jump",
+"cmmunity",
+"blocks",
+"sum"
+],
+"rows": {
+"Tap": {
+"icon": "mouse-pointer",
+"head": [
+{
+"kind": "label",
+"text": "click"
+},
+{
+"kind": "dropdown",
+"key": "button",
+"options": [
+{
+"value": "Left",
+"label": "left"
+},
+{
+"value": "Right",
+"label": "right button"
+}
+]
+},
+{
+"kind": "text",
+"key": "target",
+"placeholder": "anywhere"
+},
+{
+"kind": "button",
+"action": "pick",
+"icon": "crosshair",
+"text": "Pick"
+}
+]
+},
+"Note": {
+"icon": "sticky-note",
+"head": [
+{
+"kind": "label",
+"text": "note"
+},
+{
+"kind": "text",
+"key": "note",
+"minWidth": 40,
+"maxWidth": 120
+},
+{
+"kind": "button",
+"action": "info",
+"icon": "info"
+}
+]
+},
+"Move": {
+"icon": "move",
+"head": [
+{
+"kind": "label",
+"text": "move"
+},
+{
+"kind": "value",
+"field": "MoveX",
+"key": "x"
+},
+{
+"kind": "components"
+},
+{
+"kind": "label",
+"text": "now"
+}
+],
+"components": [
+{
+"key": "speed",
+"label": "speed",
+"icon": "gauge",
+"pieces": [
+{
+"kind": "label",
+"text": "at speed"
+},
+{
+"kind": "value",
+"field": "MoveSpeed",
+"key": "speed"
+}
+]
+},
+{
+"key": "ease",
+"label": "ease",
+"pieces": [
+{
+"kind": "label",
+"text": "eased"
+}
+]
+}
+]
+},
+"Press": {
+"icon": "keyboard",
+"head": [
+{
+"kind": "label",
+"text": "press"
+},
+{
+"kind": "value",
+"field": "PressKey",
+"key": "key",
+"keyCapture": true
+}
+]
+},
+"Focus": {
+"icon": "app-window",
+"head": [
+{
+"kind": "label",
+"text": "focus"
+},
+{
+"kind": "value",
+"field": "FocusApp",
+"key": "app",
+"pickAction": "app"
+},
+{
+"kind": "value",
+"field": "FocusMode",
+"key": "mode",
+"options": [
+{
+"value": "a",
+"label": "Alpha"
+},
+{
+"value": "b",
+"label": "Beta"
+}
+],
+"placeholder": "mode"
+}
+]
+},
+"Type": {
+"icon": "type",
+"head": [
+{
+"kind": "label",
+"text": "type"
+},
+{
+"kind": "value",
+"field": "TypeText",
+"key": "text",
+"box": true,
+"boxLabel": "text"
+},
+{
+"kind": "value",
+"field": "TypeNote",
+"key": "note",
+"box": true
+}
+]
+},
+"Say": {
+"icon": "message-square",
+"head": [
+{
+"kind": "label",
+"text": "say"
+},
+{
+"kind": "value",
+"field": "SayText",
+"key": "text"
+}
+]
+}
+},
+"operators": {}
+}
+}

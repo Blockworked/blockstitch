@@ -144,6 +144,7 @@ impl Measure<'_, '_> {
         }
         Ok(h)
     }
+    #[allow(clippy::too_many_arguments)]
     fn container(
         &self,
         strand: &str,

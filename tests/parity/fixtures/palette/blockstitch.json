@@ -1,0 +1,1217 @@
+{
+"categories": [
+"all",
+"events",
+"input",
+"control",
+"data",
+"operators",
+"system",
+"custom",
+"community"
+],
+"sections": [
+{
+"category": "control",
+"title": "",
+"action": "",
+"items": [
+"instruction:If",
+"instruction:IfElse",
+"instruction:Repeat",
+"instruction:Forever",
+"instruction:While",
+"instruction:EscapeLoop",
+"instruction:ContinueLoop"
+]
+},
+{
+"category": "data",
+"title": "Variables",
+"action": "makeVariable",
+"items": [
+"variables:@variables",
+"instruction:SetVariable",
+"instruction:ChangeVariable"
+]
+},
+{
+"category": "data",
+"title": "Lists",
+"action": "makeList",
+"items": [
+"lists:@lists",
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson",
+"instruction:AddToList",
+"instruction:DeleteOfList",
+"instruction:DeleteAllOfList",
+"instruction:InsertIntoList",
+"instruction:ReplaceItemOfList",
+"instruction:ReverseList",
+"instruction:ShiftList"
+]
+},
+{
+"category": "data",
+"title": "",
+"action": "",
+"items": [
+"instruction:Wait",
+"instruction:Key",
+"instruction:Start",
+"instruction:Say"
+]
+},
+{
+"category": "operators",
+"title": "Structured data",
+"action": "",
+"items": [
+"operator:RecordField",
+"operator:RecordHasField",
+"operator:StructuredListItem",
+"operator:StructuredListLength"
+]
+},
+{
+"category": "operators",
+"title": "",
+"action": "",
+"items": [
+"operator:Add",
+"operator:Sub",
+"operator:Mul",
+"operator:Div",
+"operator:Mod",
+"operator:Round",
+"operator:Math",
+"operator:Random",
+"operator:Join",
+"operator:Join3",
+"operator:NewLine",
+"operator:Tab",
+"operator:IndexOf",
+"operator:LastIndexOf",
+"operator:LetterOf",
+"operator:Length",
+"operator:Case",
+"operator:Eq",
+"operator:Neq",
+"operator:Gt",
+"operator:Lt",
+"operator:Gte",
+"operator:Lte",
+"operator:And",
+"operator:Or",
+"operator:Not",
+"operator:True",
+"operator:False",
+"operator:CurrentTime"
+]
+},
+{
+"category": "system",
+"title": "",
+"action": "",
+"items": [
+"instruction:SetClipboard"
+]
+}
+],
+"packs": [
+{
+"id": "community",
+"name": "Community blocks",
+"blocks": [
+"d4"
+]
+},
+{
+"id": "Greetings",
+"name": "Greetings",
+"blocks": [
+"d3"
+]
+},
+{
+"id": "g",
+"name": "Hello pack",
+"blocks": [
+"d5"
+]
+},
+{
+"id": "zz",
+"name": "animals",
+"blocks": [
+"d5"
+]
+}
+],
+"queries": [
+{
+"query": "",
+"searching": false,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:If",
+"instruction:IfElse",
+"instruction:Repeat",
+"instruction:Forever",
+"instruction:While",
+"instruction:EscapeLoop",
+"instruction:ContinueLoop",
+"variables:@variables",
+"instruction:SetVariable",
+"instruction:ChangeVariable",
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson",
+"instruction:AddToList",
+"instruction:DeleteOfList",
+"instruction:DeleteAllOfList",
+"instruction:InsertIntoList",
+"instruction:ReplaceItemOfList",
+"instruction:ReverseList",
+"instruction:ShiftList",
+"instruction:Wait",
+"instruction:Key",
+"instruction:Start",
+"instruction:Say",
+"operator:RecordField",
+"operator:RecordHasField",
+"operator:StructuredListItem",
+"operator:StructuredListLength",
+"operator:Add",
+"operator:Sub",
+"operator:Mul",
+"operator:Div",
+"operator:Mod",
+"operator:Round",
+"operator:Math",
+"operator:Random",
+"operator:Join",
+"operator:Join3",
+"operator:NewLine",
+"operator:Tab",
+"operator:IndexOf",
+"operator:LastIndexOf",
+"operator:LetterOf",
+"operator:Length",
+"operator:Case",
+"operator:Eq",
+"operator:Neq",
+"operator:Gt",
+"operator:Lt",
+"operator:Gte",
+"operator:Lte",
+"operator:And",
+"operator:Or",
+"operator:Not",
+"operator:True",
+"operator:False",
+"operator:CurrentTime",
+"instruction:SetClipboard"
+],
+"variables": [
+"score",
+"my greeting"
+],
+"definitions": [
+"d1",
+"d2",
+"d3",
+"d4",
+"d5"
+],
+"packs": [
+"community",
+"Greetings",
+"g",
+"zz"
+]
+},
+{
+"query": "set",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:SetVariable",
+"instruction:SetClipboard"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "var",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:SetVariable",
+"instruction:ChangeVariable"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "say",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Say"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "repaet",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:Repeat"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "chnage",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:ChangeVariable"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "lenght",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"operator:ListLength",
+"operator:StructuredListLength",
+"operator:Length"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "xyzzy",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "if",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:If",
+"instruction:IfElse",
+"instruction:ShiftList"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "if then",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:If",
+"instruction:IfElse"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "else",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:IfElse"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "list",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListAmount",
+"operator:ListLength",
+"operator:ListContains",
+"operator:ListItemExists",
+"operator:ListIsEmpty",
+"operator:ListAsJson",
+"instruction:AddToList",
+"instruction:DeleteOfList",
+"instruction:DeleteAllOfList",
+"instruction:InsertIntoList",
+"instruction:ReplaceItemOfList",
+"instruction:ReverseList",
+"instruction:ShiftList",
+"operator:StructuredListItem",
+"operator:StructuredListLength"
+],
+"variables": [],
+"definitions": [
+"d2"
+],
+"packs": []
+},
+{
+"query": "join",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Join",
+"operator:Join3"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "rnd",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "random",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Random"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "eq",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Eq",
+"operator:Neq"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "wait",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Wait"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "  wait  ",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:Wait"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "upper",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Case"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "abs",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Math"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "sqrt",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:Math"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "score",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"variables:@variables"
+],
+"variables": [
+"score"
+],
+"definitions": [],
+"packs": []
+},
+{
+"query": "Score",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"variables:@variables"
+],
+"variables": [
+"score"
+],
+"definitions": [],
+"packs": []
+},
+{
+"query": "my",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"variables:@variables"
+],
+"variables": [
+"my greeting"
+],
+"definitions": [],
+"packs": []
+},
+{
+"query": "dict",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "record",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:RecordField",
+"operator:RecordHasField"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "keyboard",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "clip",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:SetClipboard"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "time",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:CurrentTime"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "forevr",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"instruction:Forever"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "contains",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListContains"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "item",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"operator:ListItem",
+"operator:ListItemNumber",
+"operator:ListItemExists",
+"instruction:ReplaceItemOfList",
+"operator:StructuredListItem"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "pressed",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "note",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [
+"operator:Not"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "pack",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": [
+"g"
+]
+},
+{
+"query": "greeting",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"variables:@variables"
+],
+"variables": [
+"my greeting"
+],
+"definitions": [],
+"packs": [
+"Greetings"
+]
+},
+{
+"query": "é",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "tap ms",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "ms",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "x y",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "focus",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "colour",
+"searching": true,
+"near": true,
+"noResults": true,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "delete all",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:DeleteAllOfList"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "reverse",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:ReverseList"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "insert",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:InsertIntoList"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "shift",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [
+"instruction:ShiftList"
+],
+"variables": [],
+"definitions": [],
+"packs": []
+},
+{
+"query": "jump",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [
+"d1"
+],
+"packs": []
+},
+{
+"query": "cmmunity",
+"searching": true,
+"near": true,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": [
+"community"
+]
+},
+{
+"query": "blocks",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [],
+"packs": [
+"community"
+]
+},
+{
+"query": "sum",
+"searching": true,
+"near": false,
+"noResults": false,
+"items": [],
+"variables": [],
+"definitions": [
+"d2"
+],
+"packs": []
+}
+],
+"document": {
+"config": {
+"instructionTypes": [
+"Wait",
+"SetClipboard",
+"SetVariable",
+"ChangeVariable",
+"Key",
+"If",
+"IfElse",
+"Repeat",
+"Forever",
+"While",
+"EscapeLoop",
+"ContinueLoop",
+"Start",
+"Say"
+],
+"listInstructionTypes": [
+"AddToList",
+"DeleteOfList",
+"DeleteAllOfList",
+"InsertIntoList",
+"ReplaceItemOfList",
+"ReverseList",
+"ShiftList"
+],
+"variables": [
+"score",
+"my greeting"
+],
+"extraCategories": {
+"SetClipboard": "system"
+},
+"appCategories": [
+{
+"id": "input",
+"name": "Input",
+"icon": "keyboard",
+"after": "events"
+},
+{
+"id": "system",
+"name": "System",
+"icon": "settings"
+}
+],
+"blockLibraryEnabled": true,
+"blockDefinitions": [
+{
+"id": "d1",
+"pieces": [
+{
+"kind": "Label",
+"text": "jump"
+},
+{
+"kind": "Input",
+"name": "height"
+}
+],
+"shape": "Stack"
+},
+{
+"id": "d2",
+"pieces": [
+{
+"kind": "Label",
+"text": "sum of"
+},
+{
+"kind": "Input",
+"name": "list"
+}
+],
+"shape": "ReturnsValue"
+},
+{
+"id": "d3",
+"read_only": true,
+"pack_name": "Greetings",
+"pieces": [
+{
+"kind": "Label",
+"text": "greet"
+}
+]
+},
+{
+"id": "d4",
+"read_only": true,
+"pieces": [
+{
+"kind": "Label",
+"text": "wave"
+}
+]
+},
+{
+"id": "d5",
+"read_only": true,
+"packs": [
+{
+"id": "zz",
+"name": "animals"
+},
+{
+"id": "g",
+"name": "Hello pack"
+}
+],
+"pieces": [
+{
+"kind": "Label",
+"text": "bark"
+}
+]
+}
+]
+},
+"queries": [
+"",
+"set",
+"var",
+"say",
+"repaet",
+"chnage",
+"lenght",
+"xyzzy",
+"if",
+"if then",
+"else",
+"list",
+"join",
+"rnd",
+"random",
+"eq",
+"wait",
+"  wait  ",
+"upper",
+"abs",
+"sqrt",
+"score",
+"Score",
+"my",
+"dict",
+"record",
+"keyboard",
+"clip",
+"time",
+"forevr",
+"contains",
+"item",
+"pressed",
+"note",
+"pack",
+"greeting",
+"é",
+"tap ms",
+"ms",
+"x y",
+"focus",
+"colour",
+"delete all",
+"reverse",
+"insert",
+"shift",
+"jump",
+"cmmunity",
+"blocks",
+"sum"
+],
+"rows": {
+"Tap": {
+"icon": "mouse-pointer",
+"head": [
+{
+"kind": "label",
+"text": "click"
+},
+{
+"kind": "dropdown",
+"key": "button",
+"options": [
+{
+"value": "Left",
+"label": "left"
+},
+{
+"value": "Right",
+"label": "right button"
+}
+]
+},
+{
+"kind": "text",
+"key": "target",
+"placeholder": "anywhere"
+},
+{
+"kind": "button",
+"action": "pick",
+"icon": "crosshair",
+"text": "Pick"
+}
+]
+},
+"Note": {
+"icon": "sticky-note",
+"head": [
+{
+"kind": "label",
+"text": "note"
+},
+{
+"kind": "text",
+"key": "note",
+"minWidth": 40,
+"maxWidth": 120
+},
+{
+"kind": "button",
+"action": "info",
+"icon": "info"
+}
+]
+},
+"Move": {
+"icon": "move",
+"head": [
+{
+"kind": "label",
+"text": "move"
+},
+{
+"kind": "value",
+"field": "MoveX",
+"key": "x"
+},
+{
+"kind": "components"
+},
+{
+"kind": "label",
+"text": "now"
+}
+],
+"components": [
+{
+"key": "speed",
+"label": "speed",
+"icon": "gauge",
+"pieces": [
+{
+"kind": "label",
+"text": "at speed"
+},
+{
+"kind": "value",
+"field": "MoveSpeed",
+"key": "speed"
+}
+]
+},
+{
+"key": "ease",
+"label": "ease",
+"pieces": [
+{
+"kind": "label",
+"text": "eased"
+}
+]
+}
+]
+},
+"Press": {
+"icon": "keyboard",
+"head": [
+{
+"kind": "label",
+"text": "press"
+},
+{
+"kind": "value",
+"field": "PressKey",
+"key": "key",
+"keyCapture": true
+}
+]
+},
+"Focus": {
+"icon": "app-window",
+"head": [
+{
+"kind": "label",
+"text": "focus"
+},
+{
+"kind": "value",
+"field": "FocusApp",
+"key": "app",
+"pickAction": "app"
+},
+{
+"kind": "value",
+"field": "FocusMode",
+"key": "mode",
+"options": [
+{
+"value": "a",
+"label": "Alpha"
+},
+{
+"value": "b",
+"label": "Beta"
+}
+],
+"placeholder": "mode"
+}
+]
+},
+"Type": {
+"icon": "type",
+"head": [
+{
+"kind": "label",
+"text": "type"
+},
+{
+"kind": "value",
+"field": "TypeText",
+"key": "text",
+"box": true,
+"boxLabel": "text"
+},
+{
+"kind": "value",
+"field": "TypeNote",
+"key": "note",
+"box": true
+}
+]
+},
+"Say": {
+"icon": "message-square",
+"head": [
+{
+"kind": "label",
+"text": "say"
+},
+{
+"kind": "value",
+"field": "SayText",
+"key": "text"
+}
+]
+}
+},
+"operators": {}
+}
+}
