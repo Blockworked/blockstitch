@@ -12,4 +12,4 @@ print("module " + m["uri"])
 for f in m["files"]:
     print(("singleton " if f in m["singletons"] else "") + f"{f[:-4]} {m['version']} {f}")
 PY
-QML_XHR_ALLOW_FILE_READ=1 QML_DISABLE_DISK_CACHE=1 exec "${QML:-qml6}" -I "$temp" "$root/tests/parity/Scene.qml" -- "$@"
+QML_XHR_ALLOW_FILE_READ=1 QML_DISABLE_DISK_CACHE=1 exec "${QML:-qml6}" -I "$temp" "$root/tests/parity/${SCENE:-Scene.qml}" -- "$@"

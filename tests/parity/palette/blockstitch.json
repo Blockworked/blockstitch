@@ -1,0 +1,361 @@
+{
+ "config": {
+  "instructionTypes": [
+   "Wait",
+   "SetClipboard",
+   "SetVariable",
+   "ChangeVariable",
+   "Key",
+   "If",
+   "IfElse",
+   "Repeat",
+   "Forever",
+   "While",
+   "EscapeLoop",
+   "ContinueLoop",
+   "Start",
+   "Say"
+  ],
+  "listInstructionTypes": [
+   "AddToList",
+   "DeleteOfList",
+   "DeleteAllOfList",
+   "InsertIntoList",
+   "ReplaceItemOfList",
+   "ReverseList",
+   "ShiftList"
+  ],
+  "variables": [
+   "score",
+   "my greeting"
+  ],
+  "extraCategories": {
+   "SetClipboard": "system"
+  },
+  "appCategories": [
+   {
+    "id": "input",
+    "name": "Input",
+    "icon": "keyboard",
+    "after": "events"
+   },
+   {
+    "id": "system",
+    "name": "System",
+    "icon": "settings"
+   }
+  ],
+  "blockLibraryEnabled": true,
+  "blockDefinitions": [
+   {
+    "id": "d1",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "jump"
+     },
+     {
+      "kind": "Input",
+      "name": "height"
+     }
+    ],
+    "shape": "Stack"
+   },
+   {
+    "id": "d2",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "sum of"
+     },
+     {
+      "kind": "Input",
+      "name": "list"
+     }
+    ],
+    "shape": "ReturnsValue"
+   },
+   {
+    "id": "d3",
+    "read_only": true,
+    "pack_name": "Greetings",
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "greet"
+     }
+    ]
+   },
+   {
+    "id": "d4",
+    "read_only": true,
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "wave"
+     }
+    ]
+   },
+   {
+    "id": "d5",
+    "read_only": true,
+    "packs": [
+     {
+      "id": "zz",
+      "name": "animals"
+     },
+     {
+      "id": "g",
+      "name": "Hello pack"
+     }
+    ],
+    "pieces": [
+     {
+      "kind": "Label",
+      "text": "bark"
+     }
+    ]
+   }
+  ]
+ },
+ "queries": [
+  "",
+  "set",
+  "var",
+  "say",
+  "repaet",
+  "chnage",
+  "lenght",
+  "xyzzy",
+  "if",
+  "if then",
+  "else",
+  "list",
+  "join",
+  "rnd",
+  "random",
+  "eq",
+  "wait",
+  "  wait  ",
+  "upper",
+  "abs",
+  "sqrt",
+  "score",
+  "Score",
+  "my",
+  "dict",
+  "record",
+  "keyboard",
+  "clip",
+  "time",
+  "forevr",
+  "contains",
+  "item",
+  "pressed",
+  "note",
+  "pack",
+  "greeting",
+  "\u00e9",
+  "tap ms",
+  "ms",
+  "x y",
+  "focus",
+  "colour",
+  "delete all",
+  "reverse",
+  "insert",
+  "shift",
+  "jump",
+  "cmmunity",
+  "blocks",
+  "sum"
+ ],
+ "rows": {
+  "Tap": {
+   "icon": "mouse-pointer",
+   "head": [
+    {
+     "kind": "label",
+     "text": "click"
+    },
+    {
+     "kind": "dropdown",
+     "key": "button",
+     "options": [
+      {
+       "value": "Left",
+       "label": "left"
+      },
+      {
+       "value": "Right",
+       "label": "right button"
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "key": "target",
+     "placeholder": "anywhere"
+    },
+    {
+     "kind": "button",
+     "action": "pick",
+     "icon": "crosshair",
+     "text": "Pick"
+    }
+   ]
+  },
+  "Note": {
+   "icon": "sticky-note",
+   "head": [
+    {
+     "kind": "label",
+     "text": "note"
+    },
+    {
+     "kind": "text",
+     "key": "note",
+     "minWidth": 40,
+     "maxWidth": 120
+    },
+    {
+     "kind": "button",
+     "action": "info",
+     "icon": "info"
+    }
+   ]
+  },
+  "Move": {
+   "icon": "move",
+   "head": [
+    {
+     "kind": "label",
+     "text": "move"
+    },
+    {
+     "kind": "value",
+     "field": "MoveX",
+     "key": "x"
+    },
+    {
+     "kind": "components"
+    },
+    {
+     "kind": "label",
+     "text": "now"
+    }
+   ],
+   "components": [
+    {
+     "key": "speed",
+     "label": "speed",
+     "icon": "gauge",
+     "pieces": [
+      {
+       "kind": "label",
+       "text": "at speed"
+      },
+      {
+       "kind": "value",
+       "field": "MoveSpeed",
+       "key": "speed"
+      }
+     ]
+    },
+    {
+     "key": "ease",
+     "label": "ease",
+     "pieces": [
+      {
+       "kind": "label",
+       "text": "eased"
+      }
+     ]
+    }
+   ]
+  },
+  "Press": {
+   "icon": "keyboard",
+   "head": [
+    {
+     "kind": "label",
+     "text": "press"
+    },
+    {
+     "kind": "value",
+     "field": "PressKey",
+     "key": "key",
+     "keyCapture": true
+    }
+   ]
+  },
+  "Focus": {
+   "icon": "app-window",
+   "head": [
+    {
+     "kind": "label",
+     "text": "focus"
+    },
+    {
+     "kind": "value",
+     "field": "FocusApp",
+     "key": "app",
+     "pickAction": "app"
+    },
+    {
+     "kind": "value",
+     "field": "FocusMode",
+     "key": "mode",
+     "options": [
+      {
+       "value": "a",
+       "label": "Alpha"
+      },
+      {
+       "value": "b",
+       "label": "Beta"
+      }
+     ],
+     "placeholder": "mode"
+    }
+   ]
+  },
+  "Type": {
+   "icon": "type",
+   "head": [
+    {
+     "kind": "label",
+     "text": "type"
+    },
+    {
+     "kind": "value",
+     "field": "TypeText",
+     "key": "text",
+     "box": true,
+     "boxLabel": "text"
+    },
+    {
+     "kind": "value",
+     "field": "TypeNote",
+     "key": "note",
+     "box": true
+    }
+   ]
+  },
+  "Say": {
+   "icon": "message-square",
+   "head": [
+    {
+     "kind": "label",
+     "text": "say"
+    },
+    {
+     "kind": "value",
+     "field": "SayText",
+     "key": "text"
+    }
+   ]
+  }
+ },
+ "operators": {}
+}
