@@ -1,0 +1,10 @@
+[
+ {"name": "list", "lists": [{"name": "inventory", "editor_visible": true, "items": [{"kind": "Text", "value": "sword"}, {"kind": "Number", "value": 3}, {"kind": "Text", "value": ""}, {"kind": "Text", "value": "a rather long item that runs past the field"}]}]},
+ {"name": "list empty", "lists": [{"name": "empty", "editor_visible": true, "editor_x": 500, "editor_y": 300, "items": []}]},
+ {"name": "list tall", "lists": [{"name": "scores with a name long enough to elide in the header", "editor_visible": true, "editor_x": 120, "editor_y": 20, "items": [{"kind": "Number", "value": 1}, {"kind": "Number", "value": 2}, {"kind": "Number", "value": 3}, {"kind": "Number", "value": 4}, {"kind": "Number", "value": 5}, {"kind": "Number", "value": 6}, {"kind": "Number", "value": 7}, {"kind": "Number", "value": 8}, {"kind": "Number", "value": 9}, {"kind": "Number", "value": 10}, {"kind": "Number", "value": 11}, {"kind": "Number", "value": 12}]}]},
+ {"name": "list clamped", "lists": [{"name": "edge", "editor_visible": true, "editor_x": 880, "editor_y": 520, "items": [{"kind": "Text", "value": "one"}]}]},
+ {"name": "list hidden", "lists": [{"name": "hidden", "editor_visible": false, "items": [{"kind": "Text", "value": "one"}]}]},
+ {"name": "dict", "dicts": [{"name": "player", "editor_visible": true, "editor_x": 400, "editor_y": 60, "entries": [{"key": "name", "value": {"kind": "Text", "value": "Ada"}}, {"key": "age", "value": {"kind": "Number", "value": 36}}, {"key": "", "value": {"kind": "Text", "value": ""}}]}]},
+ {"name": "dict empty", "dicts": [{"name": "nothing", "editor_visible": true, "entries": []}]},
+ {"name": "both light", "mode": "light", "lists": [{"name": "inventory", "editor_visible": true, "items": [{"kind": "Text", "value": "sword"}, {"kind": "Number", "value": 3.5}]}], "dicts": [{"name": "player", "editor_visible": true, "editor_x": 420, "editor_y": 120, "entries": [{"key": "hp", "value": {"kind": "Number", "value": 10}}]}]}
+]

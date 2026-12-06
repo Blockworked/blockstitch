@@ -213,6 +213,10 @@ pub enum ControlEvent {
     Open,
     /// A text field's new text.
     Edited(String),
+    /// Return or Enter in a text field.
+    Accepted,
+    /// A text field lost the keyboard (Qt's `editingFinished` on focus out).
+    EditingFinished,
     /// A right click on a text field, at this window point: the host shows
     /// its text menu (blockstitch's `textMenu`) there.
     ContextMenu(f64, f64),
@@ -323,6 +327,7 @@ impl StitchControl {
                 f.commit_preedit();
                 let c = f.edit.cursor();
                 f.edit.move_cursor(c, false);
+                cx.emit(ControlEvent::EditingFinished);
             }
             cx.notify();
         });
@@ -695,6 +700,10 @@ impl StitchControl {
         cx: &mut Context<Self>,
     ) -> bool {
         let f = self.field.as_mut().expect("a field has state");
+        if ev.keystroke.key == "enter" && f.preedit.is_none() {
+            cx.emit(ControlEvent::Accepted);
+            return true;
+        }
         if !f.key(ev, cx) {
             return false;
         }

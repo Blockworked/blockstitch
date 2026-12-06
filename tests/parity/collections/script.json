@@ -1,0 +1,1889 @@
+{
+ "gestures": [
+  {
+   "name": "list header drag",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "drag",
+     150,
+     58,
+     350,
+     258
+    ]
+   ]
+  },
+  {
+   "name": "list header drag clamped",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "drag",
+     150,
+     58,
+     1000,
+     700
+    ]
+   ]
+  },
+  {
+   "name": "list header drag short",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "drag",
+     150,
+     58,
+     154,
+     60
+    ]
+   ]
+  },
+  {
+   "name": "list header drag past threshold",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "drag",
+     150,
+     58,
+     165,
+     58
+    ]
+   ]
+  },
+  {
+   "name": "list close",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     312,
+     58
+    ]
+   ]
+  },
+  {
+   "name": "list trash",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     312,
+     144
+    ]
+   ]
+  },
+  {
+   "name": "list add",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     95,
+     277
+    ]
+   ]
+  },
+  {
+   "name": "list edit then away",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     107
+    ],
+    [
+     "key",
+     "selectAll"
+    ],
+    [
+     "type",
+     "shield"
+    ],
+    [
+     "click",
+     450,
+     540
+    ]
+   ]
+  },
+  {
+   "name": "list edit number then return",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     147
+    ],
+    [
+     "key",
+     "selectAll"
+    ],
+    [
+     "type",
+     "42"
+    ],
+    [
+     "key",
+     "Return"
+    ]
+   ]
+  },
+  {
+   "name": "list type into empty then return",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     187
+    ],
+    [
+     "type",
+     "x"
+    ],
+    [
+     "key",
+     "Return"
+    ]
+   ]
+  },
+  {
+   "name": "list spaces stay text",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     107
+    ],
+    [
+     "key",
+     "selectAll"
+    ],
+    [
+     "type",
+     "  "
+    ],
+    [
+     "click",
+     450,
+     540
+    ]
+   ]
+  },
+  {
+   "name": "list typed then add",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     107
+    ],
+    [
+     "key",
+     "End"
+    ],
+    [
+     "type",
+     "abc"
+    ],
+    [
+     "click",
+     95,
+     277
+    ]
+   ]
+  },
+  {
+   "name": "list focus no change",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     107
+    ],
+    [
+     "click",
+     450,
+     540
+    ]
+   ]
+  },
+  {
+   "name": "list number appended",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     147
+    ],
+    [
+     "key",
+     "End"
+    ],
+    [
+     "type",
+     "0"
+    ],
+    [
+     "key",
+     "Return"
+    ]
+   ]
+  },
+  {
+   "name": "list edit then trash",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     150,
+     107
+    ],
+    [
+     "key",
+     "End"
+    ],
+    [
+     "type",
+     "!"
+    ],
+    [
+     "click",
+     312,
+     184
+    ]
+   ]
+  },
+  {
+   "name": "dict key then return",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     470,
+     131
+    ],
+    [
+     "key",
+     "selectAll"
+    ],
+    [
+     "type",
+     "title"
+    ],
+    [
+     "key",
+     "Return"
+    ]
+   ]
+  },
+  {
+   "name": "dict value then away",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     640,
+     171
+    ],
+    [
+     "key",
+     "selectAll"
+    ],
+    [
+     "type",
+     "3.5"
+    ],
+    [
+     "click",
+     450,
+     540
+    ]
+   ]
+  },
+  {
+   "name": "dict empty key then away",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     470,
+     211
+    ],
+    [
+     "type",
+     "k"
+    ],
+    [
+     "click",
+     450,
+     540
+    ]
+   ]
+  },
+  {
+   "name": "dict trash",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     736,
+     128
+    ]
+   ]
+  },
+  {
+   "name": "dict add",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     460,
+     261
+    ]
+   ]
+  },
+  {
+   "name": "dict close",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     736,
+     82
+    ]
+   ]
+  },
+  {
+   "name": "dict header drag",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "drag",
+     500,
+     82,
+     300,
+     300
+    ]
+   ]
+  },
+  {
+   "name": "dict value typed then add",
+   "lists": [
+    {
+     "name": "inventory",
+     "editor_visible": true,
+     "items": [
+      {
+       "kind": "Text",
+       "value": "sword"
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Text",
+       "value": ""
+      },
+      {
+       "kind": "Text",
+       "value": "a rather long item that runs past the field"
+      }
+     ]
+    }
+   ],
+   "dicts": [
+    {
+     "name": "player",
+     "editor_visible": true,
+     "editor_x": 400,
+     "editor_y": 60,
+     "entries": [
+      {
+       "key": "name",
+       "value": {
+        "kind": "Text",
+        "value": "Ada"
+       }
+      },
+      {
+       "key": "age",
+       "value": {
+        "kind": "Number",
+        "value": 36
+       }
+      },
+      {
+       "key": "",
+       "value": {
+        "kind": "Text",
+        "value": ""
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "click",
+     640,
+     131
+    ],
+    [
+     "key",
+     "End"
+    ],
+    [
+     "type",
+     "!"
+    ],
+    [
+     "click",
+     460,
+     261
+    ]
+   ]
+  },
+  {
+   "name": "tall wheel then trash",
+   "lists": [
+    {
+     "name": "scores",
+     "editor_visible": true,
+     "editor_x": 120,
+     "editor_y": 20,
+     "items": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Number",
+       "value": 2
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Number",
+       "value": 4
+      },
+      {
+       "kind": "Number",
+       "value": 5
+      },
+      {
+       "kind": "Number",
+       "value": 6
+      },
+      {
+       "kind": "Number",
+       "value": 7
+      },
+      {
+       "kind": "Number",
+       "value": 8
+      },
+      {
+       "kind": "Number",
+       "value": 9
+      },
+      {
+       "kind": "Number",
+       "value": 10
+      },
+      {
+       "kind": "Number",
+       "value": 11
+      },
+      {
+       "kind": "Number",
+       "value": 12
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "wheel",
+     270,
+     200,
+     -120
+    ],
+    [
+     "wait",
+     1500
+    ],
+    [
+     "click",
+     388,
+     300
+    ]
+   ]
+  },
+  {
+   "name": "tall wheel twice then trash",
+   "lists": [
+    {
+     "name": "scores",
+     "editor_visible": true,
+     "editor_x": 120,
+     "editor_y": 20,
+     "items": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Number",
+       "value": 2
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Number",
+       "value": 4
+      },
+      {
+       "kind": "Number",
+       "value": 5
+      },
+      {
+       "kind": "Number",
+       "value": 6
+      },
+      {
+       "kind": "Number",
+       "value": 7
+      },
+      {
+       "kind": "Number",
+       "value": 8
+      },
+      {
+       "kind": "Number",
+       "value": 9
+      },
+      {
+       "kind": "Number",
+       "value": 10
+      },
+      {
+       "kind": "Number",
+       "value": 11
+      },
+      {
+       "kind": "Number",
+       "value": 12
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "wheel",
+     270,
+     200,
+     -120
+    ],
+    [
+     "wait",
+     1500
+    ],
+    [
+     "wheel",
+     270,
+     200,
+     -120
+    ],
+    [
+     "wait",
+     1500
+    ],
+    [
+     "click",
+     388,
+     350
+    ]
+   ]
+  },
+  {
+   "name": "tall wheel far then trash",
+   "lists": [
+    {
+     "name": "scores",
+     "editor_visible": true,
+     "editor_x": 120,
+     "editor_y": 20,
+     "items": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Number",
+       "value": 2
+      },
+      {
+       "kind": "Number",
+       "value": 3
+      },
+      {
+       "kind": "Number",
+       "value": 4
+      },
+      {
+       "kind": "Number",
+       "value": 5
+      },
+      {
+       "kind": "Number",
+       "value": 6
+      },
+      {
+       "kind": "Number",
+       "value": 7
+      },
+      {
+       "kind": "Number",
+       "value": 8
+      },
+      {
+       "kind": "Number",
+       "value": 9
+      },
+      {
+       "kind": "Number",
+       "value": 10
+      },
+      {
+       "kind": "Number",
+       "value": 11
+      },
+      {
+       "kind": "Number",
+       "value": 12
+      }
+     ]
+    }
+   ],
+   "steps": [
+    [
+     "wheel",
+     270,
+     200,
+     -1200
+    ],
+    [
+     "wait",
+     1500
+    ],
+    [
+     "click",
+     388,
+     350
+    ]
+   ]
+  }
+ ]
+}

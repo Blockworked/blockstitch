@@ -1,0 +1,880 @@
+[
+ {
+  "name": "list header drag",
+  "log": [
+   {
+    "kind": "listEditorStateChanged",
+    "name": "inventory",
+    "visible": true,
+    "x": 211,
+    "y": 211
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list header drag clamped",
+  "log": [
+   {
+    "kind": "listEditorStateChanged",
+    "name": "inventory",
+    "visible": true,
+    "x": 600,
+    "y": 296
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list header drag short",
+  "log": [],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list header drag past threshold",
+  "log": [
+   {
+    "kind": "listEditorStateChanged",
+    "name": "inventory",
+    "visible": true,
+    "x": 40,
+    "y": 36
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list close",
+  "log": [
+   {
+    "kind": "listEditorStateChanged",
+    "name": "inventory",
+    "visible": false,
+    "x": 36,
+    "y": 36
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list trash",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list add",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list edit then away",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "shield"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list edit number then return",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Number",
+      "value": 42
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list type into empty then return",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": "x"
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list spaces stay text",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "  "
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list typed then add",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "swordabc"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   },
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "swordabc"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list focus no change",
+  "log": [],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list number appended",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Number",
+      "value": 30
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "list edit then trash",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword!"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": ""
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   },
+   {
+    "kind": "listItemsEdited",
+    "name": "inventory",
+    "items": [
+     {
+      "kind": "Text",
+      "value": "sword"
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Text",
+      "value": "a rather long item that runs past the field"
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict key then return",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "title",
+      "value": {
+       "kind": "Text",
+       "value": "Ada"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict value then away",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "name",
+      "value": {
+       "kind": "Text",
+       "value": "Ada"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 3.5
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict empty key then away",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "name",
+      "value": {
+       "kind": "Text",
+       "value": "Ada"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "k",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict trash",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict add",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "name",
+      "value": {
+       "kind": "Text",
+       "value": "Ada"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict close",
+  "log": [
+   {
+    "kind": "dictEditorStateChanged",
+    "name": "player",
+    "visible": false,
+    "x": 400,
+    "y": 60
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict header drag",
+  "log": [
+   {
+    "kind": "dictEditorStateChanged",
+    "name": "player",
+    "visible": true,
+    "x": 225,
+    "y": 251
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "dict value typed then add",
+  "log": [
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "name",
+      "value": {
+       "kind": "Text",
+       "value": "Ada!"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   },
+   {
+    "kind": "dictEntriesEdited",
+    "name": "player",
+    "entries": [
+     {
+      "key": "name",
+      "value": {
+       "kind": "Text",
+       "value": "Ada!"
+      }
+     },
+     {
+      "key": "age",
+      "value": {
+       "kind": "Number",
+       "value": 36
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     },
+     {
+      "key": "",
+      "value": {
+       "kind": "Text",
+       "value": ""
+      }
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   0,
+   0
+  ]
+ },
+ {
+  "name": "tall wheel then trash",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "scores",
+    "items": [
+     {
+      "kind": "Number",
+      "value": 1
+     },
+     {
+      "kind": "Number",
+      "value": 2
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Number",
+      "value": 4
+     },
+     {
+      "kind": "Number",
+      "value": 5
+     },
+     {
+      "kind": "Number",
+      "value": 6
+     },
+     {
+      "kind": "Number",
+      "value": 7
+     },
+     {
+      "kind": "Number",
+      "value": 9
+     },
+     {
+      "kind": "Number",
+      "value": 10
+     },
+     {
+      "kind": "Number",
+      "value": 11
+     },
+     {
+      "kind": "Number",
+      "value": 12
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   72
+  ]
+ },
+ {
+  "name": "tall wheel twice then trash",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "scores",
+    "items": [
+     {
+      "kind": "Number",
+      "value": 1
+     },
+     {
+      "kind": "Number",
+      "value": 2
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Number",
+      "value": 4
+     },
+     {
+      "kind": "Number",
+      "value": 5
+     },
+     {
+      "kind": "Number",
+      "value": 6
+     },
+     {
+      "kind": "Number",
+      "value": 7
+     },
+     {
+      "kind": "Number",
+      "value": 8
+     },
+     {
+      "kind": "Number",
+      "value": 9
+     },
+     {
+      "kind": "Number",
+      "value": 10
+     },
+     {
+      "kind": "Number",
+      "value": 12
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   144
+  ]
+ },
+ {
+  "name": "tall wheel far then trash",
+  "log": [
+   {
+    "kind": "listItemsEdited",
+    "name": "scores",
+    "items": [
+     {
+      "kind": "Number",
+      "value": 1
+     },
+     {
+      "kind": "Number",
+      "value": 2
+     },
+     {
+      "kind": "Number",
+      "value": 3
+     },
+     {
+      "kind": "Number",
+      "value": 4
+     },
+     {
+      "kind": "Number",
+      "value": 5
+     },
+     {
+      "kind": "Number",
+      "value": 6
+     },
+     {
+      "kind": "Number",
+      "value": 7
+     },
+     {
+      "kind": "Number",
+      "value": 8
+     },
+     {
+      "kind": "Number",
+      "value": 9
+     },
+     {
+      "kind": "Number",
+      "value": 10
+     },
+     {
+      "kind": "Number",
+      "value": 11
+     }
+    ]
+   }
+  ],
+  "scrolls": [
+   184
+  ]
+ }
+]

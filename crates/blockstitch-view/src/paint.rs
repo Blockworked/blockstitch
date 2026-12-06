@@ -39,7 +39,7 @@ pub fn theme(name: &str, dark: bool) -> &'static str {
 const CLEAR: &str = "#00000000";
 
 impl Painter<'_> {
-    pub(crate) fn c(&self, name: &str) -> String {
+    pub fn c(&self, name: &str) -> String {
         theme(name, self.dark).into()
     }
     fn tone(&self, t: &Tone) -> String {

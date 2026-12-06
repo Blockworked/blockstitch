@@ -15,6 +15,7 @@ use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::load_fonts;
 use blockstitch_gpui::popups::Pointer;
+use blockstitch_view::collections::CollectionEdit;
 use blockstitch_view::comments::NoteEdit;
 use blockstitch_view::drag::{self, Edit};
 use blockstitch_view::measure::{Measured, Table};
@@ -141,6 +142,17 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::Collection(edit) => {
+                            println!("PARITY-COLLECTION {}", serde_json::to_string(edit).unwrap());
+                            let edit = edit.clone();
+                            canvas.update(cx, |c, cx| {
+                                let mut doc = c.document().clone();
+                                apply_collection(&mut doc, edit);
+                                c.set_document(doc);
+                                cx.notify();
+                            });
+                            return;
+                        }
                         CanvasEvent::Note(edit) => {
                             println!("PARITY-NOTE {}", serde_json::to_string(edit).unwrap());
                             let edit = edit.clone();
@@ -285,4 +297,40 @@ fn main() -> anyhow::Result<()> {
         cx.activate(true);
     });
     Ok(())
+}
+
+/// A host's side of a card's edit.
+fn apply_collection(doc: &mut Document, edit: CollectionEdit) {
+    match edit {
+        CollectionEdit::ListItemsEdited { name, items } => {
+            if let Some(l) = doc.list_editors.iter_mut().find(|l| l.name == name) {
+                l.items = items;
+            }
+        }
+        CollectionEdit::DictEntriesEdited { name, entries } => {
+            if let Some(d) = doc.dict_editors.iter_mut().find(|d| d.name == name) {
+                d.entries = entries;
+            }
+        }
+        CollectionEdit::ListEditorStateChanged {
+            name,
+            visible,
+            x,
+            y,
+        } => {
+            if let Some(l) = doc.list_editors.iter_mut().find(|l| l.name == name) {
+                (l.editor_visible, l.editor_x, l.editor_y) = (visible, Some(x), Some(y));
+            }
+        }
+        CollectionEdit::DictEditorStateChanged {
+            name,
+            visible,
+            x,
+            y,
+        } => {
+            if let Some(d) = doc.dict_editors.iter_mut().find(|d| d.name == name) {
+                (d.editor_visible, d.editor_x, d.editor_y) = (visible, Some(x), Some(y));
+            }
+        }
+    }
 }

@@ -206,6 +206,8 @@ pub struct Field {
     pub part_style: bool,
     /// `rightPadding`, when not the 10 px default.
     pub right_padding: Option<f64>,
+    /// The text's color, when not the theme's.
+    pub color: Option<String>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -696,7 +698,8 @@ impl Painter<'_> {
         let line = self.line(FIELD_TEXT, NORMAL);
         let ascent = self.font(FIELD_TEXT, NORMAL).ascent;
         if !f.text.is_empty() {
-            let mut t = self.label("", FIELD_TEXT, (x, y, w, h), self.c("text"), 1.0);
+            let color = f.color.clone().unwrap_or_else(|| self.c("text"));
+            let mut t = self.label("", FIELD_TEXT, (x, y, w, h), color, 1.0);
             t.text = f.text.clone();
             t.left_padding = 10.0;
             t.baseline = 5.0 + (h - 10.0 - line) / 2.0 + ascent;

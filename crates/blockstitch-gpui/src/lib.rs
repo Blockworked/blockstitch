@@ -5,6 +5,7 @@
 //! compared pixel for pixel before any layout is ported.
 
 pub mod canvas;
+pub mod collections;
 pub mod controls;
 pub mod editor;
 pub mod palette;
