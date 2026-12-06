@@ -134,3 +134,56 @@ fn field_composes_with_an_input_method(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-z");
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "ab");
 }
+
+#[gpui::test]
+fn combo_list_opens_and_picks(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "combo", "props": {"model": ["a", "b", "c"]}}),
+    );
+    let seen = events(&view, cx);
+    // Space opens the list lit at the current row; arrows move the light.
+    cx.simulate_keystrokes("space");
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("space").unwrap(),
+    });
+    cx.simulate_keystrokes("down down enter");
+    assert_eq!(
+        *seen.borrow(),
+        [ControlEvent::Open, ControlEvent::Selected(2)]
+    );
+    // Escape closes without choosing.
+    view.update(cx, |v, cx| v.open_list(cx));
+    cx.simulate_keystrokes("up escape down");
+    let Control::Combo(c) = &view.read_with(cx, |v, _| v.control.clone()) else {
+        panic!()
+    };
+    assert_eq!(
+        c.current_index, 2,
+        "down after escape is ignored at the end"
+    );
+}
+
+#[gpui::test]
+fn menu_skips_disabled_rows(cx: &mut TestAppContext) {
+    use blockstitch_gpui::popups::{MenuEvent, StitchMenu};
+    use blockstitch_view::popups::MenuItem;
+    let items: Vec<MenuItem> = serde_json::from_value(serde_json::json!([
+        {"text": "Copy"}, {"text": "Paste", "enabled": false}, {"text": "Rename"}
+    ]))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        StitchMenu::new(kit, items, point(px(10.0), px(10.0)), window, cx)
+    });
+    let seen = Rc::new(std::cell::RefCell::new(vec![]));
+    let s = seen.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&view, move |_, ev: &MenuEvent, _| {
+            s.borrow_mut().push(ev.clone())
+        })
+        .detach();
+    });
+    cx.simulate_keystrokes("down down enter");
+    assert_eq!(*seen.borrow(), [MenuEvent::Triggered(2), MenuEvent::Closed]);
+}

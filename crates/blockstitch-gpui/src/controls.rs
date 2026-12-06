@@ -12,16 +12,18 @@ use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::icons::Icons;
 use blockstitch_view::measure::{NORMAL, Table, TextMeasure};
 use blockstitch_view::paint::{FontMetrics, Painter, theme};
+use blockstitch_view::popups::COMBO_ROW;
 use blockstitch_view::scene::Item;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementInputHandler,
     EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font, FontFeatures, FontStyle,
     FontWeight, HitboxBehavior, KeyDownEvent, KeyUpEvent, LineLayout, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString, Subscription, Task,
-    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WindowTextSystem, canvas, div,
-    fill, point, prelude::*, px, size,
+    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WindowTextSystem, canvas, deferred,
+    div, fill, point, prelude::*, px, size,
 };
 
+use crate::popups::{Pointer, surface};
 use crate::{FONT_FAMILY, color, paint_list};
 
 const FIELD_TEXT: f64 = 13.0;
@@ -264,6 +266,8 @@ pub struct StitchControl {
     field: Option<FieldState>,
     /// A spec that says `down` (a pressed look held for a test or a menu).
     held_down: bool,
+    /// A combo box's open list, and its lit row.
+    list: Option<Option<usize>>,
     _blink: Option<Task<()>>,
     _blur: Subscription,
 }
@@ -345,6 +349,7 @@ impl StitchControl {
         });
         let held_down = state_mut(&mut control.clone()).down;
         StitchControl {
+            list: None,
             held_down,
             kit,
             control,
@@ -378,7 +383,75 @@ impl StitchControl {
         if let (Control::Field(f), Some(s)) = (&mut c, &self.field) {
             f.text = s.display();
         }
+        if let Control::Combo(c) = &mut c {
+            c.open = self.list.is_some();
+        }
         c
+    }
+
+    /// Shows a combo box's list, lit at its current row, as opening does.
+    pub fn open_list(&mut self, cx: &mut Context<Self>) {
+        if let Control::Combo(c) = &self.control {
+            self.list = Some(Some(c.current_index));
+            cx.emit(ControlEvent::Open);
+            cx.notify();
+        }
+    }
+
+    pub fn close_list(&mut self, cx: &mut Context<Self>) {
+        if self.list.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    fn choose(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Control::Combo(c) = &mut self.control
+            && i < c.model.len()
+        {
+            if c.current_index != i {
+                c.current_index = i;
+                cx.emit(ControlEvent::Selected(i));
+            }
+            self.close_list(cx);
+        }
+    }
+
+    fn list_pointer(&mut self, p: &Pointer, cx: &mut Context<Self>) {
+        let rows = match &self.control {
+            Control::Combo(c) => c.model.len(),
+            _ => return,
+        };
+        let row = |y: f64| {
+            let i = ((y - 4.0) / COMBO_ROW).floor();
+            (i >= 0.0 && (i as usize) < rows).then_some(i as usize)
+        };
+        match *p {
+            Pointer::Move { at, inside: true } => {
+                if let Some(i) = row(at.1)
+                    && self.list != Some(Some(i))
+                {
+                    self.list = Some(Some(i));
+                    cx.notify();
+                }
+            }
+            Pointer::Down { inside: false, .. } => {
+                // Pressing the combo itself toggles the list there instead.
+                let on_combo = self.hovered;
+                if !on_combo {
+                    self.close_list(cx);
+                }
+            }
+            Pointer::Up {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+            } => {
+                if let Some(i) = row(at.1) {
+                    self.choose(i, cx);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn sync_state(&mut self, focused: bool) {
@@ -504,7 +577,15 @@ impl StitchControl {
                     cx.emit(ControlEvent::Moved(s.value));
                 }
             }
-            Control::Combo(_) if within => cx.emit(ControlEvent::Open),
+            Control::Combo(_) if within => {
+                if self.list.is_some() {
+                    self.list = None;
+                } else {
+                    self.on_track = false;
+                    self.open_list(cx);
+                    return;
+                }
+            }
             Control::Field(_) => {
                 let f = self.field.as_mut().expect("a field has state");
                 f.selecting = false;
@@ -541,6 +622,27 @@ impl StitchControl {
         let k = &ev.keystroke;
         let m = k.modifiers;
         let mut handled = true;
+        if let (Some(lit), Control::Combo(c)) = (self.list, &self.control) {
+            // The open list has the keys, as ComboBox's popup takes them.
+            let n = c.model.len();
+            match k.key.as_str() {
+                "up" => self.list = Some(Some(lit.map_or(0, |i| i.saturating_sub(1)))),
+                "down" => {
+                    self.list = Some(Some(lit.map_or(0, |i| (i + 1).min(n.saturating_sub(1)))))
+                }
+                "enter" | "space" => match lit {
+                    Some(i) => self.choose(i, cx),
+                    None => self.close_list(cx),
+                },
+                "escape" => self.close_list(cx),
+                _ => handled = false,
+            }
+            if handled {
+                cx.stop_propagation();
+                cx.notify();
+            }
+            return;
+        }
         match &mut self.control {
             Control::Button(_) | Control::Check(_) if k.key == "space" && !m.modified() => {
                 self.pressed = true;
@@ -860,6 +962,33 @@ impl Render for StitchControl {
         let entity = cx.entity();
         let focus = self.focus.clone();
         let is_field = self.field.is_some();
+        let list = match (&shown, self.list) {
+            (Control::Combo(c), Some(lit)) => {
+                let painter = kit.painter();
+                let b = painter.combo_list_box(c, 0.0, 0.0, w, h);
+                let mut items = vec![];
+                painter.paint_combo_list(c, (0.0, 0.0, b.2, b.3), lit, 0.0, &mut items);
+                Some(
+                    deferred(
+                        div()
+                            .absolute()
+                            .left(px(b.0 as f32))
+                            .top(px(b.1 as f32))
+                            .w(px(b.2 as f32))
+                            .h(px(b.3 as f32))
+                            .child(surface(
+                                items,
+                                cx.entity(),
+                                true,
+                                Some(CursorStyle::PointingHand),
+                                |this: &mut Self, p, _, cx| this.list_pointer(p, cx),
+                            )),
+                    )
+                    .with_priority(1),
+                )
+            }
+            _ => None,
+        };
 
         div()
             .track_focus(&self.focus)
@@ -953,6 +1082,7 @@ impl Render for StitchControl {
                 )
                 .size_full(),
             )
+            .children(list)
     }
 }
 
