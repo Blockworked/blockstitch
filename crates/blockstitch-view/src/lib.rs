@@ -12,6 +12,7 @@ pub mod menus;
 pub mod motion;
 pub mod paint;
 pub mod palette;
+pub mod palette_drag;
 pub mod palette_panel;
 pub mod popups;
 pub mod rows;

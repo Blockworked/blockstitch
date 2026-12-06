@@ -125,7 +125,7 @@ fn check(name: &str, sweep: &Sweep, geo: &Geometry) -> Vec<String> {
             path: &s.path,
             whole: sc.whole,
         });
-        let containers = match snap::containers(&cx, &strands, sweep.origin, source) {
+        let containers = match snap::containers(&cx, &strands, &[], sweep.origin, source) {
             Ok(c) => c,
             Err(e) => {
                 bad.push(format!("{name} {}: can't lay out {}", sc.name, e.0));

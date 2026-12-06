@@ -432,3 +432,82 @@ pub fn place(rows: usize, x: f64, y: f64, window: (f64, f64)) -> (f64, f64) {
         y.min(window.1 - h).max(0.0),
     )
 }
+
+/// Every reporter branch on the board (`BlockCanvas.branchContainers`), in
+/// tree order, with the blocks each sits in for a drag to leave alone.
+pub fn branches(cx: &Context, board: &Board) -> Vec<crate::snap::BranchRef> {
+    let placed = placed(cx, board);
+    let ids: HashMap<String, (String, Vec<Step>)> = placed
+        .iter()
+        .map(|(k, (s, p, _))| (k.clone(), (s.clone(), p.clone())))
+        .collect();
+    // The blocks around each chip, by the chip's address.
+    let mut around: HashMap<*const crate::layout::Node, Vec<String>> = HashMap::new();
+    fn blocks(
+        n: &crate::layout::Node,
+        trail: &mut Vec<String>,
+        out: &mut HashMap<*const crate::layout::Node, Vec<String>>,
+    ) {
+        let id = match &n.kind {
+            Kind::Block { id, .. } => Some(id.clone()),
+            _ => None,
+        };
+        if let Some(id) = &id {
+            trail.push(id.clone());
+        }
+        if let Kind::Chip { branches: true, .. } = n.kind {
+            out.insert(n as *const _, trail.clone());
+        }
+        for c in &n.children {
+            blocks(c, trail, out);
+        }
+        if id.is_some() {
+            trail.pop();
+        }
+    }
+    for n in board.nodes {
+        blocks(n, &mut vec![], &mut around);
+    }
+    let mut out = vec![];
+    for n in board.nodes {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let Kind::Chip { branches: true, .. } = node.kind else {
+                return;
+            };
+            let (Some(at), Some(v)) = (at, node.held.as_deref()) else {
+                return;
+            };
+            let Some(loc) = location(&ids, &at) else {
+                return;
+            };
+            let Some(body) = node.children.first() else {
+                return;
+            };
+            let owners: Vec<(String, Vec<Step>)> = around
+                .get(&(node as *const _))
+                .into_iter()
+                .flatten()
+                .filter_map(|b| ids.get(b).cloned())
+                .collect();
+            let lists = v.get("branches").and_then(Value::as_array);
+            for (k, list) in lists.into_iter().flatten().enumerate() {
+                let Some(g) = body.children.get(1 + k) else {
+                    continue;
+                };
+                let id = serde_json::to_string(&BranchId {
+                    location: &loc,
+                    slot: k,
+                })
+                .unwrap();
+                out.push(crate::snap::BranchRef {
+                    id: format!("@reporter-branch:{id}"),
+                    x: nx + body.x + g.x,
+                    y: ny + body.y + g.y,
+                    list: list.as_array().cloned().unwrap_or_default(),
+                    owners: owners.clone(),
+                });
+            }
+        });
+    }
+    out
+}
