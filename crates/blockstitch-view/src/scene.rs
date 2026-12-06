@@ -85,6 +85,17 @@ pub enum Item {
         h: f64,
     },
     Unclip,
+    /// A QML `Canvas`: its box, and what its script draws, in scene
+    /// coordinates. The dump only knows the box.
+    Canvas {
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        opacity: f64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        items: Vec<Item>,
+    },
 }
 
 impl Item {
@@ -96,6 +107,10 @@ impl Item {
             | Item::Icon { opacity, .. }
             | Item::Image { opacity, .. } => *opacity *= a,
             Item::Text(t) => t.opacity *= a,
+            Item::Canvas { opacity, items, .. } => {
+                *opacity *= a;
+                items.iter_mut().for_each(|i| i.fade(a));
+            }
             Item::Clip { .. } | Item::Unclip => {}
         }
     }
@@ -221,6 +236,14 @@ pub fn transform(items: &[Item], zoom: f64, dx: f64, dy: f64) -> Vec<Item> {
                     *w *= zoom;
                     *h *= zoom;
                     *scale *= zoom;
+                }
+                Item::Canvas {
+                    x, y, w, h, items, ..
+                } => {
+                    (*x, *y) = p(*x, *y);
+                    *w *= zoom;
+                    *h *= zoom;
+                    *items = transform(items, zoom, dx, dy);
                 }
                 Item::Unclip => {}
             }

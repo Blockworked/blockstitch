@@ -4,7 +4,11 @@
 // coordinates. The GPUI spike paints the same list, so the two can be diffed
 // pixel for pixel without depending on either side's layout.
 
+// Set to record each Canvas as a box: what it draws is up to its script.
+var canvases = false;
+
 function kindOf(item) {
+    if (canvases && item.getContext !== undefined && item.requestPaint !== undefined) return "canvas";
     // By what an item can do rather than its type name: a QML type built on
     // a Rectangle, Text or Shape (BoxLeaf, BooleanSlot) names itself.
     if (item.outlinePath !== undefined && item.mouthHeights !== undefined) return "surface";
@@ -104,6 +108,8 @@ function scene(root, win, starts) {
                     fill: col(d.fillColor), stroke: col(d.strokeColor), strokeWidth: d.strokeWidth, opacity: opacity,
                     scale: item.mapToItem(root, 1, 0).x - p.x });
             }
+        } else if (kind === "canvas") {
+            out.push({ kind: "canvas", x: p.x, y: p.y, w: item.width, h: item.height, opacity: opacity });
         } else if (kind === "image") {
             const src = String(item.source);
             if (src.length) out.push({ kind: "image", x: p.x, y: p.y, w: item.width, h: item.height,

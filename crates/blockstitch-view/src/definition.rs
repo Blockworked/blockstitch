@@ -233,9 +233,21 @@ pub fn hsv_to_hex(h: f64, s: f64, v: f64) -> String {
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
     let m = v - c;
     let i = ((h / 60.0).floor() as i64).clamp(0, 5) as usize;
-    let rgb = [[c, x, 0.0], [x, c, 0.0], [0.0, c, x], [0.0, x, c], [x, 0.0, c], [c, 0.0, x]][i];
+    let rgb = [
+        [c, x, 0.0],
+        [x, c, 0.0],
+        [0.0, c, x],
+        [0.0, x, c],
+        [x, 0.0, c],
+        [c, 0.0, x],
+    ][i];
     let byte = |k: f64| ((k + m) * 255.0 + 0.5).floor() as i64;
-    format!("#{:02X}{:02X}{:02X}", byte(rgb[0]), byte(rgb[1]), byte(rgb[2]))
+    format!(
+        "#{:02X}{:02X}{:02X}",
+        byte(rgb[0]),
+        byte(rgb[1]),
+        byte(rgb[2])
+    )
 }
 
 /// `hexToHsv`: `[hue, saturation, value]` of `#RRGGBB`, else None.
@@ -260,7 +272,11 @@ pub fn hex_to_hsv(hex: &str) -> Option<[f64; 3]> {
             60.0 * ((rgb[0] - rgb[1]) / delta + 4.0)
         };
     }
-    Some([(hue + 360.0) % 360.0, if max == 0.0 { 0.0 } else { delta / max }, max])
+    Some([
+        (hue + 360.0) % 360.0,
+        if max == 0.0 { 0.0 } else { delta / max },
+        max,
+    ])
 }
 
 impl Definition {
@@ -308,7 +324,11 @@ impl Definition {
             let kind = p["kind"].as_str().unwrap_or("").to_string();
             let text_like = kind == "Label" || kind == "Button";
             let name = if text_like { &p["text"] } else { &p["name"] };
-            let name = if truthy(Some(name)) { js_string(name) } else { String::new() };
+            let name = if truthy(Some(name)) {
+                js_string(name)
+            } else {
+                String::new()
+            };
             let input = kind == "Input";
             let value_type = match &p["value_type"] {
                 v if input && truthy(Some(v)) => js_string(v),
@@ -573,7 +593,12 @@ impl Definition {
     fn next_name(&self, prefix: &str) -> String {
         (1..)
             .map(|n| format!("{prefix}{n}"))
-            .find(|c| !self.pieces.iter().any(|p| p.kind != "Label" && &p.name == c))
+            .find(|c| {
+                !self
+                    .pieces
+                    .iter()
+                    .any(|p| p.kind != "Label" && &p.name == c)
+            })
             .unwrap()
     }
 
@@ -818,7 +843,9 @@ impl Definition {
             self.set_piece(index, |p| p.multiline = false);
             let p = &self.pieces[index];
             let held = p.default_kind == "Text"
-                && choices.iter().any(|c| c["value"].as_str() == Some(&p.default_text));
+                && choices
+                    .iter()
+                    .any(|c| c["value"].as_str() == Some(&p.default_text));
             if !held {
                 let v = first["value"].as_str().unwrap_or("").to_string();
                 self.set_input_default(index, "Text", &v);
@@ -874,7 +901,11 @@ impl Definition {
                 let name = js_trim(&p.name).to_string();
                 let mut piece = p.saved();
                 piece.insert("kind".into(), json!(p.kind));
-                let id = if p.id.is_empty() { ids.fresh() } else { p.id.clone() };
+                let id = if p.id.is_empty() {
+                    ids.fresh()
+                } else {
+                    p.id.clone()
+                };
                 piece.insert("id".into(), json!(id));
                 if p.kind == "Label" || p.kind == "Button" {
                     piece.insert("text".into(), json!(name));
@@ -1087,7 +1118,11 @@ impl Definition {
     /// The hex field finished: a valid `#RRGGBB` (the `#` optional) wins.
     pub fn enter_hex(&mut self, text: &str) {
         let typed = js_trim(text).to_uppercase();
-        let hex = if typed.starts_with('#') { typed } else { format!("#{typed}") };
+        let hex = if typed.starts_with('#') {
+            typed
+        } else {
+            format!("#{typed}")
+        };
         if hex_to_hsv(&hex).is_some() {
             self.color = hex.clone();
             self.load_custom_color(&hex);
@@ -1111,7 +1146,10 @@ impl Definition {
     /// `Icons.paths` names matching the icon search.
     pub fn shown_icons<'a>(&self, all: &'a [&'a str]) -> Vec<&'a str> {
         let q = js_trim(&self.icon_search).to_lowercase();
-        all.iter().copied().filter(|n| n.contains(q.as_str())).collect()
+        all.iter()
+            .copied()
+            .filter(|n| n.contains(q.as_str()))
+            .collect()
     }
 }
 

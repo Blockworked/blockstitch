@@ -118,7 +118,9 @@ fn run(d: &mut Definition, s: &Value) {
 fn is_uuid(s: &str) -> bool {
     let parts: Vec<&str> = s.split('-').collect();
     parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
-        && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_hexdigit()))
+        && parts
+            .iter()
+            .all(|p| p.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// Generated ids named by when they first show up.
@@ -126,7 +128,10 @@ fn normalise(v: &mut Value, names: &mut HashMap<String, String>) {
     match v {
         Value::String(s) if is_uuid(s) => {
             let n = names.len();
-            *s = names.entry(s.clone()).or_insert_with(|| format!("#{n}")).clone();
+            *s = names
+                .entry(s.clone())
+                .or_insert_with(|| format!("#{n}"))
+                .clone();
         }
         Value::Array(a) => a.iter_mut().for_each(|v| normalise(v, names)),
         Value::Object(m) => m.values_mut().for_each(|v| normalise(v, names)),
@@ -176,7 +181,11 @@ fn definition_editor_edits_as_qml_does() {
             got.push(state(&d, &st["step"]));
         }
         let (mut a, mut b) = (HashMap::new(), HashMap::new());
-        for (i, (mut r, q)) in got.into_iter().zip(c["states"].as_array().unwrap()).enumerate() {
+        for (i, (mut r, q)) in got
+            .into_iter()
+            .zip(c["states"].as_array().unwrap())
+            .enumerate()
+        {
             let mut q = q.clone();
             normalise(&mut r, &mut a);
             normalise(&mut q, &mut b);
