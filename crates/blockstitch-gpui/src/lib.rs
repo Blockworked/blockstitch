@@ -6,6 +6,7 @@
 
 pub mod canvas;
 pub mod controls;
+pub mod editor;
 pub mod palette;
 pub mod popups;
 pub mod scene;

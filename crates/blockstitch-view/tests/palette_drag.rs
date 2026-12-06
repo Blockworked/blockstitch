@@ -10,7 +10,7 @@ use blockstitch_view::icons::Icons;
 use blockstitch_view::layout::Context;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::{FontMetrics, Painter};
-use blockstitch_view::palette_drag::PaletteDrag;
+use blockstitch_view::palette_drag::{self, PaletteDrag};
 use blockstitch_view::rows::{Operator, Registry, Row};
 use blockstitch_view::scene::Item;
 use blockstitch_view::snap::StrandRef;
@@ -254,6 +254,14 @@ fn every_palette_drag_submits_what_qml_submitted() {
             }
         }
         let edit = d.end(g.to.0, g.to.1, inside(g.to), &doc.variables);
+        // A JSON host can apply every drop but a floating value.
+        if let Some(e) = &edit {
+            let (mut strands, mut vars) = (doc.strands.clone(), doc.variables.clone());
+            let applied = palette_drag::apply(&cx, &mut strands, &mut vars, e, || "s".into());
+            if applied == matches!(e, palette_drag::PaletteEdit::CreateFloatingValue { .. }) {
+                bad.push(format!("{what}: applying {e:?} gave {applied}"));
+            }
+        }
         let ours: Vec<Value> = edit
             .iter()
             .map(|e| serde_json::to_value(e).unwrap())

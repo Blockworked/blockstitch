@@ -17,6 +17,7 @@ use blockstitch_view::measure::NORMAL;
 use blockstitch_view::menus::{self, Menu, MenuSetup, Sent, Target};
 use blockstitch_view::motion::Behaviors;
 use blockstitch_view::paint::{grid, theme, zoom_button_at, zoom_buttons};
+use blockstitch_view::palette_drag::{PaletteDrag, PaletteEdit};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
@@ -55,6 +56,8 @@ pub enum CanvasEvent {
     Value(ValueEdit),
     /// A right-click menu's row was chosen.
     Menu(Sent),
+    /// A palette entry was dropped on the canvas.
+    Palette(PaletteEdit),
 }
 
 /// A right-click menu, open on what it was opened for.
@@ -113,6 +116,8 @@ pub struct StitchCanvas {
     hovered_chip: Option<blockstitch_view::layout::ChipAt>,
     held_value: Option<HeldValue>,
     value_drag: Option<ValueDrag>,
+    /// A palette entry dragged over the canvas.
+    palette: Option<PaletteDrag>,
     /// The value drag's frame, painted.
     value_items: Vec<Item>,
     /// The pointer is over a field it can type into.
@@ -205,6 +210,7 @@ impl StitchCanvas {
             hovered_chip: None,
             held_value: None,
             value_drag: None,
+            palette: None,
             value_items: vec![],
             over_leaf: false,
             typing: None,
@@ -233,6 +239,7 @@ impl StitchCanvas {
         self.held = None;
         self.held_value = None;
         self.value_drag = None;
+        self.palette = None;
         // The fields are built again, so none keeps the keyboard.
         self.typing = None;
         // A new document lands where it is, without easing.
@@ -375,6 +382,7 @@ impl StitchCanvas {
     fn lay_out(&mut self) {
         let look = Look {
             lit: self.hovered_chip.clone(),
+            target: self.palette.as_ref().and_then(|p| p.target_at.clone()),
             editing: self.typing.as_ref().map(|t| Editing {
                 at: t.leaf.at.clone(),
                 text: t.field.display(),
@@ -860,9 +868,128 @@ impl StitchCanvas {
         cx.notify();
     }
 
+    /// The block being dragged: one off the canvas, or a palette entry.
+    fn block_drag(&self) -> Option<&BlockDrag> {
+        self.drag
+            .as_ref()
+            .or_else(|| self.palette.as_ref()?.block.as_ref())
+    }
+
+    /// The rows and operators it lays blocks out with.
+    pub fn registry(&self) -> Rc<Registry> {
+        self.registry.clone()
+    }
+
+    /// The view's size, in pixels.
+    pub fn set_size(&mut self, (w, h): (f64, f64)) {
+        self.view.width = w;
+        self.view.height = h;
+    }
+
+    /// The canvas's zoom, which a palette ghost over it takes on.
+    pub fn zoom(&self) -> f64 {
+        self.zoom.zoom
+    }
+
+    /// A window point in view pixels.
+    pub fn to_view(&self, p: Point<Pixels>) -> (f64, f64) {
+        let o = self.window_origin.get();
+        (f64::from(p.x - o.x), f64::from(p.y - o.y))
+    }
+
+    /// Whether view point `at` is over the canvas.
+    pub fn contains(&self, at: (f64, f64)) -> bool {
+        (0.0..=self.view.width).contains(&at.0) && (0.0..=self.view.height).contains(&at.1)
+    }
+
+    /// `PaletteDragController.begin`: a palette entry held `offset` from its
+    /// ghost's top left. False when the spec drops nothing.
+    pub fn palette_begin(
+        &mut self,
+        spec: &Value,
+        offset: (f64, f64),
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.commit(cx);
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let drag = PaletteDrag::begin(&self.layout(), &board, spec, offset, id)
+            .ok()
+            .flatten();
+        drop(refs);
+        self.palette = drag;
+        self.palette.is_some()
+    }
+
+    /// The palette ghost, laid out, and the dragged entry's spec.
+    pub fn palette_ghost(&self) -> Option<&Node> {
+        self.palette.as_ref().map(|p| &p.ghost)
+    }
+
+    /// The palette drag moved to view point `at`.
+    pub fn palette_move(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
+        let Some(mut d) = self.palette.take() else {
+            return;
+        };
+        let inside = self.contains(at);
+        let (x, y) = self.world(at);
+        let slots = if d.block.is_none() {
+            let refs = self.refs();
+            let nodes = self.board_nodes();
+            let board = Board {
+                strands: &refs,
+                nodes: &nodes,
+                origin: (WORLD_PAD, WORLD_PAD),
+            };
+            value_drag::slots(&self.layout(), &board)
+        } else {
+            vec![]
+        };
+        let was = d.target_at.clone();
+        d.move_to(&slots, x, y, inside);
+        let relit = d.target_at != was;
+        self.palette = Some(d);
+        if relit {
+            self.lay_out();
+        }
+        self.refresh_frame();
+        cx.notify();
+    }
+
+    /// `end`: the drop at view point `at`, sent as `CanvasEvent::Palette`.
+    pub fn palette_end(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
+        let Some(d) = self.palette.take() else {
+            return;
+        };
+        let inside = self.contains(at);
+        let (x, y) = self.world(at);
+        let edit = d.end(x, y, inside, &self.doc.variables);
+        self.frame = None;
+        self.lay_out();
+        if let Some(edit) = edit {
+            cx.emit(CanvasEvent::Palette(edit));
+        }
+        cx.notify();
+    }
+
+    /// Drops the palette drag without an edit.
+    pub fn palette_cancel(&mut self, cx: &mut Context<Self>) {
+        if self.palette.take().is_some() {
+            self.frame = None;
+            self.lay_out();
+            cx.notify();
+        }
+    }
+
     /// Lays the canvas out as the drag shows it now.
     fn refresh_frame(&mut self) {
-        if self.drag.is_none() {
+        if self.block_drag().is_none() {
             self.frame = None;
             return;
         }
@@ -876,7 +1003,7 @@ impl StitchCanvas {
 
     /// The drag's frame with its gap, mouths and widths as they show now.
     fn ease(&self, motion: &mut Motion) -> Option<(Frame, Vec<Item>)> {
-        let d = self.drag.as_ref()?;
+        let d = self.block_drag()?;
         let now = self.born.elapsed().as_secs_f64() * 1000.0;
         let refs = self.refs();
         let nodes = self.board_nodes();
@@ -1082,14 +1209,14 @@ impl Render for StitchCanvas {
             window.request_animation_frame();
         }
         let now = self.born.elapsed().as_secs_f64() * 1000.0;
-        if self.drag.is_some() && self.motion.running(now) {
+        if self.block_drag().is_some() && self.motion.running(now) {
             self.refresh_frame();
             window.request_animation_frame();
         }
         if self._blur.is_none() {
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| this.commit(cx)));
         }
-        let cursor = if self.drag.is_some() || self.value_drag.is_some() {
+        let cursor = if self.drag.is_some() || self.value_drag.is_some() || self.palette.is_some() {
             CursorStyle::ClosedHand
         } else if self.over_leaf {
             CursorStyle::IBeam

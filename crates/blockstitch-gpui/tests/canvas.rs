@@ -112,7 +112,7 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                 let v = match ev {
                     CanvasEvent::Edit(e) => serde_json::to_value(e),
                     CanvasEvent::Value(e) => serde_json::to_value(e),
-                    CanvasEvent::Menu(_) => return,
+                    CanvasEvent::Menu(_) | CanvasEvent::Palette(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -397,4 +397,107 @@ fn right_clicks_open_what_qml_opened(cx: &mut TestAppContext) {
     let n = bad.len();
     bad.truncate(8);
     assert!(n == 0, "{n} right clicks differ:\n{}", bad.join("\n"));
+}
+
+#[derive(Deserialize)]
+struct PaletteTrace {
+    gestures: Vec<PaletteGesture>,
+    measures: Vec<Measured>,
+}
+
+#[derive(Deserialize)]
+struct PaletteGesture {
+    doc: String,
+    entry: String,
+    spec: Value,
+    origin: (f64, f64),
+    from: (f64, f64),
+    to: (f64, f64),
+    offset: (f64, f64),
+    edits: Vec<Value>,
+}
+
+/// `tests/parity/palette-drag.sh`'s drags, handed to the canvas as a host
+/// hands it a palette drag, must drop what QML dropped.
+#[gpui::test]
+fn every_palette_drag_drops_what_qml_dropped(cx: &mut TestAppContext) {
+    let trace: PaletteTrace = serde_json::from_str(
+        &std::fs::read_to_string(format!("{ROOT}/palette-drag/trace.json")).unwrap(),
+    )
+    .unwrap();
+    let mut bad = vec![];
+    for name in ["basic", "pieces", "custom"] {
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{ROOT}/geometry/{name}.json")).unwrap(),
+        )
+        .unwrap();
+        let mut registry = Registry::default();
+        registry.register_rows(geo.document.rows.clone());
+        registry.register_operators(geo.document.operators.clone());
+        let registry = Rc::new(registry);
+        let mut all = geo.measures.clone();
+        all.extend(geo.scene.measures.iter().cloned());
+        all.extend(trace.measures.iter().cloned());
+        let doc = Document {
+            strands: geo.document.strands.clone(),
+            variables: geo.document.variables.clone(),
+            lists: geo.document.lists.clone(),
+            definitions: geo.document.definitions.clone(),
+        };
+        let gestures: Vec<&PaletteGesture> =
+            trace.gestures.iter().filter(|g| g.doc == name).collect();
+        let fonts = geo.scene.fonts.clone();
+        let origin = gestures[0].origin;
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            let kit = Rc::new(Kit::new(cx, false, Some(Table::new(&all)), fonts));
+            StitchCanvas::new(kit, registry, doc.clone(), (900.0, 560.0), origin, cx)
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(vec![]));
+        let s = seen.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&view, move |_, ev: &CanvasEvent, _| {
+                if let CanvasEvent::Palette(e) = ev {
+                    s.borrow_mut().push(norm(&serde_json::to_value(e).unwrap()));
+                }
+            })
+            .detach();
+        });
+        for g in gestures {
+            seen.borrow_mut().clear();
+            cx.update(|_, cx| {
+                view.update(cx, |c, cx| {
+                    c.set_document(doc.clone());
+                    c.show_origin(g.origin);
+                    c.palette_begin(&g.spec, g.offset, "new", cx);
+                    c.palette_move(g.from, cx);
+                    for i in 1..=8 {
+                        let t = f64::from(i) / 8.0;
+                        let p = (
+                            g.from.0 + (g.to.0 - g.from.0) * t,
+                            g.from.1 + (g.to.1 - g.from.1) * t,
+                        );
+                        c.palette_move(p, cx);
+                    }
+                    c.palette_end(g.to, cx);
+                })
+            });
+            cx.run_until_parked();
+            if *seen.borrow() != g.edits.iter().map(norm).collect::<Vec<_>>() {
+                bad.push(format!(
+                    "{name} {} -> {:?}\n  qml  {:?}\n  gpui {:?}",
+                    g.entry,
+                    g.to,
+                    g.edits,
+                    seen.borrow()
+                ));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} gestures differ:\n{}",
+        bad.len(),
+        bad.iter().take(10).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
