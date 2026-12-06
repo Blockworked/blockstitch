@@ -3,14 +3,16 @@
 //! paints them; these run them like Qt Quick's Popup, Menu and Dialog.
 
 use std::rc::Rc;
+use std::time::Instant;
 
-use blockstitch_view::popups::{Dialog, MenuItem, Page, Rect};
+use blockstitch_view::popups::{Dialog, MenuItem, Page, Rect, scroll_handle};
 use blockstitch_view::scene::Item;
+use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
     AnyView, App, Context, CursorStyle, DispatchPhase, Entity, EventEmitter, FocusHandle,
     Focusable, HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Render, Subscription, Window, anchored, canvas, deferred, div,
-    point, prelude::*, px,
+    MouseUpEvent, Pixels, Point, Render, ScrollDelta, ScrollEvent, Subscription, Window, anchored,
+    canvas, deferred, div, point, prelude::*, px,
 };
 
 use crate::controls::{ControlEvent, Kit, StitchControl};
@@ -484,5 +486,199 @@ impl Render for StitchPage {
             .child(layer(back))
             .child(place(content).overflow_hidden().children(column))
             .child(layer(front))
+    }
+}
+
+/// How long a scroll bar stays after scrolling stops, then fades (Basic).
+const BAR_HOLD: f64 = 0.45;
+const BAR_FADE: f64 = 0.2;
+
+/// StitchScrollView / StitchListView: host content panned by WheelPan's
+/// smooth wheel, with the Basic style's scroll bar.
+pub struct StitchScroll {
+    kit: Rc<Kit>,
+    content: AnyView,
+    pub size: (f64, f64),
+    view: View,
+    scroll: SmoothScroll,
+    last_frame: Option<Instant>,
+    /// When the bar last had a reason to show.
+    active: Option<Instant>,
+    over_bar: bool,
+    /// ScrollBar.AlwaysOn: the bar never fades.
+    pub always_on: bool,
+    /// A handle drag: where it started and the offset then.
+    drag: Option<(f64, f64)>,
+}
+
+impl StitchScroll {
+    pub fn new(kit: Rc<Kit>, content: AnyView, size: (f64, f64), content_height: f64) -> Self {
+        StitchScroll {
+            kit,
+            content,
+            size,
+            view: View {
+                content_height,
+                content_width: size.0,
+                width: size.0,
+                height: size.1,
+                ..View::default()
+            },
+            scroll: SmoothScroll::default(),
+            last_frame: None,
+            active: None,
+            over_bar: false,
+            always_on: false,
+            drag: None,
+        }
+    }
+
+    pub fn offset(&self) -> f64 {
+        self.view.content_y
+    }
+
+    pub fn set_content_height(&mut self, h: f64, cx: &mut Context<Self>) {
+        self.view.content_height = h;
+        self.scroll_to(self.view.content_y, false, cx);
+    }
+
+    /// Jumps or glides to `y`, clamped.
+    pub fn scroll_to(&mut self, y: f64, smooth: bool, cx: &mut Context<Self>) {
+        self.scroll
+            .scroll_to(&mut self.view, f64::NAN, y, smooth, 0.0, 0.0);
+        self.active = Some(Instant::now());
+        cx.notify();
+    }
+
+    fn wheel(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        let (angle, pixel, touchpad) = match ev.delta {
+            ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
+            ScrollDelta::Pixels(d) => (f64::from(d.y) * 12.0, f64::from(d.y), true),
+        };
+        let dy = self.scroll.wheel_step(angle, pixel, touchpad, 3.0);
+        if self.view.content_height > self.view.height {
+            self.scroll.scroll_by(&mut self.view, 0.0, dy, !touchpad);
+            self.active = Some(Instant::now());
+            self.last_frame = None;
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
+    /// Steps glides; true while anything moves or fades.
+    fn tick(&mut self) -> bool {
+        let now = Instant::now();
+        let dt = self
+            .last_frame
+            .map_or(1.0 / 60.0, |t| (now - t).as_secs_f64());
+        self.last_frame = Some(now);
+        if self.scroll.running() {
+            self.scroll.tick(&mut self.view, dt);
+            self.active = Some(now);
+        } else {
+            self.last_frame = None;
+        }
+        if self.over_bar || self.drag.is_some() {
+            self.active = Some(now);
+        }
+        self.scroll.running() || self.bar_opacity() > 0.0
+    }
+
+    fn bar_opacity(&self) -> f64 {
+        if self.always_on {
+            return 0.75;
+        }
+        let Some(t) = self.active else { return 0.0 };
+        let idle = t.elapsed().as_secs_f64() - BAR_HOLD;
+        if idle <= 0.0 {
+            0.75
+        } else {
+            0.75 * (1.0 - idle / BAR_FADE).max(0.0)
+        }
+    }
+
+    fn bar_pointer(&mut self, p: &Pointer, cx: &mut Context<Self>) {
+        let b = (0.0, 0.0, self.size.0, self.size.1);
+        let handle = scroll_handle(b, self.view.content_height, self.view.content_y);
+        match *p {
+            Pointer::Move { at, inside } => {
+                if self.over_bar != inside {
+                    self.over_bar = inside;
+                    cx.notify();
+                }
+                if let (Some((y0, o0)), Some(h)) = (self.drag, handle) {
+                    // The handle moves with the pointer across the track.
+                    let room = self.size.1 - 4.0 - h.3;
+                    let span = self.view.content_height - self.view.height;
+                    if room > 0.0 {
+                        let y = o0 + (at.1 - y0) / room * span;
+                        self.scroll
+                            .scroll_to(&mut self.view, f64::NAN, y, false, 0.0, 0.0);
+                        cx.notify();
+                    }
+                }
+            }
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if let Some(h) = handle {
+                    let y = at.1;
+                    if y >= h.1 && y < h.1 + h.3 {
+                        self.drag = Some((y, self.view.content_y));
+                    } else {
+                        // A press on the track pages toward it.
+                        let page = self.view.height * if y < h.1 { 1.0 } else { -1.0 };
+                        self.scroll.scroll_by(&mut self.view, 0.0, page, true);
+                    }
+                    self.active = Some(Instant::now());
+                    cx.notify();
+                }
+            }
+            Pointer::Up { .. } if self.drag.take().is_some() => cx.notify(),
+            _ => {}
+        }
+    }
+}
+
+impl Render for StitchScroll {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.tick() {
+            window.request_animation_frame();
+        }
+        let (w, h) = self.size;
+        let mut bar = vec![];
+        self.kit.painter().paint_scroll_bar(
+            (-(w - 10.0), 0.0, w, h),
+            self.view.content_height,
+            self.view.content_y,
+            self.drag.is_some(),
+            self.bar_opacity(),
+            &mut bar,
+        );
+        let entity = cx.entity();
+        div()
+            .relative()
+            .w(px(w as f32))
+            .h(px(h as f32))
+            .overflow_hidden()
+            .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.wheel(ev, cx)))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.0))
+                    .top(px(-self.view.content_y as f32))
+                    .w(px(w as f32))
+                    .child(self.content.clone()),
+            )
+            .child(place((w - 10.0, 0.0, 10.0, h)).child(surface(
+                bar,
+                entity,
+                false,
+                None,
+                |this: &mut Self, p, _, cx| this.bar_pointer(p, cx),
+            )))
     }
 }

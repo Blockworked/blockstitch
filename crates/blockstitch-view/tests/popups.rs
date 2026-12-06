@@ -115,20 +115,71 @@ fn paint(which: &str, p: &Painter, out: &mut Vec<Item>) {
             p.paint_control(&f, x, y + sh + 12.0, w, 34.0, out);
             p.paint_page_front(&page, b, out);
         }
+        "scroll" => {
+            let b = (20.0, 20.0, 200.0, 160.0);
+            out.push(Item::Clip {
+                x: b.0,
+                y: b.1,
+                w: b.2,
+                h: b.3,
+            });
+            for i in 0..20 {
+                let y = b.1 + i as f64 * 32.0 - 100.0;
+                if y + 32.0 <= b.1 || y >= b.1 + b.3 {
+                    continue;
+                }
+                let text = format!("Row {i}");
+                let f = p.measure.text(&text, 13.0, 400);
+                let fm = dump_font(p, 13.0);
+                out.push(Item::Text(blockstitch_view::scene::Text {
+                    x: b.0,
+                    y,
+                    w: 200.0,
+                    h: 32.0,
+                    text,
+                    color: blockstitch_view::paint::theme("text", p.dark).into(),
+                    opacity: 1.0,
+                    size: 13.0,
+                    weight: 400.0,
+                    italic: false,
+                    baseline: (32.0 - fm.height.ceil()) / 2.0 + fm.ascent,
+                    h_align: 1,
+                    left_padding: 0.0,
+                    content_width: f.0,
+                    elide: false,
+                    line_height: 0.0,
+                }));
+            }
+            p.paint_scroll_bar(b, 640.0, 100.0, false, 0.75, out);
+            out.push(Item::Unclip);
+        }
         _ => unreachable!(),
     }
+}
+
+fn dump_font(p: &Painter, size: f64) -> FontMetrics {
+    *p.fonts.iter().find(|f| f.size == size).unwrap()
 }
 
 #[test]
 fn every_popup_paints_like_qml() {
     let mut report = vec![];
-    for which in ["combo", "menu", "dialog", "page"] {
+    for which in ["combo", "menu", "dialog", "page", "scroll"] {
         for mode in ["dark", "light"] {
             let path = format!(
                 "{}/../../tests/parity/fixtures/popups/{which}-{mode}.json",
                 env!("CARGO_MANIFEST_DIR")
             );
-            let dump: Dump = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let mut dump: Dump =
+                serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            // A ListView builds rows past its edges (cacheBuffer); only the
+            // ones inside its clip draw.
+            if which == "scroll" {
+                dump.items.retain(|i| {
+                    let y = i["y"].as_f64().unwrap_or(20.0);
+                    i["kind"] != "text" || (y + 32.0 > 20.0 && y < 180.0)
+                });
+            }
             let measure = Measure(Table::new(&dump.measures));
             let icons = Icons::default();
             let painter = Painter {

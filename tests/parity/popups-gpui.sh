@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:?usage: popups-gpui.sh <out-dir>}"; mkdir -p "$out"
 crate="$here/../../crates/blockstitch-gpui"
 (cd "$crate" && cargo build --bin popups)
-for which in combo menu dialog page; do
+for which in combo menu dialog page scroll; do
     for mode in dark light; do
         for scale in 1 2; do
             name="$which-$mode-${scale}x"

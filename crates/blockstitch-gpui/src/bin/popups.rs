@@ -5,15 +5,19 @@
 use std::rc::Rc;
 
 use blockstitch_gpui::controls::{Kit, StitchControl};
-use blockstitch_gpui::popups::{DialogEvent, MenuEvent, StitchDialog, StitchMenu, StitchPage};
-use blockstitch_gpui::{color, load_fonts};
+use blockstitch_gpui::popups::{
+    DialogEvent, MenuEvent, StitchDialog, StitchMenu, StitchPage, StitchScroll,
+};
+use blockstitch_gpui::{color, load_fonts, paint_list};
 use blockstitch_view::controls::Control;
+use blockstitch_view::measure::TextMeasure;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::{FontMetrics, theme};
 use blockstitch_view::popups::{Dialog, MenuItem, Page};
+use blockstitch_view::scene::{Item, Text};
 use gpui::{
     AnyView, App, Bounds, Context, Render, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    div, point, prelude::*, px, size,
+    canvas, div, point, prelude::*, px, size,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -103,6 +107,18 @@ impl Popups {
                 .detach();
                 views.push((d.into(), 0.0, 0.0));
             }
+            "scroll" => {
+                let k = kit.clone();
+                let rows = cx.new(|_| Rows { kit: k });
+                let k = kit.clone();
+                let s = cx.new(|cx| {
+                    let mut s = StitchScroll::new(k, rows.into(), (200.0, 160.0), 640.0);
+                    s.always_on = true;
+                    s.scroll_to(100.0, false, cx);
+                    s
+                });
+                views.push((s.into(), 20.0, 20.0));
+            }
             _ => {
                 let page = Page {
                     title: "Settings".into(),
@@ -137,6 +153,55 @@ impl Popups {
             views,
             ready: false,
         }
+    }
+}
+
+/// Twenty 32 px text rows, as the QML list's delegates draw them.
+struct Rows {
+    kit: Rc<Kit>,
+}
+
+impl Render for Rows {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let fm = self
+            .kit
+            .fonts
+            .iter()
+            .find(|f| f.size == 13.0 && f.weight == 400)
+            .copied();
+        let fm = fm.expect("13 px metrics");
+        let dark = self.kit.dark;
+        let items: Vec<Item> = (0..20)
+            .map(|i| {
+                let text = format!("Row {i}");
+                let w = self.kit.measure.text(&text, 13.0, 400).0;
+                Item::Text(Text {
+                    x: 0.0,
+                    y: f64::from(i) * 32.0,
+                    w: 200.0,
+                    h: 32.0,
+                    text,
+                    color: theme("text", dark).into(),
+                    opacity: 1.0,
+                    size: 13.0,
+                    weight: 400.0,
+                    italic: false,
+                    baseline: (32.0 - fm.height.ceil()) / 2.0 + fm.ascent,
+                    h_align: 1,
+                    left_padding: 0.0,
+                    content_width: w,
+                    elide: false,
+                    line_height: 0.0,
+                })
+            })
+            .collect();
+        div().w(px(200.0)).h(px(640.0)).child(
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, cx| paint_list(&items, b.origin, window, cx),
+            )
+            .size_full(),
+        )
     }
 }
 

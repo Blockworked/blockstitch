@@ -12,7 +12,7 @@ cat > "$state/fonts.conf" <<CONF
 CONF
 export FONTCONFIG_FILE="$state/fonts.conf" QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Basic
 mkdir -p "$here/fixtures/popups"
-for which in combo menu dialog page; do
+for which in combo menu dialog page scroll; do
     for mode in dark light; do
         out="$here/fixtures/popups/$which-$mode.json"
         SCENE=Popups.qml timeout 60 "$here/qml.sh" "$mode" "case=$which" dump >"$state/log" 2>&1 || true

@@ -6,7 +6,7 @@ import com.blockworked.Blockstitch 1.0
 import "dump.js" as Dump
 
 // The Stitch popups open, one per run, for the G3 popups.
-// `SCENE=Popups.qml qml.sh [dark|light] case=<combo|menu|dialog|page> [dump]`:
+// `SCENE=Popups.qml qml.sh [dark|light] case=<combo|menu|dialog|page|scroll> [dump]`:
 // `dump` prints "PARITY-POPUP {json}" (the case, every item the window
 // paints and Qt's text measures) and quits; without it, it prints
 // "PARITY-DUMP" and stays open for a screenshot.
@@ -49,6 +49,20 @@ Window {
         StitchTextField { width: parent.width; text: "Move forward" }
     }
 
+    StitchListView {
+        id: list
+        visible: win.which === "scroll"
+        x: 20; y: 20; width: 200; height: 160
+        model: 20
+        delegate: Text {
+            required property int index
+            width: 200; height: 32
+            text: "Row " + index
+            color: Theme.text; font.pixelSize: 13
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+
     StitchPage {
         id: page
         visible: win.which === "page"
@@ -65,6 +79,11 @@ Window {
         if (which === "combo") combo.popup.open();
         else if (which === "menu") { menu.open(); menu.currentIndex = 0; }
         else if (which === "dialog") dialog.open();
+        else if (which === "scroll") {
+            // A bar shows only while scrolling; hold it on for the dump.
+            list.ScrollBar.vertical.policy = ScrollBar.AlwaysOn;
+            list.contentY = 100;
+        }
     }
 
     Timer {
