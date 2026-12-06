@@ -100,6 +100,7 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
         definitions: geo.document.definitions.clone(),
         comments: script.comments.clone(),
         floating: script.floating.clone(),
+        ..Default::default()
     };
     let fonts = geo.scene.fonts.clone();
     let origin = trace[0].origin;
@@ -117,7 +118,7 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                 CanvasEvent::Note(e) => serde_json::to_value(e).unwrap(),
                 CanvasEvent::Menu(e) => serde_json::to_value(e).unwrap(),
                 CanvasEvent::Edit(e) => serde_json::to_value(e).unwrap(),
-                CanvasEvent::Palette(_) => return,
+                CanvasEvent::Palette(_) | CanvasEvent::Collection(_) => return,
             };
             // The trace names Details' argument `details`.
             if v["kind"] == "detailsRequested" {

@@ -113,7 +113,10 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                 let v = match ev {
                     CanvasEvent::Edit(e) => serde_json::to_value(e),
                     CanvasEvent::Value(e) => serde_json::to_value(e),
-                    CanvasEvent::Menu(_) | CanvasEvent::Palette(_) | CanvasEvent::Note(_) => return,
+                    CanvasEvent::Menu(_)
+                    | CanvasEvent::Palette(_)
+                    | CanvasEvent::Note(_)
+                    | CanvasEvent::Collection(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })

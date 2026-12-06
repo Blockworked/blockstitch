@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
+use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::drag::{Editing, Look};
@@ -32,6 +33,7 @@ use gpui::{
 };
 use serde_json::Value;
 
+use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
@@ -50,6 +52,9 @@ pub struct Document {
     pub variables: Vec<String>,
     pub lists: Vec<String>,
     pub definitions: Vec<Value>,
+    /// The lists and dicts whose editor cards the canvas shows.
+    pub list_editors: Vec<ListData>,
+    pub dict_editors: Vec<DictData>,
 }
 
 /// What the canvas asks its host for.
@@ -61,6 +66,8 @@ pub enum CanvasEvent {
     Menu(Sent),
     /// A palette entry was dropped on the canvas.
     Palette(PaletteEdit),
+    /// A list or dict editor card sent an edit.
+    Collection(CollectionEdit),
     /// A comment was moved, collapsed or typed into.
     Note(NoteEdit),
 }
@@ -132,6 +139,9 @@ pub struct StitchCanvas {
     button_press: Option<usize>,
     /// The value drag's frame, painted.
     value_items: Vec<Item>,
+    /// The list and dict editor cards over the canvas.
+    collections: Vec<Entity<CollectionCard>>,
+    _collection_events: Vec<Subscription>,
     /// The pointer is over a field it can type into.
     over_leaf: bool,
     typing: Option<Typing>,
@@ -229,6 +239,8 @@ impl StitchCanvas {
             comment_drag: None,
             button_press: None,
             value_items: vec![],
+            collections: vec![],
+            _collection_events: vec![],
             over_leaf: false,
             typing: None,
             menu_setup: MenuSetup::default(),
@@ -746,6 +758,12 @@ impl StitchCanvas {
 
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        // A press on the canvas takes the keyboard from a card's field.
+        if let Pointer::Down { inside: true, .. } = p
+            && !self.focus.is_focused(window)
+        {
+            window.focus(&self.focus, cx);
+        }
         match *p {
             // A block's menu opens on the press (BlockDragArea), a chip's
             // and the canvas's on the release (TapHandler, MouseArea.clicked).
@@ -1412,7 +1430,9 @@ impl Render for StitchCanvas {
         let typing = self.typing.is_some();
         let origin = self.window_origin.clone();
         let menu = self.menu.as_ref().map(|m| m.entity.clone());
+        self.sync_collections(window, cx);
         div()
+            .relative()
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
@@ -1460,7 +1480,49 @@ impl Render for StitchCanvas {
                         .size_full(),
                     ),
             )
+            .children(self.collections.clone())
             .children(menu)
+    }
+}
+
+impl StitchCanvas {
+    /// Makes, updates and drops editor cards to match the document.
+    fn sync_collections(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted: Vec<Collection> = self
+            .doc
+            .list_editors
+            .iter()
+            .cloned()
+            .map(Collection::List)
+            .chain(self.doc.dict_editors.iter().cloned().map(Collection::Dict))
+            .collect();
+        let overlay = (self.view.width, self.view.height);
+        let same = |a: &Collection, b: &Collection| {
+            a.name() == b.name()
+                && matches!(a, Collection::List(_)) == matches!(b, Collection::List(_))
+        };
+        let mut old = std::mem::take(&mut self.collections);
+        let mut cards = vec![];
+        for data in wanted {
+            if let Some(i) = old.iter().position(|c| same(&c.read(cx).data, &data)) {
+                let card = old.remove(i);
+                card.update(cx, |c, cx| {
+                    c.set_overlay(overlay, cx);
+                    c.set_data(data, window, cx);
+                });
+                cards.push(card);
+            } else {
+                let kit = self.kit.clone();
+                let card = cx.new(|cx| CollectionCard::new(kit, data, overlay, window, cx));
+                self._collection_events.push(
+                    cx.subscribe(&card, |_, _, ev: &CollectionEdit, cx| {
+                        cx.emit(CanvasEvent::Collection(ev.clone()))
+                    }),
+                );
+                cards.push(card);
+            }
+        }
+        self.collections = cards;
     }
 }
 
