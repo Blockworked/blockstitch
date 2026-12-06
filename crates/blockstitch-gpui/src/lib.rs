@@ -108,6 +108,7 @@ fn paint_items(
                 });
             }
             Item::Unclip => return,
+            Item::Canvas { items, .. } => paint_items(items, &mut 0, ox, oy, window, cx),
             Item::Rect {
                 x,
                 y,

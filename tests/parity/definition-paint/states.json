@@ -1,0 +1,644 @@
+[
+ {},
+ {
+  "mode": "dark"
+ },
+ {
+  "selected": -1
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "selected": -1
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "selected": 1,
+  "mode": "dark"
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "shape": "ReturnsBool",
+  "selected": 2
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "shape": "Normal",
+  "selected": 4
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "shape": "Ending",
+  "selected": 0
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "selected": -1
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "selected": 2
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "selected": 0,
+  "mode": "dark"
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    },
+    {
+     "kind": "Branch",
+     "name": "last one here",
+     "id": "p6"
+    }
+   ]
+  },
+  "selected": 4
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "shape": "ReturnsValue",
+  "selected": -1
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "shape": "ReturnsBool",
+  "selected": 1
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "shape": "Ending",
+  "selected": -1
+ },
+ {
+  "edit": 0,
+  "text": "jump up high"
+ },
+ {
+  "def": {
+   "id": "k1",
+   "shape": "ReturnsValue",
+   "color": "#FF8C1A",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "get",
+     "id": "q1"
+    },
+    {
+     "kind": "Input",
+     "name": "n",
+     "value_type": "Number",
+     "id": "q2"
+    },
+    {
+     "kind": "Input",
+     "name": "flag",
+     "value_type": "Bool",
+     "component": true,
+     "id": "q4"
+    },
+    {
+     "kind": "Input",
+     "name": "size",
+     "id": "q6"
+    },
+    {
+     "kind": "Button",
+     "text": "settings",
+     "id": "q5",
+     "inputs": [
+      "q2"
+     ]
+    },
+    {
+     "kind": "Label",
+     "text": "end"
+    }
+   ]
+  },
+  "edit": 1,
+  "text": "number"
+ },
+ {
+  "def": {
+   "id": "b1",
+   "shape": "Normal",
+   "color": "#59C059",
+   "icon": "repeat",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": "if",
+     "id": "p1"
+    },
+    {
+     "kind": "Input",
+     "name": "cond",
+     "value_type": "Bool",
+     "id": "p2"
+    },
+    {
+     "kind": "Branch",
+     "name": "then",
+     "id": "p3"
+    },
+    {
+     "kind": "Label",
+     "text": "else",
+     "id": "p4"
+    },
+    {
+     "kind": "Branch",
+     "name": "otherwise",
+     "id": "p5"
+    }
+   ]
+  },
+  "edit": 4,
+  "text": "a very long branch name"
+ },
+ {
+  "error": "Give the block a name",
+  "selected": -1
+ },
+ {
+  "width": 520,
+  "selected": -1
+ },
+ {
+  "allowBranches": false,
+  "selected": -1
+ },
+ {
+  "shapes": [
+   "Normal"
+  ],
+  "selected": -1
+ },
+ {
+  "shapes": [
+   "ReturnsBool"
+  ],
+  "selected": -1
+ },
+ {
+  "icon": "star",
+  "color": "#C65BCF",
+  "selected": -1,
+  "mode": "dark"
+ },
+ {
+  "def": {
+   "id": "e",
+   "pieces": [
+    {
+     "kind": "Label",
+     "text": ""
+    },
+    {
+     "kind": "Input",
+     "name": ""
+    }
+   ]
+  },
+  "selected": -1
+ },
+ {
+  "height": 400,
+  "selected": -1
+ }
+]
