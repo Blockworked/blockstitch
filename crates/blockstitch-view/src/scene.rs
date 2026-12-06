@@ -105,8 +105,83 @@ pub struct Text {
     pub left_padding: f64,
     #[serde(default)]
     pub content_width: f64,
+    /// Elided on the right with an ellipsis when wider than the box.
+    #[serde(default)]
+    pub elide: bool,
+    /// Spacing of the lines of a multi-line text; 0 for a single line.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub line_height: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn left() -> i32 {
     1
+}
+
+impl Scene {
+    /// The scene drawn at `zoom` and then moved by `(dx, dy)`, as a canvas
+    /// shows it scrolled and zoomed.
+    pub fn transformed(&self, zoom: f64, dx: f64, dy: f64) -> Vec<Item> {
+        transform(&self.items, zoom, dx, dy)
+    }
+}
+
+/// `items` scaled by `zoom` about the origin, then moved by (dx, dy).
+pub fn transform(items: &[Item], zoom: f64, dx: f64, dy: f64) -> Vec<Item> {
+    let p = |x: f64, y: f64| (x * zoom + dx, y * zoom + dy);
+    items
+        .iter()
+        .map(|item| {
+            let mut item = item.clone();
+            match &mut item {
+                Item::Rect {
+                    x,
+                    y,
+                    w,
+                    h,
+                    radius,
+                    border_width,
+                    ..
+                } => {
+                    (*x, *y) = p(*x, *y);
+                    *w *= zoom;
+                    *h *= zoom;
+                    *radius *= zoom;
+                    *border_width *= zoom;
+                }
+                Item::Path { x, y, scale, .. } => {
+                    (*x, *y) = p(*x, *y);
+                    *scale *= zoom;
+                }
+                Item::Text(t) => {
+                    (t.x, t.y) = p(t.x, t.y);
+                    t.w *= zoom;
+                    t.h *= zoom;
+                    t.size *= zoom;
+                    t.baseline *= zoom;
+                    t.left_padding *= zoom;
+                    t.content_width *= zoom;
+                    t.line_height *= zoom;
+                }
+                Item::Icon { x, y, w, h, .. } | Item::Clip { x, y, w, h } => {
+                    (*x, *y) = p(*x, *y);
+                    *w *= zoom;
+                    *h *= zoom;
+                }
+                Item::Image {
+                    x, y, w, h, scale, ..
+                } => {
+                    (*x, *y) = p(*x, *y);
+                    *w *= zoom;
+                    *h *= zoom;
+                    *scale *= zoom;
+                }
+                Item::Unclip => {}
+            }
+            item
+        })
+        .collect()
 }

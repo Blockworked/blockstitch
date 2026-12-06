@@ -26,7 +26,11 @@ function textItem(item, p, opacity) {
     return { kind: "text", x: p.x, y: p.y, w: item.width, h: item.height, text: item.text, color: col(item.color),
         opacity: opacity, family: f.family, size: f.pixelSize > 0 ? f.pixelSize : f.pointSize * 96 / 72,
         weight: weightOf(f), italic: !!f.italic, baseline: item.baselineOffset,
-        hAlign: item.horizontalAlignment, contentWidth: item.contentWidth, contentHeight: item.contentHeight, leftPadding: item.leftPadding || 0 };
+        hAlign: item.horizontalAlignment,
+        // An elided Text's contentWidth is what's left after eliding; keep the full width.
+        contentWidth: item.elide === 1 ? item.implicitWidth - (item.leftPadding || 0) - (item.rightPadding || 0) : item.contentWidth, contentHeight: item.contentHeight, leftPadding: item.leftPadding || 0,
+        elide: item.elide === 1 /* ElideRight */,
+        lineHeight: item.textDocument !== undefined ? item.contentHeight / Math.max(1, item.lineCount) : 0 };
 }
 
 function scene(root, win, starts) {

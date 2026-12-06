@@ -310,6 +310,9 @@ pub struct Zoom {
     /// Glide length in ms, or None when no glide runs.
     pub glide: Option<f64>,
     pub elapsed: f64,
+    /// The content's size at zoom 1, when the view's content scales with
+    /// the zoom (a Flickable bound to it); None keeps it as it is.
+    pub world: Option<(f64, f64)>,
 }
 
 impl Default for Zoom {
@@ -326,6 +329,7 @@ impl Default for Zoom {
             to_zoom: 1.0,
             glide: None,
             elapsed: 0.0,
+            world: None,
         }
     }
 }
@@ -346,6 +350,10 @@ impl Zoom {
         let vx = self.from_view_x + (self.view_x - self.from_view_x) * t;
         let vy = self.from_view_y + (self.view_y - self.from_view_y) * t;
         self.zoom = z;
+        if let Some((w, h)) = self.world {
+            view.content_width = w * z;
+            view.content_height = h * z;
+        }
         view.content_x = 0f64.max(
             0f64.max(view.content_width - view.width)
                 .min(self.anchor_x * z - vx),
@@ -420,5 +428,44 @@ impl Zoom {
         if t >= 1.0 {
             self.glide = None;
         }
+    }
+}
+
+/// One wheel or touchpad event, as Qt reports it: `angle` in eighths of a
+/// degree (120 a notch), `pixel` in pixels, `at` in viewport pixels.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Wheel {
+    pub angle: (f64, f64),
+    pub pixel: (f64, f64),
+    pub touchpad: bool,
+    pub ctrl: bool,
+    pub at: (f64, f64),
+}
+
+/// A touchpad zoom step glides this long, so the stream stays smooth.
+pub const TOUCHPAD_ZOOM_MS: f64 = 80.0;
+
+/// `BlockCanvas`'s wheel handler: Ctrl zooms 12% a notch around the
+/// pointer, otherwise a wheel glides and a touchpad follows.
+pub fn canvas_wheel(scroll: &mut SmoothScroll, zoom: &mut Zoom, view: &mut View, ev: &Wheel) {
+    if ev.ctrl {
+        let delta = if ev.angle.1 != 0.0 {
+            ev.angle.1
+        } else {
+            ev.pixel.1 * 12.0
+        };
+        let factor = 1.12f64.powf(delta / if ev.touchpad { 240.0 } else { 120.0 });
+        let to = zoom.target() * factor;
+        let ms = ev.touchpad.then_some(TOUCHPAD_ZOOM_MS);
+        zoom.zoom_at(view, scroll, ev.at, to, true, ms);
+        return;
+    }
+    zoom.glide = None;
+    let px = scroll.wheel_step(ev.angle.0, ev.pixel.0, ev.touchpad, 6.0);
+    let py = scroll.wheel_step(ev.angle.1, ev.pixel.1, ev.touchpad, 6.0);
+    if ev.touchpad {
+        scroll.follow(view, px, py);
+    } else {
+        scroll.scroll_by(view, px, py, true);
     }
 }

@@ -114,6 +114,8 @@ pub enum Kind {
         tone: Tone,
         top: f64,
         centre: bool,
+        /// Elided on the right when the box is narrower than the text.
+        elide: bool,
     },
 }
 
@@ -273,6 +275,7 @@ impl Context<'_> {
                 tone: Tone::Text,
                 top: 0.0,
                 centre: false,
+                elide: false,
             },
             w,
             h,
@@ -1484,6 +1487,9 @@ impl Context<'_> {
             let first = text.split('\n').next().unwrap_or("");
             let mut line = self.text(first, BLOCK_TEXT, NORMAL);
             line.w = line.w.min(260.0);
+            if let Kind::Text { elide, .. } = &mut line.kind {
+                *elide = true;
+            }
             let badge_text = if lines == 2 {
                 "+1 line".to_string()
             } else {

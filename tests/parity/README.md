@@ -16,8 +16,20 @@ rasterizing and text, not layout.
 | `run.sh` | All of the above, dark and light, at 1x and 2x |
 | `fonts/` | Atkinson Hyperlegible Next (OFL), the font Blockwork ships, for both frontends |
 | `fixtures/g0-dark-1x.json` | A dump the Rust silhouette test reads |
+| `docs/`, `geometry.sh`, `fixtures/geometry/` | G1: where QML lays out each document (and what it paints there), which `blockstitch-view`'s layout and paint tests must match |
+| `snap.sh`, `palette.sh`, `scroll.sh` | G1: QML's snapping, palette search and scroll/zoom maths, replayed by the Rust tests |
+| `canvas.sh` | G2: the GPUI canvas against the QML canvas on the same document, zoomed too, plus the large document's frame times |
+| `fixtures/large/` | 360 strands (basic tiled 12 by 10) for `canvas <fixture> bench` |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:
 `mesa-vulkan-drivers`). The spike builds from inside its crate, which pins its
 own Rust version.
+
+`Scene.qml` takes `doc=<file>` and `zoom=<z>`; the GPUI canvas takes the
+geometry fixture (the document plus Qt's text widths) and the same `zoom=<z>`,
+or `bench` to scroll down 9 px a frame for 600 frames and print the frame
+interval and its own build and paint time. Regenerate the large fixture with
+`tests/parity/geometry.sh fixtures/large/doc.json` and move the output from
+`fixtures/geometry/` to `fixtures/large/large.json`: the QML dump only records
+the strands in its window, so it can't serve the layout test.

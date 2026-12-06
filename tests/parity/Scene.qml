@@ -5,7 +5,7 @@ import "dump.js" as Dump
 import "snap.js" as Snap
 
 // The parity scene: one document (docs/*.json) on a canvas.
-// Run with `qml6 Scene.qml -- [dark|light] [geometry] [doc=<file>]`; prints one "PARITY-DUMP {json}"
+// Run with `qml6 Scene.qml -- [dark|light] [geometry] [doc=<file>] [zoom=<z>]`; prints one "PARITY-DUMP {json}"
 // line once it has settled, then stays open for a screenshot.
 Window {
     id: win
@@ -43,6 +43,14 @@ Window {
         lazyStrands: false
     }
 
+    // `zoom=<z>` zooms about the middle of the view, without a glide.
+    Timer {
+        interval: 500; running: true
+        onTriggered: {
+            const arg = Qt.application.arguments.find(a => a.startsWith("zoom="));
+            if (arg) canvas.setZoom(Number(arg.slice(5)));
+        }
+    }
     Timer {
         interval: 1500; running: true
         onTriggered: {

@@ -3,6 +3,8 @@
 # prints a "PARITY-" line. Usage:
 #   tests/parity/capture.sh <out.png> <scale> <width> <height> -- <command...>
 # The command's "PARITY-DUMP" line, if any, is saved next to the image as .json.
+# With <out.png> "-" it takes no screenshot: it waits for a "PARITY-BENCH" line
+# (the GPUI canvas's `bench` argument) and prints it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; scale="$2"; width="$3"; height="$4"; shift 4; [[ $1 == -- ]] && shift
@@ -29,6 +31,11 @@ export WAYLAND_DISPLAY=$(basename "$(ls "$state/xdg"/wayland-[0-9]* | grep -v lo
 export SWAYSOCK=$(ls "$state/xdg"/sway-ipc.*.sock)
 export QT_QPA_PLATFORM=wayland
 "$@" >"$state/app.log" 2>&1 </dev/null &
+if [[ $out == - ]]; then
+    for _ in $(seq 1800); do grep -q "PARITY-BENCH\|panicked" "$state/app.log" && break; sleep 0.1; done
+    grep -E "PARITY-BENCH|panicked" "$state/app.log" || { cat "$state/app.log" >&2; exit 1; }
+    exit 0
+fi
 for _ in $(seq 600); do grep -q "PARITY-" "$state/app.log" && break; sleep 0.1; done
 grep -q "PARITY-" "$state/app.log" || { cat "$state/app.log" >&2; echo "frontend never became ready" >&2; exit 1; }
 sleep 0.5

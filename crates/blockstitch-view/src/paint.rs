@@ -111,6 +111,7 @@ impl Painter<'_> {
                 tone,
                 top,
                 centre,
+                elide,
             } => {
                 if !text.is_empty() {
                     let (cw, ch) = self.measure.text(text, *size, *weight);
@@ -130,6 +131,8 @@ impl Painter<'_> {
                         h_align: 1,
                         left_padding: 0.0,
                         content_width: cw,
+                        elide: *elide,
+                        line_height: 0.0,
                     }));
                 }
             }
@@ -158,6 +161,8 @@ impl Painter<'_> {
                     h_align: 1,
                     left_padding: 0.0,
                     content_width: self.measure.advance(text, BLOCK_TEXT, NORMAL),
+                    elide: true,
+                    line_height: 0.0,
                 }));
             }
             Kind::Leaf { text, flat } => {
@@ -189,6 +194,8 @@ impl Painter<'_> {
                         h_align: 1,
                         left_padding: 0.0,
                         content_width: self.measure.text(placeholder, BLOCK_TEXT, NORMAL).0,
+                        elide: true,
+                        line_height: 0.0,
                     }));
                 }
             }
@@ -235,6 +242,8 @@ impl Painter<'_> {
                         h_align: 1,
                         left_padding: 0.0,
                         content_width: cw,
+                        elide: false,
+                        line_height: self.line(BLOCK_TEXT, NORMAL),
                     }));
                 }
                 out.push(Item::Unclip);
@@ -334,6 +343,8 @@ impl Painter<'_> {
             h_align: 1,
             left_padding: left,
             content_width: self.measure.input(text, BLOCK_TEXT, NORMAL),
+            elide: false,
+            line_height: 0.0,
         })
     }
 
@@ -426,4 +437,63 @@ fn rounded(w: f64, h: f64, r: f64) -> String {
         js(0.5 + r),
         js(0.5 + r)
     )
+}
+
+/// The canvas's dot grid (`BlockCanvas`'s tiled image): a dot every 22 px
+/// through the document origin at `origin`, covering `w` by `h`.
+pub fn grid(origin: (f64, f64), w: f64, h: f64, dark: bool) -> Item {
+    let left = origin.0.rem_euclid(22.0) - 22.0;
+    let top = origin.1.rem_euclid(22.0) - 22.0;
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44'><g fill='{}'><circle cx='0' cy='0' r='2.3'/><circle cx='44' cy='0' r='2.3'/><circle cx='0' cy='44' r='2.3'/><circle cx='44' cy='44' r='2.3'/></g></svg>",
+        theme("grid", dark)
+    );
+    Item::Image {
+        x: left,
+        y: top,
+        w: 2.0 * (w - left + 44.0),
+        h: 2.0 * (h - top + 44.0),
+        source: format!("data:image/svg+xml;utf8,{svg}"),
+        fill_mode: 3,
+        opacity: 1.0,
+        scale: 0.5,
+    }
+}
+
+/// BlockCanvas's zoom in, zoom out and reset buttons, in the bottom right
+/// corner of a `w` by `h` canvas: round 40 px StitchButtons, 18 px in.
+pub fn zoom_buttons(w: f64, h: f64, dark: bool) -> Vec<Item> {
+    let icons = Icons::default();
+    let (x, top) = (w - 18.0 - 40.0, h - 18.0 - 3.0 * 40.0 - 2.0 * 8.0);
+    let mut out = vec![];
+    for (i, name) in ["zoom-in", "zoom-out", "rotate-ccw"]
+        .into_iter()
+        .enumerate()
+    {
+        let y = top + i as f64 * 48.0;
+        out.push(Item::Rect {
+            x,
+            y,
+            w: 40.0,
+            h: 40.0,
+            color: theme("panelRaised", dark).into(),
+            radius: 20.0,
+            border: Some(theme("border", dark).into()),
+            border_width: 1.0,
+            opacity: 1.0,
+        });
+        out.push(Item::Icon {
+            x: x + 12.0,
+            y: y + 12.0,
+            w: 16.0,
+            h: 16.0,
+            name: name.into(),
+            body: icons.body(name).into(),
+            color: theme("text", dark).into(),
+            stroke_width: 2.0,
+            filled: false,
+            opacity: 1.0,
+        });
+    }
+    out
 }
