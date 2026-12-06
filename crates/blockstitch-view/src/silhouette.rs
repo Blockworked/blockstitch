@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 /// What `BlockSurface` is given: its shape and, for a wrap block, its bars and mouths.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Surface {
     pub shape: String,

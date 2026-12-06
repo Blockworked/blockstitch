@@ -1,0 +1,247 @@
+{
+ "rows": {
+  "Start": {
+   "shape": "header",
+   "icon": "play",
+   "head": [
+    {
+     "kind": "label",
+     "text": "when started"
+    }
+   ]
+  },
+  "Say": {
+   "icon": "message-square",
+   "head": [
+    {
+     "kind": "label",
+     "text": "say"
+    },
+    {
+     "kind": "value",
+     "field": "SayText",
+     "key": "text"
+    }
+   ]
+  },
+  "Wait": {
+   "icon": "clock",
+   "head": [
+    {
+     "kind": "label",
+     "text": "wait"
+    },
+    {
+     "kind": "value",
+     "field": "WaitDuration",
+     "key": "duration",
+     "unit": "ms"
+    }
+   ]
+  }
+ },
+ "variables": [
+  "score"
+ ],
+ "strands": [
+  {
+   "id": "a",
+   "x": -410,
+   "y": -250,
+   "instructions": [
+    {
+     "id": "start",
+     "type": "Start"
+    },
+    {
+     "id": "set",
+     "type": "SetVariable",
+     "name": "score",
+     "value": {
+      "kind": "Number",
+      "value": 0
+     }
+    },
+    {
+     "id": "rep",
+     "type": "Repeat",
+     "count": {
+      "kind": "Number",
+      "value": 10
+     },
+     "body": [
+      {
+       "id": "say",
+       "type": "Say",
+       "text": {
+        "kind": "Text",
+        "value": "Hello, world"
+       }
+      },
+      {
+       "id": "chg",
+       "type": "ChangeVariable",
+       "name": "score",
+       "value": {
+        "kind": "Number",
+        "value": 1
+       }
+      }
+     ]
+    },
+    {
+     "id": "wait",
+     "type": "Wait",
+     "duration": {
+      "kind": "Op",
+      "op": "Add",
+      "args": [
+       {
+        "kind": "Number",
+        "value": 100
+       },
+       {
+        "kind": "Number",
+        "value": 50
+       }
+      ],
+      "saved": {
+       "kind": "Number",
+       "value": 0
+      }
+     }
+    },
+    {
+     "id": "ever",
+     "type": "Forever",
+     "body": []
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "x": 20,
+   "y": -250,
+   "instructions": [
+    {
+     "id": "if",
+     "type": "If",
+     "condition": {
+      "kind": "Op",
+      "op": "Gt",
+      "args": [
+       {
+        "kind": "Var",
+        "name": "score"
+       },
+       {
+        "kind": "Number",
+        "value": 5
+       }
+      ],
+      "saved": {
+       "kind": "Bool"
+      }
+     },
+     "body": [
+      {
+       "id": "say2",
+       "type": "Say",
+       "text": {
+        "kind": "Op",
+        "op": "Join",
+        "args": [
+         {
+          "kind": "Text",
+          "value": "score is "
+         },
+         {
+          "kind": "Var",
+          "name": "score"
+         }
+        ],
+        "saved": {
+         "kind": "Text",
+         "value": ""
+        }
+       }
+      }
+     ]
+    },
+    {
+     "id": "brk",
+     "type": "EscapeLoop"
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "x": 20,
+   "y": -60,
+   "instructions": [
+    {
+     "id": "ife",
+     "type": "IfElse",
+     "condition": {
+      "kind": "Bool"
+     },
+     "then_body": [
+      {
+       "id": "add",
+       "type": "AddToList",
+       "value": {
+        "kind": "Op",
+        "op": "Round",
+        "args": [
+         {
+          "kind": "Number",
+          "value": 2.5
+         }
+        ],
+        "saved": {
+         "kind": "Number",
+         "value": 0
+        }
+       }
+      }
+     ],
+     "else_body": []
+    },
+    {
+     "id": "whl",
+     "type": "While",
+     "condition": {
+      "kind": "Op",
+      "op": "And",
+      "args": [
+       {
+        "kind": "Bool"
+       },
+       {
+        "kind": "Op",
+        "op": "Not",
+        "args": [
+         {
+          "kind": "Bool"
+         }
+        ],
+        "saved": {
+         "kind": "Bool"
+        }
+       }
+      ],
+      "saved": {
+       "kind": "Bool"
+      }
+     },
+     "body": [
+      {
+       "id": "cont",
+       "type": "ContinueLoop"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
