@@ -146,7 +146,7 @@ impl Node {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unsupported(pub String);
 
-type Out<T> = Result<T, Unsupported>;
+pub type Out<T> = Result<T, Unsupported>;
 
 fn unsupported<T>(what: impl Into<String>) -> Out<T> {
     Err(Unsupported(what.into()))
@@ -428,28 +428,7 @@ impl Context<'_> {
             }
         }
         let head = row(7.0, head);
-        let bodies: Vec<&[Value]> = if ty == "BranchCallBlock" {
-            let branches = ins
-                .get("branches")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
-            branches
-                .iter()
-                .map(|b| b.as_array().map(Vec::as_slice).unwrap_or_default())
-                .collect()
-        } else {
-            let keys = reg.mouth_keys(ty);
-            (0..keys.len().max(1))
-                .map(|k| {
-                    keys.get(k)
-                        .and_then(|key| ins.get(key))
-                        .and_then(Value::as_array)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default()
-                })
-                .collect()
-        };
+        let bodies = self.bodies(ins);
         let slots = bodies.len();
         let mut mouths = Vec::with_capacity(slots);
         for body in &bodies {
@@ -512,6 +491,32 @@ impl Context<'_> {
             h,
         )
         .with(children))
+    }
+
+    /// A wrap block's bodies, one per mouth (`BlockRegistry.body`).
+    pub fn bodies<'v>(&self, ins: &'v Value) -> Vec<&'v [Value]> {
+        let ty = str_of(ins, "type");
+        if ty == "BranchCallBlock" {
+            let branches = ins
+                .get("branches")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            return branches
+                .iter()
+                .map(|b| b.as_array().map(Vec::as_slice).unwrap_or_default())
+                .collect();
+        }
+        let keys = self.registry.mouth_keys(ty);
+        (0..keys.len().max(1))
+            .map(|k| {
+                keys.get(k)
+                    .and_then(|key| ins.get(key))
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+            })
+            .collect()
     }
 
     /// The blocks in one mouth: their column, the mouth's height, and
@@ -1727,7 +1732,7 @@ fn surface(
     }
 }
 
-fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
+pub(crate) fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 

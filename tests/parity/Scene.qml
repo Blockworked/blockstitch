@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import com.blockworked.Blockstitch 1.0
 import "dump.js" as Dump
+import "snap.js" as Snap
 
 // The parity scene: one document (docs/*.json) on a canvas.
 // Run with `qml6 Scene.qml -- [dark|light] [geometry] [doc=<file>]`; prints one "PARITY-DUMP {json}"
@@ -45,7 +46,13 @@ Window {
     Timer {
         interval: 1500; running: true
         onTriggered: {
-            if (Qt.application.arguments.indexOf("geometry") >= 0) {
+            if (Qt.application.arguments.indexOf("snap") >= 0) {
+                try {
+                    console.log("PARITY-SNAP " + JSON.stringify(Snap.sweep(canvas, win.doc, t => BlockRegistry.connector(t))));
+                } finally {
+                    Qt.quit();
+                }
+            } else if (Qt.application.arguments.indexOf("geometry") >= 0) {
                 try {
                     console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { document: JSON.parse(win.docText) })));
                 } finally {

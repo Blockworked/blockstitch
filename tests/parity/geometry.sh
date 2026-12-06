@@ -19,7 +19,7 @@ for doc in "${docs[@]}"; do
     timeout 60 "$here/qml.sh" dark geometry "doc=$doc" >"$state/log" 2>&1 || true
     line="$(grep "PARITY-GEOMETRY " "$state/log" | head -1 | sed 's/.*PARITY-GEOMETRY //')"
     [[ -n $line ]] || { grep -iE "warn|error" "$state/log" >&2; echo "$doc: no geometry" >&2; exit 1; }
-    python3 -c 'import json,sys; json.dump(json.loads(sys.argv[1]), open(sys.argv[2], "w"), indent=0, ensure_ascii=False)' "$line" "$out"
+    printf '%s' "$line" | python3 -c 'import json,sys; json.dump(json.load(sys.stdin), open(sys.argv[1], "w"), indent=0, ensure_ascii=False)' "$out"
     grep -iE "warn|error" "$state/log" | grep -v "PARITY-" | head -5 >&2 || true
     echo "$out"
 done
