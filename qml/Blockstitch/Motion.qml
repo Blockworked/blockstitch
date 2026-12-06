@@ -8,6 +8,7 @@ QtObject {
     property real durationScale: 1
     readonly property bool enabled: durationScale > 0
 
+    // BEGIN GENERATED timing (blockstitch-view src/tokens.rs; BLESS=1 cargo test -p blockstitch-view rewrites)
     // Hover and press feedback.
     readonly property int quick: dur(110)
     // Menus, popups, toggles and other small state changes.
@@ -16,6 +17,7 @@ QtObject {
     readonly property int slow: dur(240)
     // Easing a mouse wheel notch to its scroll target.
     readonly property int scroll: dur(180)
+    // END GENERATED timing
 
     function dur(ms) { return Math.round(ms * durationScale); }
 }

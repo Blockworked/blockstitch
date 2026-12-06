@@ -5,6 +5,7 @@ QtObject {
     // Empty follows the desktop, including changes made while the app is open.
     property string mode: ""
     // Text inside blocks: labels, fields and dropdowns. Header captions are one smaller.
+    // BEGIN GENERATED tokens (blockstitch-view src/tokens.rs; BLESS=1 cargo test -p blockstitch-view rewrites)
     readonly property int blockText: 13
     readonly property bool dark: mode === "dark" || (mode !== "light" && Qt.styleHints.colorScheme === Qt.Dark)
     readonly property color window: dark ? "#1d1e20" : "#f3f4f6"
@@ -42,4 +43,5 @@ QtObject {
     readonly property color dangerBorder: dark ? "#5c2a2c" : "#dda2a2"
     readonly property int radius: 6
     readonly property int spacing: 12
+    // END GENERATED tokens
 }

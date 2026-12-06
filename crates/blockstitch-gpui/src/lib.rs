@@ -5,7 +5,7 @@
 //! compared pixel for pixel before any layout is ported.
 
 pub mod scene;
-pub mod silhouette;
+pub use blockstitch_view::silhouette;
 
 use gpui::{
     App, Bounds, Corners, Edges, Font, FontFeatures, FontStyle, FontWeight, Hsla, PathBuilder,

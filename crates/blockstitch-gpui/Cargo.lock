@@ -598,8 +598,17 @@ name = "blockstitch-gpui"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "blockstitch-view",
  "gpui",
  "gpui_platform",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "blockstitch-view"
+version = "0.1.0"
+dependencies = [
  "serde",
  "serde_json",
 ]
