@@ -216,43 +216,73 @@ fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut A
             FontStyle::Normal
         },
     };
-    let text: SharedString = t.text.replace('\n', " ").into();
-    let run = TextRun {
-        len: text.len(),
-        font,
-        color: color(&t.color, t.opacity),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
     let font_size = px(t.size as f32);
-    let line = window
-        .text_system()
-        .shape_line(text, font_size, &[run], None);
-    // Put GPUI's baseline where Qt's is: paint_line centres ascent+descent in
-    // the line height, so pick the top that lands the baseline on Qt's.
-    let line_height = line.ascent + line.descent;
-    let width = f64::from(line.width);
-    let x = match t.h_align {
-        2 => t.x + t.w - width,
-        4 => t.x + (t.w - width) / 2.0,
-        _ => t.x + t.left_padding,
+    let shape = |text: String, window: &mut Window| {
+        let text: SharedString = text.into();
+        let run = TextRun {
+            len: text.len(),
+            font: font.clone(),
+            color: color(&t.color, t.opacity),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window
+            .text_system()
+            .shape_line(text, font_size, &[run], None)
     };
-    if std::env::var_os("PARITY_WIDTHS").is_some() {
-        println!(
-            "PARITY-WIDTH {:?} qml={:.3} gpui={:.3}",
-            t.text, t.content_width, width
+    let lines: Vec<&str> = if t.line_height > 0.0 {
+        t.text.split('\n').collect()
+    } else {
+        vec![&t.text]
+    };
+    for (i, text) in lines.into_iter().enumerate() {
+        let mut line = shape(text.replace('\n', " "), window);
+        // Qt's ElideRight: the longest prefix that fits with an ellipsis.
+        let room = t.w - t.left_padding;
+        // Qt's own width decides, since GPUI's run a little wider.
+        if t.elide && t.content_width > room + 0.01 {
+            let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+            let (mut lo, mut hi) = (0, ends.len());
+            while lo < hi {
+                let mid = (lo + hi).div_ceil(2);
+                let cut = shape(format!("{}\u{2026}", &text[..ends[mid]]), window);
+                if f64::from(cut.width) <= room {
+                    lo = mid
+                } else {
+                    hi = mid - 1
+                }
+            }
+            line = shape(
+                format!("{}\u{2026}", &text[..ends.get(lo).copied().unwrap_or(0)]),
+                window,
+            );
+        }
+        // Put GPUI's baseline where Qt's is: paint_line centres ascent+descent in
+        // the line height, so pick the top that lands the baseline on Qt's.
+        let line_height = line.ascent + line.descent;
+        let width = f64::from(line.width);
+        let x = match t.h_align {
+            2 => t.x + t.w - width,
+            4 => t.x + (t.w - width) / 2.0,
+            _ => t.x + t.left_padding,
+        };
+        if std::env::var_os("PARITY_WIDTHS").is_some() {
+            println!(
+                "PARITY-WIDTH {:?} qml={:.3} gpui={:.3}",
+                t.text, t.content_width, width
+            );
+        }
+        let top = oy + t.y + t.baseline + i as f64 * t.line_height - f64::from(line.ascent);
+        let _ = line.paint(
+            p(ox + x, top),
+            line_height,
+            TextAlign::Left,
+            None,
+            window,
+            cx,
         );
     }
-    let top = oy + t.y + t.baseline - f64::from(line.ascent);
-    let _ = line.paint(
-        p(ox + x, top),
-        line_height,
-        TextAlign::Left,
-        None,
-        window,
-        cx,
-    );
 }
 
 /// Only the canvas's dot grid is an image in the G0 scene: an SVG tile of one dot.
