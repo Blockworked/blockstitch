@@ -32,6 +32,7 @@ rasterizing and text, not layout.
 | `palette-paint/`, `palette-paint.sh`, `fixtures/palette-paint/` | G4: what PalettePanel paints in 41 states (five layouts, search, scroll, dark, trash) for each `palette/` config; `palette_panel.rs` must paint the same items, and the GPUI palette must reach them through clicks and typing |
 | `palette-gpui.sh` | G4: `blockstitch-gpui`'s live palette (`bin/palette`) screenshotted against `Palette.qml` (its `shot=` mode) in a spread of those states |
 | `palette-drag/`, `palette-drag.sh`, `fixtures/palette-drag/` | G4: palette entries (blocks, values, calls) dragged through PaletteDragController onto a BlockCanvas on a grid of drop points; `palette_drag.rs` must submit the same edit and paint the same gap mid-drag |
+| `comments/`, `comments.sh`, `fixtures/comments/` | G4: comment cards (attached, collapsed, wrapped, tall, light) and floating values over the basic document; `tests/comments.rs` must paint the same, connectors and wrap points included |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:

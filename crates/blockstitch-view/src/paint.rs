@@ -136,6 +136,7 @@ impl Painter<'_> {
                         content_width: cw,
                         elide: *elide,
                         line_height: 0.0,
+                        breaks: vec![],
                     }));
                 }
             }
@@ -166,6 +167,7 @@ impl Painter<'_> {
                     content_width: self.measure.text(text, BLOCK_TEXT, NORMAL).0,
                     elide: true,
                     line_height: 0.0,
+                    breaks: vec![],
                 }));
             }
             Kind::Structured { text } => {
@@ -188,6 +190,7 @@ impl Painter<'_> {
                     content_width: tw,
                     elide: false,
                     line_height: 0.0,
+                    breaks: vec![],
                 }));
             }
             Kind::Leaf {
@@ -232,6 +235,7 @@ impl Painter<'_> {
                         content_width: self.measure.text(placeholder, BLOCK_TEXT, NORMAL).0,
                         elide: true,
                         line_height: 0.0,
+                        breaks: vec![],
                     }));
                 }
             }
@@ -280,6 +284,7 @@ impl Painter<'_> {
                         content_width: cw,
                         elide: false,
                         line_height: self.line(BLOCK_TEXT, NORMAL),
+                        breaks: vec![],
                     }));
                 }
                 out.push(Item::Unclip);
@@ -472,6 +477,7 @@ impl Painter<'_> {
             content_width: self.measure.input(text, BLOCK_TEXT, NORMAL),
             elide: false,
             line_height: 0.0,
+            breaks: vec![],
         })
     }
 

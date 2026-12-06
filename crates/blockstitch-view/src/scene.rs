@@ -128,6 +128,32 @@ pub struct Text {
     /// Spacing of the lines of a multi-line text; 0 for a single line.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub line_height: f64,
+    /// Where a wrapping text area starts each line past the first, in chars.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breaks: Vec<usize>,
+}
+
+impl Text {
+    /// The lines it shows: one, its newlines', or where it wrapped.
+    pub fn lines(&self) -> Vec<String> {
+        if self.line_height <= 0.0 {
+            return vec![self.text.clone()];
+        }
+        if self.breaks.is_empty() {
+            return self.text.split('\n').map(str::to_string).collect();
+        }
+        let chars: Vec<char> = self.text.chars().collect();
+        let mut starts = vec![0];
+        starts.extend(self.breaks.iter().map(|&b| b.min(chars.len())));
+        starts.push(chars.len());
+        starts
+            .windows(2)
+            .map(|w| {
+                let line: String = chars[w[0]..w[1].max(w[0])].iter().collect();
+                line.trim_end_matches('\n').to_string()
+            })
+            .collect()
+    }
 }
 
 fn is_zero(v: &f64) -> bool {

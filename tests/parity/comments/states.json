@@ -1,0 +1,319 @@
+[
+ {
+  "name": "attached",
+  "comments": [
+   {
+    "id": "n1",
+    "x": 120,
+    "y": -250,
+    "text": "hello",
+    "collapsed": false,
+    "attached_to": "if"
+   }
+  ]
+ },
+ {
+  "name": "collapsed",
+  "comments": [
+   {
+    "id": "n1",
+    "x": 120,
+    "y": -250,
+    "text": "hello",
+    "collapsed": true,
+    "attached_to": "if"
+   }
+  ]
+ },
+ {
+  "name": "loose",
+  "comments": [
+   {
+    "id": "n2",
+    "x": 200,
+    "y": 0,
+    "text": "",
+    "collapsed": false
+   }
+  ]
+ },
+ {
+  "name": "wrapped",
+  "comments": [
+   {
+    "id": "n3",
+    "x": 200,
+    "y": -100,
+    "text": "A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it. A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it. A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it.",
+    "collapsed": false,
+    "attached_to": "whl"
+   }
+  ]
+ },
+ {
+  "name": "tall",
+  "comments": [
+   {
+    "id": "n4",
+    "x": 200,
+    "y": -250,
+    "text": "Line 1 of a long note\nLine 2 of a long note\nLine 3 of a long note\nLine 4 of a long note\nLine 5 of a long note\nLine 6 of a long note\nLine 7 of a long note\nLine 8 of a long note\nLine 9 of a long note\nLine 10 of a long note\nLine 11 of a long note\nLine 12 of a long note\nLine 13 of a long note\nLine 14 of a long note\nLine 15 of a long note\nLine 16 of a long note\nLine 17 of a long note\nLine 18 of a long note\nLine 19 of a long note\nLine 20 of a long note\nLine 21 of a long note\nLine 22 of a long note\nLine 23 of a long note\nLine 24 of a long note\nLine 25 of a long note\nLine 26 of a long note\nLine 27 of a long note\nLine 28 of a long note\nLine 29 of a long note",
+    "collapsed": false
+   }
+  ]
+ },
+ {
+  "name": "nested",
+  "comments": [
+   {
+    "id": "n5",
+    "x": -150,
+    "y": -60,
+    "text": "inside a mouth",
+    "collapsed": false,
+    "attached_to": "wait"
+   },
+   {
+    "id": "n6",
+    "x": 120,
+    "y": 130,
+    "text": "second",
+    "collapsed": true,
+    "attached_to": "brk"
+   }
+  ]
+ },
+ {
+  "name": "floating",
+  "floating": [
+   {
+    "id": "f1",
+    "x": 300,
+    "y": 250,
+    "value": {
+     "kind": "Number",
+     "value": 5
+    }
+   },
+   {
+    "id": "f2",
+    "x": 300,
+    "y": 300,
+    "value": {
+     "kind": "Op",
+     "op": "Add",
+     "args": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Var",
+       "name": "score"
+      }
+     ]
+    }
+   },
+   {
+    "id": "f3",
+    "x": 300,
+    "y": 350,
+    "value": {
+     "kind": "Op",
+     "op": "And",
+     "args": [
+      {
+       "kind": "Bool"
+      },
+      {
+       "kind": "Op",
+       "op": "Not",
+       "args": [
+        {
+         "kind": "Bool"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "f4",
+    "x": -420,
+    "y": 230,
+    "value": {
+     "kind": "Var",
+     "name": "score"
+    },
+    "origin_block_id": "set"
+   }
+  ]
+ },
+ {
+  "name": "both",
+  "comments": [
+   {
+    "id": "n1",
+    "x": 120,
+    "y": -250,
+    "text": "hello",
+    "collapsed": false,
+    "attached_to": "if"
+   }
+  ],
+  "floating": [
+   {
+    "id": "f1",
+    "x": 300,
+    "y": 250,
+    "value": {
+     "kind": "Number",
+     "value": 5
+    }
+   },
+   {
+    "id": "f2",
+    "x": 300,
+    "y": 300,
+    "value": {
+     "kind": "Op",
+     "op": "Add",
+     "args": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Var",
+       "name": "score"
+      }
+     ]
+    }
+   },
+   {
+    "id": "f3",
+    "x": 300,
+    "y": 350,
+    "value": {
+     "kind": "Op",
+     "op": "And",
+     "args": [
+      {
+       "kind": "Bool"
+      },
+      {
+       "kind": "Op",
+       "op": "Not",
+       "args": [
+        {
+         "kind": "Bool"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "f4",
+    "x": -420,
+    "y": 230,
+    "value": {
+     "kind": "Var",
+     "name": "score"
+    },
+    "origin_block_id": "set"
+   }
+  ]
+ },
+ {
+  "name": "attached-light",
+  "mode": "light",
+  "comments": [
+   {
+    "id": "n1",
+    "x": 120,
+    "y": -250,
+    "text": "hello",
+    "collapsed": false,
+    "attached_to": "if"
+   }
+  ],
+  "floating": [
+   {
+    "id": "f1",
+    "x": 300,
+    "y": 250,
+    "value": {
+     "kind": "Number",
+     "value": 5
+    }
+   },
+   {
+    "id": "f2",
+    "x": 300,
+    "y": 300,
+    "value": {
+     "kind": "Op",
+     "op": "Add",
+     "args": [
+      {
+       "kind": "Number",
+       "value": 1
+      },
+      {
+       "kind": "Var",
+       "name": "score"
+      }
+     ]
+    }
+   },
+   {
+    "id": "f3",
+    "x": 300,
+    "y": 350,
+    "value": {
+     "kind": "Op",
+     "op": "And",
+     "args": [
+      {
+       "kind": "Bool"
+      },
+      {
+       "kind": "Op",
+       "op": "Not",
+       "args": [
+        {
+         "kind": "Bool"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "f4",
+    "x": -420,
+    "y": 230,
+    "value": {
+     "kind": "Var",
+     "name": "score"
+    },
+    "origin_block_id": "set"
+   }
+  ]
+ },
+ {
+  "name": "wrapped-light",
+  "mode": "light",
+  "comments": [
+   {
+    "id": "n3",
+    "x": 200,
+    "y": -100,
+    "text": "A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it. A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it. A comment that wraps over several lines, with a verylongwordthatcannotbreakanywhere in it.",
+    "collapsed": false,
+    "attached_to": "whl"
+   }
+  ]
+ }
+]

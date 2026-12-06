@@ -249,6 +249,7 @@ impl Painter<'_> {
             content_width: cw,
             elide: false,
             line_height: 0.0,
+            breaks: vec![],
         }
     }
 

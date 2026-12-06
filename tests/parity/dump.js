@@ -30,7 +30,18 @@ function textItem(item, p, opacity) {
         // An elided Text's contentWidth is what's left after eliding; keep the full width.
         contentWidth: item.elide === 1 ? item.implicitWidth - (item.leftPadding || 0) - (item.rightPadding || 0) : item.contentWidth, contentHeight: item.contentHeight, leftPadding: item.leftPadding || 0,
         elide: item.elide === 1 /* ElideRight */,
-        lineHeight: item.textDocument !== undefined ? item.contentHeight / Math.max(1, item.lineCount) : 0 };
+        lineHeight: item.textDocument !== undefined ? item.contentHeight / Math.max(1, item.lineCount) : 0,
+        breaks: wrapBreaks(item) };
+}
+
+// Where a wrapping text area's lines start, past the first (the newlines
+// it holds count too), so a painter wraps where Qt did.
+function wrapBreaks(item) {
+    if (item.textDocument === undefined || !item.wrapMode || item.lineCount < 2) return undefined;
+    const line = item.contentHeight / item.lineCount, out = [];
+    for (let i = 1; i < item.lineCount; ++i)
+        out.push(item.positionAt(item.leftPadding, item.topPadding + line * (i + 0.5)));
+    return out;
 }
 
 function scene(root, win, starts) {
@@ -85,7 +96,10 @@ function scene(root, win, starts) {
         } else if (kind === "shape") {
             for (const d of item.data) {
                 if (!String(d).startsWith("QQuickShapePath")) continue;
-                const svg = d.pathElements.length && d.pathElements[0].path !== undefined ? d.pathElements[0].path : "";
+                let svg = d.pathElements.length && d.pathElements[0].path !== undefined ? d.pathElements[0].path : "";
+                // Straight lines from a start point, as a comment's connector.
+                if (!svg && d.pathElements.length && d.pathElements[0].relativeX !== undefined)
+                    svg = "M" + d.startX + " " + d.startY + Array.from(d.pathElements).map(e => " L" + e.x + " " + e.y).join("");
                 if (svg) out.push({ kind: "path", x: p.x, y: p.y, w: item.width, h: item.height, svg: svg,
                     fill: col(d.fillColor), stroke: col(d.strokeColor), strokeWidth: d.strokeWidth, opacity: opacity,
                     scale: item.mapToItem(root, 1, 0).x - p.x });
