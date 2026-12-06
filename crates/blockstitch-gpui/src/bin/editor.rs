@@ -16,6 +16,7 @@ use blockstitch_view::drag::{self, Edit};
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{Operator, Registry, Row};
+use blockstitch_view::value_drag;
 use gpui::{
     App, Bounds, MouseButton, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
@@ -102,7 +103,21 @@ fn main() -> anyhow::Result<()> {
                     cx.new(|_| StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin));
                 let mut next = 0;
                 cx.subscribe(&canvas, move |canvas, ev: &CanvasEvent, cx| {
-                    let CanvasEvent::Edit(edit) = ev;
+                    let edit = match ev {
+                        CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::Value(edit) => {
+                            println!("PARITY-VALUE-EDIT {}", serde_json::to_string(edit).unwrap());
+                            let edit = edit.clone();
+                            canvas.update(cx, |c, cx| {
+                                let mut doc = c.document().clone();
+                                if value_drag::apply(&c.layout(), &mut doc.strands, &edit) {
+                                    c.set_document(doc);
+                                }
+                                cx.notify();
+                            });
+                            return;
+                        }
+                    };
                     println!("PARITY-EDIT {}", serde_json::to_string(edit).unwrap());
                     if matches!(edit, Edit::Outside { .. }) {
                         return;

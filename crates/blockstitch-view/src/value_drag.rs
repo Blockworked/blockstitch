@@ -486,3 +486,120 @@ pub fn lay_out(cx: &Context, board: &Board, look: &Look) -> Out<Vec<Node>> {
         .map(|s| cx.strand(s.id, s.x + board.origin.0, s.y + board.origin.1, s.blocks))
         .collect()
 }
+
+/// Where a field's value sits in its block's JSON: the key, and an index
+/// into it when the key holds a list.
+fn field_key(cx: &Context, ins: &Value, field: &str) -> Option<(String, Option<usize>)> {
+    match field {
+        "Condition" => return Some(("condition".into(), None)),
+        "RepeatCount" => return Some(("count".into(), None)),
+        _ => {}
+    }
+    if let Some(n) = field.strip_prefix("CallArg:") {
+        return Some(("args".into(), Some(n.parse().ok()?)));
+    }
+    let row = cx.registry.row(str_of(ins, "type"))?;
+    let pieces = row
+        .head
+        .iter()
+        .chain(row.components.iter().flat_map(|c| &c.pieces));
+    pieces.into_iter().find_map(|p| match p {
+        crate::rows::Piece::Value {
+            field: f,
+            key,
+            index,
+            ..
+        } if f == field => Some((key.clone(), *index)),
+        _ => None,
+    })
+}
+
+/// The JSON a field location names, made if missing.
+fn slot_mut<'v>(cx: &Context, strands: &'v mut [Value], at: &Location) -> Option<&'v mut Value> {
+    let Location::Field {
+        strand_id,
+        index,
+        field_id,
+        path,
+    } = at
+    else {
+        return None;
+    };
+    let strand = strands.iter_mut().find(|s| str_of(s, "id") == strand_id)?;
+    let (base, last) = index.split_at(index.len().checked_sub(1)?);
+    let blocks = strand.get_mut("instructions")?.as_array_mut()?;
+    let ins = crate::drag::list_mut(cx, blocks, base)?.get_mut(last[0].index)?;
+    let (key, i) = field_key(cx, ins, field_id)?;
+    let o = ins.as_object_mut()?;
+    let mut v = match i {
+        None => o.entry(key).or_insert(Value::Null),
+        Some(i) => {
+            let list = o.entry(key).or_insert_with(|| Value::Array(vec![]));
+            let list = list.as_array_mut()?;
+            if list.len() <= i {
+                list.resize(i + 1, Value::Null);
+            }
+            &mut list[i]
+        }
+    };
+    for &step in path {
+        v = v.get_mut("args")?.as_array_mut()?.get_mut(step)?;
+    }
+    Some(v)
+}
+
+/// What a slot shows once its value leaves: the value it displaced, or
+/// Number 0 inside another value.
+fn left_behind(value: &Value, nested: bool) -> Value {
+    match value.get("saved") {
+        Some(v) if !v.is_null() => v.clone(),
+        _ if nested => serde_json::json!({"kind": "Number", "value": 0}),
+        _ => Value::Null,
+    }
+}
+
+/// Applies a value edit to strands as JSON, for hosts that keep JSON: a
+/// move between slots, or a value dropped off the canvas. A value dropped on
+/// the canvas becomes a floating value, which JSON strands don't hold, so
+/// that is false, as is an edit that no longer fits.
+pub fn apply(cx: &Context, strands: &mut [Value], edit: &ValueEdit) -> bool {
+    match edit {
+        ValueEdit::ValueMoveRequested {
+            from, to: Some(to), ..
+        } => {
+            let Some(mut value) = slot_mut(cx, strands, from).map(|v| v.clone()) else {
+                return false;
+            };
+            let Some(old) = slot_mut(cx, strands, to).map(|v| v.clone()) else {
+                return false;
+            };
+            if let Some(v) = slot_mut(cx, strands, from) {
+                *v = left_behind(&value, !from.path().is_empty());
+            }
+            if let Some(o) = value.as_object_mut() {
+                // The target's own value comes back when this one leaves.
+                o.remove("saved");
+                if !old.is_null()
+                    && !matches!(str_of(&old, "kind"), "Op" | "Var" | "Param" | "Call")
+                {
+                    o.insert("saved".into(), old);
+                }
+            }
+            match slot_mut(cx, strands, to) {
+                Some(v) => {
+                    *v = value;
+                    true
+                }
+                None => false,
+            }
+        }
+        ValueEdit::ValueDragOutside { location, .. } => match slot_mut(cx, strands, location) {
+            Some(v) => {
+                *v = left_behind(&v.clone(), !location.path().is_empty());
+                true
+            }
+            None => false,
+        },
+        _ => false,
+    }
+}

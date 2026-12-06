@@ -304,3 +304,54 @@ fn every_value_drag_sends_what_qml_sent() {
         bad.join("\n")
     );
 }
+
+#[test]
+fn every_slot_move_applies_to_json() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
+    let trace: Vec<Gesture> =
+        serde_json::from_str(&std::fs::read_to_string(format!("{root}/value/trace.json")).unwrap())
+            .unwrap();
+    let mut moved = 0;
+    for g in &trace {
+        let Some(Ok(edit)) = g
+            .edits
+            .first()
+            .map(|e| serde_json::from_value::<value_drag::ValueEdit>(e.clone()))
+        else {
+            continue;
+        };
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{root}/geometry/{}.json", g.doc)).unwrap(),
+        )
+        .unwrap();
+        let doc = &geo.document;
+        let mut registry = Registry::default();
+        registry.register_rows(doc.rows.clone());
+        let measure = Table::new(&geo.measures);
+        let cx = Context {
+            registry: &registry,
+            measure: &measure,
+            variables: &doc.variables,
+            lists: &doc.lists,
+            dicts: &[],
+            definitions: &doc.definitions,
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        };
+        let mut strands = doc.strands.clone();
+        let applied = value_drag::apply(&cx, &mut strands, &edit);
+        let value_drag::ValueEdit::ValueMoveRequested { to: Some(_), .. } = &edit else {
+            assert_eq!(
+                applied,
+                matches!(edit, value_drag::ValueEdit::ValueDragOutside { .. }),
+                "{edit:?}"
+            );
+            continue;
+        };
+        assert!(applied, "{edit:?}");
+        assert_ne!(strands, doc.strands, "{edit:?}");
+        moved += 1;
+    }
+    assert!(moved > 50, "only {moved} slot moves");
+}

@@ -724,7 +724,7 @@ impl BlockDrag {
 }
 
 /// The list `base` names inside `blocks`, to change.
-fn list_mut<'v>(
+pub(crate) fn list_mut<'v>(
     cx: &Context,
     blocks: &'v mut Vec<Value>,
     base: &[Step],
