@@ -123,6 +123,8 @@ fn main() -> anyhow::Result<()> {
                     let c = canvas.clone();
                     window.on_next_frame(move |window, cx| {
                         c.update(cx, |c, cx| {
+                            // The shot shows where the gap ends up.
+                            c.set_duration_scale(0.0);
                             let down = Pointer::Down {
                                 at: (fx, fy),
                                 inside: true,

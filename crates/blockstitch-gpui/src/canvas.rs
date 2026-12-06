@@ -7,8 +7,10 @@
 use std::rc::Rc;
 use std::time::Instant;
 
+use blockstitch_view::drag::Look;
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
+use blockstitch_view::motion::Behaviors;
 use blockstitch_view::paint::{grid, theme, zoom_buttons};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
@@ -68,6 +70,31 @@ pub struct StitchCanvas {
     drag: Option<BlockDrag>,
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
+    /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
+    motion: Motion,
+    duration_scale: f64,
+    born: Instant,
+}
+
+#[derive(Default)]
+struct Motion {
+    shifts: Behaviors,
+    mouths: Behaviors,
+    widths: Behaviors,
+}
+
+impl Motion {
+    fn new(scale: f64) -> Self {
+        let dur = (140.0 * scale).round();
+        Self {
+            shifts: Behaviors::new(dur),
+            mouths: Behaviors::new(dur),
+            widths: Behaviors::new(dur),
+        }
+    }
+    fn running(&self, now: f64) -> bool {
+        self.shifts.running(now) || self.mouths.running(now) || self.widths.running(now)
+    }
 }
 
 impl EventEmitter<CanvasEvent> for StitchCanvas {}
@@ -100,6 +127,9 @@ impl StitchCanvas {
             held: None,
             drag: None,
             frame: None,
+            motion: Motion::default(),
+            duration_scale: 1.0,
+            born: Instant::now(),
         };
         c.set_document(doc);
         c
@@ -111,7 +141,15 @@ impl StitchCanvas {
         self.drag = None;
         self.frame = None;
         self.held = None;
+        // A new document lands where it is, without easing.
+        self.motion = Motion::new(self.duration_scale);
         self.lay_out();
+    }
+
+    /// Multiplies every duration, as `Motion.durationScale`: 0 is instant.
+    pub fn set_duration_scale(&mut self, scale: f64) {
+        self.duration_scale = scale;
+        self.motion = Motion::new(scale);
     }
 
     pub fn document(&self) -> &Document {
@@ -308,10 +346,22 @@ impl StitchCanvas {
 
     /// Lays the canvas out as the drag shows it now.
     fn refresh_frame(&mut self) {
-        let Some(d) = &self.drag else {
+        if self.drag.is_none() {
             self.frame = None;
             return;
-        };
+        }
+        let mut motion = std::mem::take(&mut self.motion);
+        let frame = self.ease(&mut motion);
+        self.motion = motion;
+        if let Some(f) = frame {
+            self.frame = Some(f);
+        }
+    }
+
+    /// The drag's frame with its gap, mouths and widths as they show now.
+    fn ease(&self, motion: &mut Motion) -> Option<(Frame, Vec<Item>)> {
+        let d = self.drag.as_ref()?;
+        let now = self.born.elapsed().as_secs_f64() * 1000.0;
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -319,9 +369,45 @@ impl StitchCanvas {
             nodes: &nodes,
             origin: (WORLD_PAD, WORLD_PAD),
         };
-        let Ok(frame) = d.frame(&self.layout(), &board) else {
-            return;
+        let layout = self.layout();
+        let target = d.look(&layout, &board);
+        // Where everything is heading, for the wrap widths it gives.
+        let aim = d.frame_with(&layout, &board, &target, &mut |_, t| t).ok()?;
+        let mut shown = Look {
+            mouths: target.mouths.clone(),
+            widths: Default::default(),
         };
+        let mut keys: Vec<String> = motion.mouths.keys().cloned().collect();
+        keys.extend(target.mouths.keys().map(|(id, k)| format!("{id}#{k}")));
+        for key in keys {
+            let Some((id, k)) = key.rsplit_once('#') else {
+                continue;
+            };
+            let at = (id.to_string(), k.parse().unwrap_or(0));
+            let goal = target.mouths.get(&at).map_or(0.0, |m| m.delta);
+            let delta = motion.mouths.value(&key, goal, 0.0, now);
+            shown.mouths.entry(at).or_default().delta = delta;
+        }
+        let mut was = std::collections::HashMap::new();
+        for n in &nodes {
+            wraps(n, &mut |id, w| {
+                was.insert(id.to_string(), w);
+            });
+        }
+        for n in aim.below.iter().chain(&aim.above) {
+            wraps(n, &mut |id, w| {
+                let first = was.get(id).copied().unwrap_or(w);
+                let v = motion.widths.value(id, w, first, now);
+                if v != w {
+                    shown.widths.insert(id.to_string(), v);
+                }
+            });
+        }
+        let shifts = &mut motion.shifts;
+        let frame = d.frame_with(&layout, &board, &shown, &mut |id, t| {
+            shifts.value(id, t, 0.0, now)
+        });
+        let frame = frame.ok()?;
         let kit = self.kit.clone();
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
@@ -329,8 +415,7 @@ impl StitchCanvas {
         };
         let mut items = vec![];
         painter.paint_frame(&frame, &mut items);
-        drop(refs);
-        self.frame = Some((frame, items));
+        Some((frame, items))
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
@@ -412,6 +497,18 @@ impl StitchCanvas {
     }
 }
 
+/// Every wrap block's id and width.
+fn wraps(node: &Node, f: &mut impl FnMut(&str, f64)) {
+    if let Kind::Block { id, surface, .. } = &node.kind
+        && surface.shape == "wrap"
+    {
+        f(id, node.w);
+    }
+    for c in &node.children {
+        wraps(c, f);
+    }
+}
+
 /// Outlines block `id` and lifts it over its siblings, as hovering does.
 fn light(node: &mut Node, id: &str) -> bool {
     if let Kind::Block { id: i, lit, .. } = &mut node.kind
@@ -427,6 +524,11 @@ fn light(node: &mut Node, id: &str) -> bool {
 impl Render for StitchCanvas {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.tick() {
+            window.request_animation_frame();
+        }
+        let now = self.born.elapsed().as_secs_f64() * 1000.0;
+        if self.drag.is_some() && self.motion.running(now) {
+            self.refresh_frame();
             window.request_animation_frame();
         }
         let cursor = if self.drag.is_some() {

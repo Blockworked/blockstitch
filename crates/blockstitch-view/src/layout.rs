@@ -520,7 +520,10 @@ impl Context<'_> {
                 let rows = c.children.iter().take(l.keep.unwrap_or(usize::MAX));
                 rows.fold(m.max(l.min_width), |m, r| m.max(r.w))
             });
-        let w = 218.0_f64.max(head.w + 42.0).max(SPINE + body_width + 24.0);
+        let mut w = 218.0_f64.max(head.w + 42.0).max(SPINE + body_width + 24.0);
+        if let Some(shown) = self.look.and_then(|l| l.widths.get(&id)) {
+            w = *shown;
+        }
         let eff: Vec<f64> = (0..slots)
             .map(|k| EMPTY_MOUTH.max(mouths[k].1 + look(k).delta))
             .collect();
