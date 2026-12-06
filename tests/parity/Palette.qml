@@ -4,7 +4,9 @@ import com.blockworked.Blockstitch 1.0
 
 // The palette's model under a set of queries: `doc=<file>` from palette/
 // gives the panel's properties, the rows and operators to register, and the
-// queries. Prints one "PARITY-PALETTE {json}" line and quits.
+// queries. Prints one "PARITY-PALETTE {json}" line and quits. With
+// `shot=<state json>` (as palette-paint/states.json) it shows that state
+// instead and prints "PARITY-READY", for a screenshot.
 Window {
     id: win
     width: 360; height: 700
@@ -17,12 +19,25 @@ Window {
         return JSON.parse(xhr.responseText);
     }
     readonly property string docText: JSON.stringify(doc)
+    readonly property var shot: {
+        const arg = Qt.application.arguments.find(a => a.startsWith("shot="));
+        return arg ? JSON.parse(arg.slice(5)) : null;
+    }
     Component.onCompleted: {
         Motion.durationScale = 0;
         BlockRegistry.registerRows(doc.rows || {});
         BlockRegistry.registerOperators(doc.operators || {});
         for (const k in doc.config)
             panel[k] = doc.config[k];
+        if (shot) {
+            Theme.mode = shot.mode || "light";
+            panel.layout = shot.layout || "rail";
+            panel.flyoutOpen = !!shot.flyoutOpen;
+            panel.category = shot.category || "all";
+            panel.searchText = shot.search || "";
+            panel.trashActive = !!shot.trash;
+            panel.trashArmed = shot.trash === "armed";
+        }
     }
     PalettePanel {
         id: panel
@@ -32,6 +47,10 @@ Window {
     Timer {
         interval: 300; running: true
         onTriggered: {
+            if (win.shot) {
+                console.log("PARITY-READY");
+                return;
+            }
             try {
                 const out = {
                     categories: panel.categories.map(c => c.id),

@@ -6,6 +6,7 @@
 
 pub mod canvas;
 pub mod controls;
+pub mod palette;
 pub mod popups;
 pub mod scene;
 mod text_input;

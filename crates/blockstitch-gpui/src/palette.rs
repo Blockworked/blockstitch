@@ -1,0 +1,657 @@
+//! The block palette as a GPUI view: `PalettePanel` painted from the shared
+//! panel layout, with its rail, chips, tiles, accordion, flyout, search and
+//! scrolling, and blocks dragged out of it. The drag is only reported; the
+//! host carries it onto the canvas, as hosts of the QML panel do.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use blockstitch_view::controls::{Control, Field};
+use blockstitch_view::layout::{Context as Layout, Node};
+use blockstitch_view::paint::Painter;
+use blockstitch_view::palette::{Config, Palette};
+use blockstitch_view::palette_panel::{Panel, State, Target, Trash, View};
+use blockstitch_view::rows::Registry;
+use blockstitch_view::scroll::{self, SmoothScroll};
+use gpui::{
+    Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, MouseButton, Pixels, Point,
+    Render, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point, prelude::*,
+    px, quad, size,
+};
+use serde_json::Value;
+
+use crate::controls::{ControlEvent, Kit, StitchControl};
+use crate::popups::{Pointer, surface};
+
+/// Pixels the pointer moves before a press becomes a drag (`BlockDragArea`).
+const DRAG_THRESHOLD: f64 = 5.0;
+/// How long the pointer rests on a rail entry before it switches (`hoverIntent`).
+const HOVER_INTENT: Duration = Duration::from_millis(140);
+
+/// What the panel tells its host, named after PalettePanel's signals.
+#[derive(Debug, Clone)]
+pub enum PaletteEvent {
+    /// `dragStarted`: the spec, the laid-out entry, the window point and
+    /// where in the entry it was picked up.
+    DragStarted {
+        spec: Value,
+        node: Box<Node>,
+        at: (f64, f64),
+        offset: (f64, f64),
+    },
+    DragMoved((f64, f64)),
+    DragEnded((f64, f64)),
+    DragCanceled,
+    /// A double click on an entry (`blockActivated`, `valueActivated`, ...).
+    Activated(Value),
+    /// A section's button (`makeVariable`, `makeList`, `makeDict` or the
+    /// host's), `makeBlock` or `browseBlocks`.
+    Action(String),
+    /// A list or dict row's checkbox (`listEditorStateRequested`, ...).
+    CollectionShown {
+        noun: String,
+        name: String,
+        visible: bool,
+    },
+}
+
+struct Pressed {
+    at: (f64, f64),
+    target: Target,
+    /// The hit's corner, for an entry's pick-up offset.
+    corner: (f64, f64),
+    dragging: bool,
+}
+
+pub struct StitchPalette {
+    kit: Rc<Kit>,
+    registry: Rc<Registry>,
+    pub config: Config,
+    pub state: State,
+    search: Entity<StitchControl>,
+    scroll: SmoothScroll,
+    view: scroll::View,
+    last_frame: Option<Instant>,
+    pressed: Option<Pressed>,
+    /// The rail entry waiting out its hover intent.
+    pending: Option<String>,
+    _intent: Option<Task<()>>,
+    window_origin: Rc<Cell<Point<Pixels>>>,
+    _search: Subscription,
+}
+
+impl EventEmitter<PaletteEvent> for StitchPalette {}
+
+impl StitchPalette {
+    pub fn new(
+        kit: Rc<Kit>,
+        registry: Rc<Registry>,
+        config: Config,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let field = Control::Field(Field {
+            placeholder_text: "Search blocks".into(),
+            enabled: true,
+            right_padding: Some(30.0),
+            ..Default::default()
+        });
+        let search = cx.new(|cx| StitchControl::new(field, kit.clone(), window, cx));
+        let sub = cx.subscribe(&search, |this: &mut Self, _, ev: &ControlEvent, cx| {
+            if let ControlEvent::Edited(text) = ev {
+                this.state.search = text.clone();
+                cx.notify();
+            }
+        });
+        StitchPalette {
+            kit,
+            registry,
+            config,
+            state: State::default(),
+            search,
+            scroll: SmoothScroll::default(),
+            view: scroll::View::default(),
+            last_frame: None,
+            pressed: None,
+            pending: None,
+            _intent: None,
+            window_origin: Rc::new(Cell::new(Point::default())),
+            _search: sub,
+        }
+    }
+
+    /// `layout`: clears the search, closes the flyout and picks its category.
+    pub fn set_layout(&mut self, layout: &str, cx: &mut Context<Self>) {
+        self.state.layout = layout.into();
+        self.state.flyout_open = false;
+        self.set_search("", cx);
+        let category = if layout == "accordion" {
+            self.config.accordion_category.clone()
+        } else {
+            "all".into()
+        };
+        self.set_category(&category, cx);
+    }
+
+    pub fn set_search(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.state.search = text.into();
+        self.search.update(cx, |s, cx| s.set_text(text, cx));
+        cx.notify();
+    }
+
+    /// Back at the top whenever the category changes.
+    pub fn set_category(&mut self, category: &str, cx: &mut Context<Self>) {
+        if self.state.category != category {
+            self.state.category = category.into();
+            self.scroll.stop();
+            self.view.content_y = 0.0;
+            self.state.scroll = 0.0;
+        }
+        cx.notify();
+    }
+
+    pub fn set_trash(&mut self, trash: Trash, cx: &mut Context<Self>) {
+        self.state.trash = trash;
+        cx.notify();
+    }
+
+    /// `flyoutShown`: the flyout's list is showing.
+    pub fn flyout_shown(&self) -> bool {
+        self.state.layout == "flyout" && self.state.flyout_open && !self.state.dragging
+    }
+
+    /// The width a host gives the panel, as Blockwork does: a closed flyout
+    /// is as wide as its rail.
+    pub fn wanted_width(&self, width: f64) -> f64 {
+        if self.state.layout == "flyout" && !self.flyout_shown() {
+            self.panel().rail_width
+        } else {
+            width
+        }
+    }
+
+    pub fn panel(&self) -> Panel {
+        let lists = names(&self.config.lists);
+        let dicts = names(&self.config.dicts);
+        let cx = Layout {
+            registry: &self.registry,
+            measure: &self.kit.measure,
+            variables: &self.config.variables,
+            lists: &lists,
+            dicts: &dicts,
+            definitions: &self.config.block_definitions,
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        };
+        let painter = Painter {
+            dark: self.kit.dark,
+            registry: Some(&self.registry),
+            measure: &self.kit.measure,
+            fonts: &self.kit.fonts,
+            icons: &self.kit.icons,
+        };
+        let palette = Palette {
+            config: &self.config,
+            registry: &self.registry,
+        };
+        let view = View {
+            palette: &palette,
+            cx: &cx,
+            painter: &painter,
+        };
+        view.paint(&self.state).unwrap_or_default()
+    }
+
+    fn rail_activated(&mut self, id: &str, cx: &mut Context<Self>) {
+        let searching = !self.state.search.trim().is_empty();
+        if self.state.layout == "flyout" {
+            let target = if id == "search" { "all" } else { id };
+            if self.state.flyout_open && self.state.category == target && !searching {
+                self.state.flyout_open = false;
+                cx.notify();
+                return;
+            }
+            self.set_search("", cx);
+            self.set_category(target, cx);
+            self.state.flyout_open = true;
+        } else {
+            self.set_search("", cx);
+            self.set_category(id, cx);
+        }
+    }
+
+    fn tapped(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
+        match target {
+            Target::Rail(id) => {
+                self.rail_activated(&id, cx);
+                if id == "search" && self.state.flyout_open {
+                    let focus = self.search.read(cx).focus_handle(cx);
+                    window.focus(&focus, cx);
+                }
+            }
+            Target::Chip(id) => {
+                self.set_search("", cx);
+                self.set_category(&id, cx);
+            }
+            Target::Tile(id) => self.set_category(&id, cx),
+            Target::Back => self.set_category("all", cx),
+            Target::Header(id) => {
+                let next = if self.state.category == id {
+                    "all"
+                } else {
+                    &id
+                };
+                self.set_category(next, cx);
+            }
+            Target::ClearSearch => self.set_search("", cx),
+            Target::Action(a) => cx.emit(PaletteEvent::Action(a)),
+            Target::MakeBlock => cx.emit(PaletteEvent::Action("makeBlock".into())),
+            Target::Browse => cx.emit(PaletteEvent::Action("browseBlocks".into())),
+            Target::Collection {
+                noun,
+                name,
+                check: true,
+                checked,
+            } => cx.emit(PaletteEvent::CollectionShown {
+                noun,
+                name,
+                visible: !checked,
+            }),
+            _ => {}
+        }
+    }
+
+    /// The rail switches once the pointer rests on an entry (rail layout only).
+    fn hover_rail(&mut self, over: Option<String>, cx: &mut Context<Self>) {
+        if self.state.layout != "rail" || !self.state.search.trim().is_empty() {
+            return;
+        }
+        if over == self.pending {
+            return;
+        }
+        self.pending = over.clone();
+        self._intent = over.map(|id| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(HOVER_INTENT).await;
+                let _ = this.update(cx, |this, cx| {
+                    if this.pending.as_deref() == Some(id.as_str()) && this.state.layout == "rail" {
+                        this.set_category(&id, cx);
+                    }
+                });
+            })
+        });
+    }
+
+    pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        let window_at =
+            |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
+        let origin = self.window_origin.get();
+        match *p {
+            Pointer::Move { at, inside } => {
+                if let Some(pr) = &mut self.pressed {
+                    if pr.dragging {
+                        cx.emit(PaletteEvent::DragMoved(window_at(at, origin)));
+                        return;
+                    }
+                    if let Target::Entry { spec, node } = &pr.target
+                        && (at.0 - pr.at.0).hypot(at.1 - pr.at.1) >= DRAG_THRESHOLD
+                    {
+                        pr.dragging = true;
+                        let ev = PaletteEvent::DragStarted {
+                            spec: spec.clone(),
+                            node: node.clone(),
+                            at: window_at(at, origin),
+                            offset: (pr.at.0 - pr.corner.0, pr.at.1 - pr.corner.1),
+                        };
+                        self.state.dragging = true;
+                        cx.emit(ev);
+                        cx.emit(PaletteEvent::DragMoved(window_at(at, origin)));
+                        cx.notify();
+                        return;
+                    }
+                }
+                let hover = inside.then_some(at);
+                if hover != self.state.hover {
+                    self.state.hover = hover;
+                    let panel = self.panel();
+                    let rail =
+                        hover
+                            .and_then(|(x, y)| panel.hit(x, y))
+                            .and_then(|h| match &h.target {
+                                Target::Rail(id) => Some(id.clone()),
+                                _ => None,
+                            });
+                    self.hover_rail(rail, cx);
+                    cx.notify();
+                }
+            }
+            Pointer::Down {
+                at,
+                inside: true,
+                count,
+                button: MouseButton::Left,
+            } => {
+                let panel = self.panel();
+                let Some(hit) = panel.hit(at.0, at.1) else {
+                    return;
+                };
+                if count == 2
+                    && let Target::Entry { spec, .. } = &hit.target
+                {
+                    cx.emit(PaletteEvent::Activated(spec.clone()));
+                    return;
+                }
+                self.pressed = Some(Pressed {
+                    at,
+                    target: hit.target.clone(),
+                    corner: (hit.x, hit.y),
+                    dragging: false,
+                });
+            }
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Left,
+            } => {
+                let Some(pr) = self.pressed.take() else {
+                    return;
+                };
+                if pr.dragging {
+                    self.state.dragging = false;
+                    cx.emit(PaletteEvent::DragEnded(window_at(at, origin)));
+                    cx.notify();
+                    return;
+                }
+                let panel = self.panel();
+                let same = inside
+                    && panel
+                        .hit(at.0, at.1)
+                        .is_some_and(|h| same_target(&h.target, &pr.target));
+                if same {
+                    self.tapped(pr.target, window, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn clear_pointer(&mut self, p: &Pointer, _: &mut Window, cx: &mut Context<Self>) {
+        if let Pointer::Up {
+            inside: true,
+            button: MouseButton::Left,
+            ..
+        } = p
+            && !self.state.search.trim().is_empty()
+        {
+            self.set_search("", cx);
+        }
+    }
+
+    /// Cancels a drag in progress (Escape, a lost grab).
+    pub fn cancel_drag(&mut self, cx: &mut Context<Self>) {
+        if self.pressed.take().is_some_and(|p| p.dragging) {
+            self.state.dragging = false;
+            cx.emit(PaletteEvent::DragCanceled);
+            cx.notify();
+        }
+    }
+
+    fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        let (angle, pixel, touchpad) = match ev.delta {
+            ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
+            ScrollDelta::Pixels(d) => (f64::from(d.y) * 12.0, f64::from(d.y), true),
+        };
+        let o = self.window_origin.get();
+        let (x, y) = (
+            f64::from(ev.position.x - o.x),
+            f64::from(ev.position.y - o.y),
+        );
+        let panel = self.panel();
+        let step = self.scroll.wheel_step(angle, pixel, touchpad, 6.0);
+        if x < panel.rail_width && matches!(self.state.layout.as_str(), "rail" | "flyout") {
+            let most = (panel.rail_height - self.state.height).max(0.0);
+            self.state.rail_scroll = (self.state.rail_scroll - step).clamp(0.0, most);
+        } else if panel
+            .hits
+            .iter()
+            .any(|h| matches!(h.target, Target::List) && h.contains(x, y))
+        {
+            self.view.content_height = panel.list_height;
+            self.view.height = panel.list_viewport;
+            self.view.content_y = self.state.scroll;
+            self.scroll.scroll_by(&mut self.view, 0.0, step, !touchpad);
+            self.state.scroll = self.view.content_y;
+        }
+        self.last_frame = None;
+        cx.notify();
+    }
+
+    fn tick(&mut self) -> bool {
+        if !self.scroll.running() {
+            self.last_frame = None;
+            return false;
+        }
+        let now = Instant::now();
+        let dt = self
+            .last_frame
+            .map_or(1.0 / 60.0, |t| (now - t).as_secs_f64());
+        self.last_frame = Some(now);
+        self.scroll.tick(&mut self.view, dt);
+        self.state.scroll = self.view.content_y;
+        true
+    }
+}
+
+fn names(list: &[Value]) -> Vec<String> {
+    list.iter()
+        .map(|v| v["name"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+fn same_target(a: &Target, b: &Target) -> bool {
+    match (a, b) {
+        (Target::Rail(x), Target::Rail(y))
+        | (Target::Chip(x), Target::Chip(y))
+        | (Target::Tile(x), Target::Tile(y))
+        | (Target::Header(x), Target::Header(y))
+        | (Target::Action(x), Target::Action(y)) => x == y,
+        (
+            Target::Collection {
+                name: x, check: c, ..
+            },
+            Target::Collection {
+                name: y, check: d, ..
+            },
+        ) => x == y && c == d,
+        _ => std::mem::discriminant(a) == std::mem::discriminant(b),
+    }
+}
+
+impl Render for StitchPalette {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.tick() {
+            window.request_animation_frame();
+        }
+        let mut panel = self.panel();
+        let search_rect = panel.search_rect;
+        let searching = !panel.search_items.is_empty()
+            && (self.state.layout != "flyout" || self.state.flyout_open);
+        // Under the trash target the panel paints the field itself.
+        let overlay = self.state.trash == Trash::Off;
+        // The field draws itself, over where the panel would, and its icon over it.
+        let icon = panel
+            .search_items
+            .end
+            .checked_sub(1)
+            .and_then(|i| panel.items.get(i).cloned());
+        let items: Vec<_> = panel
+            .items
+            .drain(..)
+            .enumerate()
+            .filter(|(i, _)| !(searching && overlay && panel.search_items.contains(i)))
+            .map(|(_, it)| it)
+            .collect();
+        let dashed = panel.dashed.clone();
+        let hover_target = self
+            .state
+            .hover
+            .and_then(|(x, y)| panel.hit(x, y))
+            .map(|h| h.target.clone());
+        let cursor = match (&self.pressed, &hover_target) {
+            (Some(p), _) if p.dragging => CursorStyle::ClosedHand,
+            (_, Some(Target::Entry { .. })) => CursorStyle::OpenHand,
+            (
+                _,
+                Some(
+                    Target::Chip(_)
+                    | Target::Tile(_)
+                    | Target::Back
+                    | Target::Header(_)
+                    | Target::Action(_)
+                    | Target::MakeBlock
+                    | Target::Browse
+                    | Target::ClearSearch,
+                ),
+            ) => CursorStyle::PointingHand,
+            _ => CursorStyle::Arrow,
+        };
+        self.search
+            .update(cx, |s, _| s.size = Some((search_rect.2, search_rect.3)));
+        let origin = self.window_origin.clone();
+        let (w, h) = (self.state.width, self.state.height);
+        let mut root = div()
+            .relative()
+            .w(px(w as f32))
+            .h(px(h as f32))
+            .overflow_hidden()
+            .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
+            .child(surface(
+                items,
+                cx.entity(),
+                false,
+                Some(cursor),
+                Self::pointer,
+            ))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, cx| {
+                        origin.set(bounds.origin);
+                        if let Some(d) = &dashed {
+                            paint_dashed(d, bounds, window, cx);
+                        }
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            );
+        if searching && overlay {
+            root = root.child(
+                div()
+                    .absolute()
+                    .left(px(search_rect.0 as f32))
+                    .top(px(search_rect.1 as f32))
+                    .w(px(search_rect.2 as f32))
+                    .h(px(search_rect.3 as f32))
+                    .child(self.search.clone()),
+            );
+            if let Some(mut icon) = icon {
+                // The icon's MouseArea reaches 4 px past it, and clears a search.
+                let (ix, iy) = match &icon {
+                    blockstitch_view::scene::Item::Icon { x, y, .. } => (*x - 4.0, *y - 4.0),
+                    _ => (0.0, 0.0),
+                };
+                if let blockstitch_view::scene::Item::Icon { x, y, .. } = &mut icon {
+                    *x -= ix;
+                    *y -= iy;
+                }
+                let clearing = !self.state.search.trim().is_empty();
+                let cursor = clearing.then_some(CursorStyle::PointingHand);
+                root = root.child(
+                    div()
+                        .absolute()
+                        .left(px(ix as f32))
+                        .top(px(iy as f32))
+                        .w(px(22.0))
+                        .h(px(22.0))
+                        .child(surface(
+                            vec![icon],
+                            cx.entity(),
+                            clearing,
+                            cursor,
+                            Self::clear_pointer,
+                        )),
+                );
+            }
+        }
+        root
+    }
+}
+
+/// The trash target's outline: 4 px dashes, 3 px gaps, 1.5 px wide.
+fn paint_dashed(
+    d: &blockstitch_view::palette_panel::Dashed,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    _cx: &mut gpui::App,
+) {
+    let (ox, oy) = (f64::from(bounds.origin.x), f64::from(bounds.origin.y));
+    let color = crate::color(&d.stroke, 1.0);
+    let fill = crate::color(&d.fill, 1.0);
+    let at = |x: f64, y: f64| point(px((ox + x) as f32), px((oy + y) as f32));
+    window.paint_quad(quad(
+        Bounds::new(at(d.x, d.y), size(px(d.w as f32), px(d.h as f32))),
+        px(d.radius as f32),
+        fill,
+        px(0.0),
+        gpui::transparent_black(),
+        gpui::BorderStyle::default(),
+    ));
+    // Qt's dash pattern is in stroke widths: 6 px on, 4.5 off, one phase
+    // round the outline from just past the top-left corner.
+    let (on, off, sw) = (6.0, 4.5, 1.5);
+    let r = d.radius;
+    let corner = std::f64::consts::FRAC_PI_2 * r;
+    let edges = [
+        (d.x + r, d.y, 1.0, 0.0, d.w - 2.0 * r),
+        (d.x + d.w, d.y + r, 0.0, 1.0, d.h - 2.0 * r),
+        (d.x + d.w - r, d.y + d.h, -1.0, 0.0, d.w - 2.0 * r),
+        (d.x, d.y + d.h - r, 0.0, -1.0, d.h - 2.0 * r),
+    ];
+    let mut phase = 0.0f64;
+    for (x0, y0, dx, dy, len) in edges {
+        let mut s = 0.0;
+        while s < len {
+            let in_dash = phase % (on + off);
+            let step = if in_dash < on {
+                on - in_dash
+            } else {
+                on + off - in_dash
+            };
+            let step = step.min(len - s);
+            if in_dash < on {
+                let (ax, ay) = (x0 + dx * s, y0 + dy * s);
+                let (bx, by) = (x0 + dx * (s + step), y0 + dy * (s + step));
+                let (lx, ly) = (
+                    ax.min(bx) - sw / 2.0 * dy.abs(),
+                    ay.min(by) - sw / 2.0 * dx.abs(),
+                );
+                let (w, h) = (
+                    (bx - ax).abs() + sw * dy.abs(),
+                    (by - ay).abs() + sw * dx.abs(),
+                );
+                window.paint_quad(gpui::fill(
+                    Bounds::new(at(lx, ly), size(px(w as f32), px(h as f32))),
+                    color,
+                ));
+            }
+            s += step;
+            phase += step;
+        }
+        phase += corner;
+    }
+}
