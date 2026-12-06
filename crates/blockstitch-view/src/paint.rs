@@ -573,11 +573,24 @@ pub fn grid(origin: (f64, f64), w: f64, h: f64, dark: bool) -> Item {
     }
 }
 
+fn zoom_corner(w: f64, h: f64) -> (f64, f64) {
+    (w - 18.0 - 40.0, h - 18.0 - 3.0 * 40.0 - 2.0 * 8.0)
+}
+
+/// Which zoom button (in, out, reset) a `w` by `h` canvas has at `(px, py)`.
+pub fn zoom_button_at(w: f64, h: f64, px: f64, py: f64) -> Option<usize> {
+    let (x, top) = zoom_corner(w, h);
+    (0..3).find(|i| {
+        let y = top + *i as f64 * 48.0;
+        px >= x && py >= y && px < x + 40.0 && py < y + 40.0
+    })
+}
+
 /// BlockCanvas's zoom in, zoom out and reset buttons, in the bottom right
 /// corner of a `w` by `h` canvas: round 40 px StitchButtons, 18 px in.
 pub fn zoom_buttons(w: f64, h: f64, dark: bool) -> Vec<Item> {
     let icons = Icons::default();
-    let (x, top) = (w - 18.0 - 40.0, h - 18.0 - 3.0 * 40.0 - 2.0 * 8.0);
+    let (x, top) = zoom_corner(w, h);
     let mut out = vec![];
     for (i, name) in ["zoom-in", "zoom-out", "rotate-ccw"]
         .into_iter()
