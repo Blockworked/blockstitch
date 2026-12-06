@@ -4,6 +4,8 @@
 //! the edit, and the host answers with `set_document`, as hosts of the QML
 //! canvas do.
 
+use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -12,23 +14,24 @@ use blockstitch_view::drag::{Editing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
 use blockstitch_view::measure::NORMAL;
+use blockstitch_view::menus::{self, Menu, MenuSetup, Sent, Target};
 use blockstitch_view::motion::Behaviors;
-use blockstitch_view::paint::{grid, theme, zoom_buttons};
+use blockstitch_view::paint::{grid, theme, zoom_button_at, zoom_buttons};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::StrandRef;
 use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
-    EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, Point, Render,
-    ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas, div, point,
-    prelude::*, px, size,
+    App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, Entity,
+    EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels,
+    Point, Render, ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas,
+    div, point, prelude::*, px, size,
 };
 use serde_json::Value;
 
 use crate::controls::Kit;
-use crate::popups::{Pointer, surface};
+use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 
 /// Room around the document, in world pixels, like the QML canvas pads it.
@@ -50,6 +53,16 @@ pub struct Document {
 pub enum CanvasEvent {
     Edit(Edit),
     Value(ValueEdit),
+    /// A right-click menu's row was chosen.
+    Menu(Sent),
+}
+
+/// A right-click menu, open on what it was opened for.
+struct OpenMenu {
+    entity: Entity<StitchMenu>,
+    target: Target,
+    rows: Menu,
+    _events: Subscription,
 }
 
 struct Strand {
@@ -105,6 +118,14 @@ pub struct StitchCanvas {
     /// The pointer is over a field it can type into.
     over_leaf: bool,
     typing: Option<Typing>,
+    /// What the menus offer, and which blocks have a comment.
+    menu_setup: MenuSetup,
+    commented: HashSet<String>,
+    menu: Option<OpenMenu>,
+    /// What a right press landed on, for the menus that open on release.
+    right_press: Option<Target>,
+    /// The canvas's top left in the window, as last painted.
+    window_origin: Rc<Cell<Point<Pixels>>>,
     focus: FocusHandle,
     _blink: Task<()>,
     _blur: Option<Subscription>,
@@ -187,6 +208,11 @@ impl StitchCanvas {
             value_items: vec![],
             over_leaf: false,
             typing: None,
+            menu_setup: MenuSetup::default(),
+            commented: HashSet::new(),
+            menu: None,
+            right_press: None,
+            window_origin: Rc::default(),
             focus: cx.focus_handle(),
             _blink: blink,
             _blur: None,
@@ -212,6 +238,92 @@ impl StitchCanvas {
         // A new document lands where it is, without easing.
         self.motion = Motion::new(self.duration_scale);
         self.lay_out();
+    }
+
+    /// The host's menu entries and options (`BlockRegistry.blockMenu`,
+    /// `canvasMenu`, `offerClear`, `canPaste`, ...).
+    pub fn set_menu_setup(&mut self, setup: MenuSetup) {
+        self.menu_setup = setup;
+    }
+
+    /// The blocks with a comment, whose menu offers "Comment".
+    pub fn set_commented(&mut self, ids: HashSet<String>) {
+        self.commented = ids;
+    }
+
+    /// The open right-click menu, if any.
+    pub fn open_menu(&self) -> Option<Entity<StitchMenu>> {
+        self.menu.as_ref().map(|m| m.entity.clone())
+    }
+
+    /// What a right click at `at` lands on.
+    fn menu_target(&self, at: (f64, f64)) -> Target {
+        if zoom_button_at(self.view.width, self.view.height, at.0, at.1).is_some() {
+            return Target::Nothing;
+        }
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        menus::target(&self.layout(), &board, x, y)
+    }
+
+    /// Opens `target`'s menu at view point `at`, as `Menu.popup()` does.
+    fn popup(
+        &mut self,
+        target: Target,
+        at: (f64, f64),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let has_comment = match &target {
+            Target::Block { instruction, .. } => instruction["id"]
+                .as_str()
+                .is_some_and(|id| self.commented.contains(id)),
+            _ => false,
+        };
+        let rows = menus::menu(&target, &self.menu_setup, has_comment);
+        if rows.is_empty() {
+            return;
+        }
+        // The menu takes the keyboard, so a field being typed in finishes.
+        self.commit(cx);
+        let o = self.window_origin.get();
+        let pos = o + point(px(at.0 as f32), px(at.1 as f32));
+        let items = rows.iter().map(|(m, _)| m.clone()).collect();
+        let kit = self.kit.clone();
+        let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
+        let events = cx.subscribe_in(
+            &entity,
+            window,
+            |this, _, ev: &MenuEvent, window, cx| match ev {
+                MenuEvent::Triggered(i) => {
+                    let sent = this
+                        .menu
+                        .as_ref()
+                        .and_then(|m| menus::sent(&m.target, &m.rows.get(*i)?.1));
+                    if let Some(sent) = sent {
+                        cx.emit(CanvasEvent::Menu(sent));
+                    }
+                }
+                MenuEvent::Closed => {
+                    this.menu = None;
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                }
+            },
+        );
+        self.menu = Some(OpenMenu {
+            entity,
+            target,
+            rows,
+            _events: events,
+        });
+        cx.notify();
     }
 
     /// Multiplies every duration, as `Motion.durationScale`: 0 is instant.
@@ -510,6 +622,40 @@ impl StitchCanvas {
 
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        match *p {
+            // A block's menu opens on the press (BlockDragArea), a chip's
+            // and the canvas's on the release (TapHandler, MouseArea.clicked).
+            Pointer::Down {
+                at,
+                inside,
+                button: MouseButton::Right,
+                ..
+            } => {
+                self.right_press = None;
+                if !inside || self.menu.is_some() {
+                    return;
+                }
+                match self.menu_target(at) {
+                    t @ Target::Block { .. } => self.popup(t, at, window, cx),
+                    t => self.right_press = Some(t),
+                }
+                return;
+            }
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Right,
+            } => {
+                if let Some(t) = self.right_press.take()
+                    && inside
+                    && self.menu_target(at) == t
+                {
+                    self.popup(t, at, window, cx);
+                }
+                return;
+            }
+            _ => {}
+        }
         match *p {
             Pointer::Down {
                 at,
@@ -956,6 +1102,8 @@ impl Render for StitchCanvas {
         let field = self.field_paint(window);
         let (entity, focus) = (cx.entity(), self.focus.clone());
         let typing = self.typing.is_some();
+        let origin = self.window_origin.clone();
+        let menu = self.menu.as_ref().map(|m| m.entity.clone());
         div()
             .size_full()
             .track_focus(&self.focus)
@@ -976,6 +1124,7 @@ impl Render for StitchCanvas {
                         canvas(
                             |_, _, _| (),
                             move |bounds, _, window, cx| {
+                                origin.set(bounds.origin);
                                 if let Some((f, (x, y, w, h))) = &field {
                                     let clip = Bounds::new(
                                         bounds.origin + point(px(*x as f32), px(*y as f32)),
@@ -1003,6 +1152,7 @@ impl Render for StitchCanvas {
                         .size_full(),
                     ),
             )
+            .children(menu)
     }
 }
 

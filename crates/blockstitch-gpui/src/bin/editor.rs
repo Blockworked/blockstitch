@@ -2,9 +2,11 @@
 //! geometry) and plays the host: every edit the canvas sends is applied to
 //! the JSON document and handed back.
 //! Usage: editor <fixture.json> [light] [drag=fx,fy,tx,ty] [type=x,y,text]
+//!        [menu=x,y]
 //! `drag=` presses at (fx, fy) and moves to (tx, ty) without letting go, then
 //! prints "PARITY-READY", for a screenshot mid-drag. `type=` clicks the field
 //! at (x, y), selects all and types `text` without committing, for a shot.
+//! `menu=` right-clicks at (x, y) and leaves the menu open.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -15,6 +17,7 @@ use blockstitch_gpui::load_fonts;
 use blockstitch_gpui::popups::Pointer;
 use blockstitch_view::drag::{self, Edit};
 use blockstitch_view::measure::{Measured, Table};
+use blockstitch_view::menus::{HostItem, MenuSetup};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{Operator, Registry, Row};
 use blockstitch_view::value_drag;
@@ -93,6 +96,10 @@ fn main() -> anyhow::Result<()> {
         let y = parts.next()?.parse().ok()?;
         Some((x, y, parts.next()?.to_string()))
     });
+    let menu_at: Option<Vec<f64>> = std::env::args().find_map(|a| {
+        a.strip_prefix("menu=")
+            .map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())
+    });
     gpui_platform::application().run(move |cx: &mut App| {
         load_fonts(cx).expect("bundled fonts");
         let bounds = Bounds::centered(None, size(px(900.0), px(560.0)), cx);
@@ -107,12 +114,28 @@ fn main() -> anyhow::Result<()> {
             },
             move |window, cx| {
                 let kit = Rc::new(Kit::new(cx, dark, Some(Table::new(&measures)), fonts));
-                let canvas =
-                    cx.new(|cx| StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin, cx));
+                let canvas = cx.new(|cx| {
+                    let mut c = StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin, cx);
+                    // A host entry, as Blockwork adds its own.
+                    c.set_menu_setup(MenuSetup {
+                        block_menu: vec![HostItem {
+                            id: "run".into(),
+                            icon: "play".into(),
+                            text: "Run strand".into(),
+                            danger: false,
+                        }],
+                        ..Default::default()
+                    });
+                    c
+                });
                 let mut next = 0;
                 cx.subscribe(&canvas, move |canvas, ev: &CanvasEvent, cx| {
                     let edit = match ev {
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::Menu(sent) => {
+                            println!("PARITY-MENU {}", serde_json::to_string(sent).unwrap());
+                            return;
+                        }
                         CanvasEvent::Value(edit) => {
                             println!("PARITY-VALUE-EDIT {}", serde_json::to_string(edit).unwrap());
                             let edit = edit.clone();
@@ -142,6 +165,31 @@ fn main() -> anyhow::Result<()> {
                     });
                 })
                 .detach();
+                if let Some(&[x, y]) = menu_at.as_deref() {
+                    let c = canvas.clone();
+                    window.on_next_frame(move |window, cx| {
+                        c.update(cx, |c, cx| {
+                            for p in [
+                                Pointer::Down {
+                                    at: (x, y),
+                                    inside: true,
+                                    count: 1,
+                                    button: MouseButton::Right,
+                                },
+                                Pointer::Up {
+                                    at: (x, y),
+                                    inside: true,
+                                    button: MouseButton::Right,
+                                },
+                            ] {
+                                c.pointer(&p, window, cx);
+                            }
+                        });
+                        window.on_next_frame(|window, _| {
+                            window.on_next_frame(|_, _| println!("PARITY-READY"));
+                        });
+                    });
+                }
                 if let Some((x, y, text)) = typed.clone() {
                     let c = canvas.clone();
                     window.on_next_frame(move |window, cx| {
