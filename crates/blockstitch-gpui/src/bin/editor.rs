@@ -15,6 +15,7 @@ use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::load_fonts;
 use blockstitch_gpui::popups::Pointer;
+use blockstitch_view::comments::NoteEdit;
 use blockstitch_view::drag::{self, Edit};
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::menus::{HostItem, MenuSetup};
@@ -84,6 +85,7 @@ fn main() -> anyhow::Result<()> {
         variables: f.document.variables,
         lists: f.document.lists,
         definitions: f.document.definitions,
+        ..Default::default()
     };
     let fonts = f.scene.fonts;
     let held: Option<Vec<f64>> = std::env::args().find_map(|a| {
@@ -139,6 +141,36 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::Note(edit) => {
+                            println!("PARITY-NOTE {}", serde_json::to_string(edit).unwrap());
+                            let edit = edit.clone();
+                            canvas.update(cx, |c, cx| {
+                                let mut doc = c.document().clone();
+                                for n in &mut doc.comments {
+                                    match &edit {
+                                        NoteEdit::CommentMoved { comment, x, y }
+                                            if &n.id == comment =>
+                                        {
+                                            (n.x, n.y) = (*x, *y);
+                                        }
+                                        NoteEdit::CommentCollapseChanged { comment, collapsed }
+                                            if &n.id == comment =>
+                                        {
+                                            n.collapsed = *collapsed;
+                                        }
+                                        NoteEdit::CommentEdited { comment, text }
+                                            if &n.id == comment =>
+                                        {
+                                            n.text = text.clone();
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                                c.set_document(doc);
+                                cx.notify();
+                            });
+                            return;
+                        }
                         CanvasEvent::Menu(sent) => {
                             println!("PARITY-MENU {}", serde_json::to_string(sent).unwrap());
                             return;

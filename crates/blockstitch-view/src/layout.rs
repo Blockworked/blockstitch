@@ -32,6 +32,10 @@ pub enum Kind {
     Strand {
         id: String,
     },
+    /// A value left on the canvas, addressed as block `@floating:{id}`.
+    Floating {
+        id: String,
+    },
     Block {
         id: String,
         ty: String,
@@ -320,6 +324,9 @@ pub enum Trail {
     Slot(Slot),
 }
 
+/// How a floating value's id shows where a block's would.
+pub const FLOATING: &str = "@floating:";
+
 /// A chip on the canvas: its block's id, the field, and argument steps.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ChipAt {
@@ -384,6 +391,27 @@ impl Context<'_> {
         let node = self.block_in(ins);
         self.trail.borrow_mut().pop();
         node
+    }
+
+    /// `FloatingValue`: a boxed chip at `(x, y)`, its slots addressed from
+    /// the floating value rather than a block.
+    pub fn floating(&self, id: &str, value: &Value, x: f64, y: f64) -> Out<Node> {
+        self.trail
+            .borrow_mut()
+            .push(Trail::Block(format!("{FLOATING}{id}")));
+        let chip = self.slot_chip(
+            Slot::Field(String::new()),
+            value,
+            &ChipOptions {
+                boxed: true,
+                ..Default::default()
+            },
+        );
+        self.trail.borrow_mut().pop();
+        let chip = chip?;
+        Ok(Node::new(Kind::Floating { id: id.into() }, chip.w, chip.h)
+            .at(x, y)
+            .with(vec![chip]))
     }
 
     /// Where layout is now, if inside a block's slot.

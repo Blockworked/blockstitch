@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::drag::{Board, Look, paths, takes_press};
-use crate::layout::{ChipAt, ChipOptions, Context, Kind, Node, Out, Slot, js_round, str_of};
+use crate::layout::{
+    ChipAt, ChipOptions, Context, FLOATING, Kind, Node, Out, Slot, js_round, str_of,
+};
 use crate::snap::Step;
 
 /// How far from a slot the ghost may be and still drop into it.
@@ -125,6 +127,7 @@ pub(crate) fn walk<'n>(
     let (x, y) = (x + node.x, y + node.y);
     let block = match &node.kind {
         Kind::Block { id, .. } => Some(id.clone()),
+        Kind::Floating { id } => Some(format!("{FLOATING}{id}")),
         _ => None,
     };
     trail.push((block, node.slot.clone()));
@@ -163,6 +166,12 @@ pub(crate) fn location(
     ids: &HashMap<String, (String, Vec<Step>)>,
     at: &ChipAt,
 ) -> Option<Location> {
+    if let Some(id) = at.block.strip_prefix(FLOATING) {
+        return Some(Location::Floating {
+            floating_id: id.into(),
+            path: at.path.clone(),
+        });
+    }
     let (strand, index) = ids.get(&at.block)?;
     Some(Location::Field {
         strand_id: strand.clone(),

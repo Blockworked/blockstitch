@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
+use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::drag::{Editing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
@@ -44,6 +45,8 @@ const STRAND_BLEED: f64 = 12.0;
 #[derive(Debug, Clone, Default)]
 pub struct Document {
     pub strands: Vec<Value>,
+    pub comments: Vec<Comment>,
+    pub floating: Vec<Floating>,
     pub variables: Vec<String>,
     pub lists: Vec<String>,
     pub definitions: Vec<Value>,
@@ -58,6 +61,8 @@ pub enum CanvasEvent {
     Menu(Sent),
     /// A palette entry was dropped on the canvas.
     Palette(PaletteEdit),
+    /// A comment was moved, collapsed or typed into.
+    Note(NoteEdit),
 }
 
 /// A right-click menu, open on what it was opened for.
@@ -118,6 +123,13 @@ pub struct StitchCanvas {
     value_drag: Option<ValueDrag>,
     /// A palette entry dragged over the canvas.
     palette: Option<PaletteDrag>,
+    /// Comment cards as laid out, their paint, and their lines to blocks.
+    cards: Vec<Card>,
+    card_items: Vec<Item>,
+    connector_items: Vec<Item>,
+    comment_drag: Option<CommentDrag>,
+    /// A press on a card's collapse button, waiting for its release.
+    button_press: Option<usize>,
     /// The value drag's frame, painted.
     value_items: Vec<Item>,
     /// The pointer is over a field it can type into.
@@ -211,6 +223,11 @@ impl StitchCanvas {
             held_value: None,
             value_drag: None,
             palette: None,
+            cards: vec![],
+            card_items: vec![],
+            connector_items: vec![],
+            comment_drag: None,
+            button_press: None,
             value_items: vec![],
             over_leaf: false,
             typing: None,
@@ -240,6 +257,8 @@ impl StitchCanvas {
         self.held_value = None;
         self.value_drag = None;
         self.palette = None;
+        self.comment_drag = None;
+        self.button_press = None;
         // The fields are built again, so none keeps the keyboard.
         self.typing = None;
         // A new document lands where it is, without easing.
@@ -276,7 +295,31 @@ impl StitchCanvas {
             origin: (WORLD_PAD, WORLD_PAD),
         };
         let (x, y) = self.world(at);
-        menus::target(&self.layout(), &board, x, y)
+        let t = menus::target(&self.layout(), &board, x, y);
+        if matches!(t, Target::Floating { .. }) {
+            return t;
+        }
+        match comments::hit(&self.cards, x, y) {
+            // The collapse button and the text keep a right click.
+            Some((i, Part::Header)) => Target::Comment(self.cards[i].id.clone()),
+            Some(_) => Target::Nothing,
+            None => t,
+        }
+    }
+
+    /// The card under view point `at`, unless a floating value is over it.
+    fn card_at(&self, at: (f64, f64)) -> Option<(usize, Part)> {
+        let (x, y) = self.world(at);
+        let hit = comments::hit(&self.cards, x, y)?;
+        let over_floating = self.strands.iter().any(|s| {
+            let n = &s.node;
+            matches!(n.kind, Kind::Floating { .. })
+                && x >= n.x
+                && y >= n.y
+                && x < n.x + n.w
+                && y < n.y + n.h
+        });
+        (!over_floating).then_some(hit)
     }
 
     /// Opens `target`'s menu at view point `at`, as `Menu.popup()` does.
@@ -406,6 +449,16 @@ impl StitchCanvas {
                 items: vec![],
             });
         }
+        // Floating values ride along as strands of their own, after the rest.
+        for f in &self.doc.floating {
+            if let Ok(node) = comments::floating(&layout, f, (WORLD_PAD, WORLD_PAD)) {
+                far = (far.0.max(node.x + node.w), far.1.max(node.y + node.h));
+                strands.push(Strand {
+                    node,
+                    items: vec![],
+                });
+            }
+        }
         let world = (far.0 + WORLD_PAD, far.1 + WORLD_PAD);
         self.view.content_width = world.0;
         self.view.content_height = world.1;
@@ -422,6 +475,53 @@ impl StitchCanvas {
         }
         self.strands = strands;
         self.repaint();
+        self.lay_out_notes();
+    }
+
+    /// Lays the comment cards out and paints them and their lines.
+    fn lay_out_notes(&mut self) {
+        let kit = self.kit.clone();
+        let painter = blockstitch_view::paint::Painter {
+            registry: Some(&self.registry),
+            ..kit.painter()
+        };
+        let layout = self.layout();
+        let shown: Vec<Comment> = self
+            .doc
+            .comments
+            .iter()
+            .map(|c| {
+                let mut c = c.clone();
+                if let Some(d) = self.comment_drag.as_ref().filter(|d| d.id == c.id) {
+                    (c.x, c.y) = d.at();
+                }
+                c
+            })
+            .collect();
+        let cards: Vec<(Card, &Comment)> = shown
+            .iter()
+            .map(|c| {
+                (
+                    comments::card(&layout, &painter, c, (WORLD_PAD, WORLD_PAD)),
+                    c,
+                )
+            })
+            .collect();
+        let nodes: Vec<Node> = self
+            .strands
+            .iter()
+            .filter(|s| matches!(s.node.kind, Kind::Strand { .. }))
+            .map(|s| s.node.clone())
+            .collect();
+        let connectors = comments::connectors(&painter, &cards, &nodes);
+        let mut items = vec![];
+        for (card, c) in &cards {
+            comments::paint_card(&layout, &painter, card, c, &mut items);
+        }
+        let cards = cards.into_iter().map(|(c, _)| c).collect();
+        self.cards = cards;
+        self.card_items = items;
+        self.connector_items = connectors;
     }
 
     /// Paints every strand again, with the hovered block outlined.
@@ -578,9 +678,17 @@ impl StitchCanvas {
             nodes: &[],
             origin: (WORLD_PAD, WORLD_PAD),
         };
-        let Ok(nodes) = value_drag::lay_out(&self.layout(), &board, &d.look()) else {
+        let look = d.look();
+        let Ok(mut nodes) = value_drag::lay_out(&self.layout(), &board, &look) else {
             return vec![];
         };
+        let floating = comments::lay_out_floating(
+            &self.layout(),
+            &self.doc.floating,
+            (WORLD_PAD, WORLD_PAD),
+            Some(&look),
+        );
+        nodes.extend(floating.unwrap_or_default());
         let board = Board {
             nodes: &nodes,
             ..board
@@ -601,12 +709,20 @@ impl StitchCanvas {
             origin: (WORLD_PAD, WORLD_PAD),
         };
         let layout = self.layout();
-        let (Ok(strands), Ok(ghost)) = (
-            value_drag::lay_out(&layout, &board, &d.look()),
+        let look = d.look();
+        let (Ok(mut strands), Ok(ghost), Ok(floating)) = (
+            value_drag::lay_out(&layout, &board, &look),
             d.ghost_node(&layout),
+            comments::lay_out_floating(
+                &layout,
+                &self.doc.floating,
+                (WORLD_PAD, WORLD_PAD),
+                Some(&look),
+            ),
         ) else {
             return;
         };
+        strands.extend(floating);
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
             ..self.kit.painter()
@@ -667,6 +783,56 @@ impl StitchCanvas {
         match *p {
             Pointer::Down {
                 at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } if self.card_at(at).is_some() => {
+                self.commit(cx);
+                let (x, y) = self.world(at);
+                match self.card_at(at) {
+                    Some((i, Part::Button)) => self.button_press = Some(i),
+                    Some((i, Part::Header)) => {
+                        let id = &self.cards[i].id;
+                        if let Some(c) = self.doc.comments.iter().find(|c| &c.id == id) {
+                            self.comment_drag = Some(CommentDrag::press(c, x, y));
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            Pointer::Move { at, .. } if self.comment_drag.is_some() => {
+                let (x, y) = self.world(at);
+                if let Some(d) = &mut self.comment_drag {
+                    d.move_to(x, y);
+                }
+                self.lay_out_notes();
+                cx.notify();
+                return;
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } if self.comment_drag.is_some() || self.button_press.is_some() => {
+                if let Some(edit) = self.comment_drag.take().and_then(CommentDrag::end) {
+                    cx.emit(CanvasEvent::Note(edit));
+                }
+                if let Some(i) = self.button_press.take()
+                    && self.card_at(at) == Some((i, Part::Button))
+                    && let Some(c) = self.doc.comments.iter().find(|c| c.id == self.cards[i].id)
+                {
+                    cx.emit(CanvasEvent::Note(NoteEdit::CommentCollapseChanged {
+                        comment: c.id.clone(),
+                        collapsed: !c.collapsed,
+                    }));
+                }
+                self.lay_out_notes();
+                cx.notify();
+                return;
+            }
+            Pointer::Down {
+                at,
                 inside,
                 count,
                 button: MouseButton::Left,
@@ -723,8 +889,8 @@ impl StitchCanvas {
                 }
             }
             Pointer::Move { at, inside } if self.held_value.is_some() => {
-                let view_inside = (0.0..=self.view.width).contains(&at.0)
-                    && (0.0..=self.view.height).contains(&at.1);
+                let view_inside = (0.0..self.view.width).contains(&at.0)
+                    && (0.0..self.view.height).contains(&at.1);
                 let _ = inside;
                 if self.value_drag.is_none()
                     && let Some(h) = &self.held_value
@@ -764,8 +930,8 @@ impl StitchCanvas {
                 self.held_value = None;
                 if let Some(d) = self.value_drag.take() {
                     let (x, y) = self.world(at);
-                    let inside = (0.0..=self.view.width).contains(&at.0)
-                        && (0.0..=self.view.height).contains(&at.1);
+                    let inside = (0.0..self.view.width).contains(&at.0)
+                        && (0.0..self.view.height).contains(&at.1);
                     let slots = self.value_slots(&d);
                     let edit = d.end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
                     self.value_items.clear();
@@ -824,8 +990,8 @@ impl StitchCanvas {
                 self.held = None;
                 if let Some(d) = self.drag.take() {
                     let (x, y) = self.world(at);
-                    let inside = (0.0..=self.view.width).contains(&at.0)
-                        && (0.0..=self.view.height).contains(&at.1);
+                    let inside = (0.0..self.view.width).contains(&at.0)
+                        && (0.0..self.view.height).contains(&at.1);
                     let edit = d.end(x, y, inside);
                     self.frame = None;
                     cx.emit(CanvasEvent::Edit(edit));
@@ -899,7 +1065,7 @@ impl StitchCanvas {
 
     /// Whether view point `at` is over the canvas.
     pub fn contains(&self, at: (f64, f64)) -> bool {
-        (0.0..=self.view.width).contains(&at.0) && (0.0..=self.view.height).contains(&at.1)
+        (0.0..self.view.width).contains(&at.0) && (0.0..self.view.height).contains(&at.1)
     }
 
     /// `PaletteDragController.begin`: a palette entry held `offset` from its
@@ -1156,16 +1322,31 @@ impl StitchCanvas {
             -x0,
             -y0,
         );
+        // Comments' lines under the strands, cards over them, floating
+        // values over those (`CommentCard` z 4, `FloatingValue` z 5).
+        items.extend(transform(&self.connector_items, k, -x0, -y0));
+        let (vx0, vy0) = (x0 / k, y0 / k);
+        let (vx1, vy1) = (vx0 + self.view.width / k, vy0 + self.view.height / k);
+        let shown = |n: &Node| {
+            let b = STRAND_BLEED;
+            n.x - b < vx1 && n.x + n.w + b > vx0 && n.y - b < vy1 && n.y + n.h + b > vy0
+        };
+        let floating = |s: &&Strand| matches!(s.node.kind, Kind::Floating { .. });
         if self.value_drag.is_some() {
             items.extend(transform(&self.value_items, k, -x0, -y0));
         } else if let Some((_, drawn)) = &self.frame {
             items.extend(transform(drawn, k, -x0, -y0));
         } else {
-            let (vx0, vy0) = (x0 / k, y0 / k);
-            let (vx1, vy1) = (vx0 + self.view.width / k, vy0 + self.view.height / k);
-            for s in &self.strands {
-                let (n, b) = (&s.node, STRAND_BLEED);
-                if n.x - b < vx1 && n.x + n.w + b > vx0 && n.y - b < vy1 && n.y + n.h + b > vy0 {
+            for s in self.strands.iter().filter(|s| !floating(s)) {
+                if shown(&s.node) {
+                    items.extend(transform(&s.items, k, -x0, -y0));
+                }
+            }
+        }
+        items.extend(transform(&self.card_items, k, -x0, -y0));
+        if self.value_drag.is_none() {
+            for s in self.strands.iter().filter(floating) {
+                if shown(&s.node) {
                     items.extend(transform(&s.items, k, -x0, -y0));
                 }
             }

@@ -1,0 +1,1005 @@
+[
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+620,
+49
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": []
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+500,
+200
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n1",
+"x": 0,
+"y": -99
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+300,
+100
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n1",
+"x": -200,
+"y": -199
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+700,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n1",
+"x": 200,
+"y": 1
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+950,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n1",
+"x": 450,
+"y": 1
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+49
+],
+"to": [
+100,
+500
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n1",
+"x": -400,
+"y": 201
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+429
+],
+"to": [
+620,
+429
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": []
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+620,
+429
+],
+"to": [
+400,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentMoved",
+"comment": "n6",
+"x": -100,
+"y": 1
+}
+]
+},
+{
+"gesture": {
+"kind": "click",
+"at": [
+778,
+49
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentCollapseChanged",
+"comment": "n1",
+"collapsed": true
+}
+]
+},
+{
+"gesture": {
+"kind": "click",
+"at": [
+778,
+429
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "commentCollapseChanged",
+"comment": "n6",
+"collapsed": false
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+650,
+49
+],
+"row": "Delete comment"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+5,
+5,
+210,
+34
+],
+"log": [
+{
+"kind": "commentRemoved",
+"comment": "n1"
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+650,
+429
+],
+"row": "Delete comment"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+5,
+5,
+210,
+34
+],
+"log": [
+{
+"kind": "commentRemoved",
+"comment": "n6"
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+50,
+523
+],
+"to": [
+300,
+500
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f4",
+"x": -170,
+"y": 207
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+50,
+523
+],
+"to": [
+560,
+246
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f4",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 0
+}
+],
+"field_id": "Condition",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+50,
+523
+],
+"to": [
+780,
+445
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f4",
+"x": 310,
+"y": 152
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+50,
+523
+],
+"to": [
+760,
+445
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f4",
+"x": 290,
+"y": 152
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+703,
+495
+],
+"to": [
+400,
+400
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 1
+}
+],
+"field_id": "Condition",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+703,
+495
+],
+"to": [
+774,
+445
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f2",
+"x": 321,
+"y": 150
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+703,
+495
+],
+"to": [
+560,
+246
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 0
+}
+],
+"field_id": "Condition",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+50,
+523
+],
+"row": "Delete value"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+55,
+521,
+210,
+34
+],
+"log": [
+{
+"kind": "floatingValueRemoved",
+"floating": "f4"
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+752,
+445
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": []
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+600,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f1",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 0,
+"slot": 0
+},
+{
+"index": 0
+}
+],
+"field_id": "AddToListValue",
+"path": [
+0
+]
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+200,
+450
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f1",
+"x": -252,
+"y": 155
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+130,
+120
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f1",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "a",
+"index": [
+{
+"index": 2
+}
+],
+"field_id": "RepeatCount",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+970,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueDragOutside",
+"location": {
+"kind": "Floating",
+"floating_id": "f1",
+"path": []
+},
+"value": {
+"kind": "Number",
+"value": 5
+}
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+530,
+246
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f1",
+"path": []
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 0
+}
+],
+"field_id": "Condition",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+752,
+445
+],
+"to": [
+860,
+300
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "floatingValueMoved",
+"floating": "f1",
+"x": 408,
+"y": 5
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+778,
+495
+],
+"to": [
+400,
+400
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": [
+1
+]
+},
+"to": null,
+"x": -72,
+"y": 107,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+778,
+495
+],
+"to": [
+752,
+445
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": [
+1
+]
+},
+"to": null,
+"x": 280,
+"y": 152,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+778,
+495
+],
+"to": [
+560,
+246
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueMoveRequested",
+"from": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": [
+1
+]
+},
+"to": {
+"kind": "Field",
+"strand_id": "c",
+"index": [
+{
+"index": 0
+}
+],
+"field_id": "Condition",
+"path": []
+},
+"x": 0,
+"y": 0,
+"origin": ""
+}
+]
+},
+{
+"gesture": {
+"kind": "drag",
+"from": [
+778,
+495
+],
+"to": [
+900,
+500
+]
+},
+"origin": [
+450,
+280
+],
+"menu": null,
+"log": [
+{
+"kind": "valueDragOutside",
+"location": {
+"kind": "Floating",
+"floating_id": "f2",
+"path": [
+1
+]
+},
+"value": {
+"kind": "Var",
+"name": "score"
+}
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+752,
+445
+],
+"row": "Delete value"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+757,
+484,
+210,
+34
+],
+"log": [
+{
+"kind": "floatingValueRemoved",
+"floating": "f1"
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+752,
+445
+],
+"row": "Details"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+757,
+450,
+210,
+34
+],
+"log": [
+{
+"kind": "detailsRequested",
+"details": "Number"
+}
+]
+},
+{
+"gesture": {
+"kind": "right",
+"at": [
+778,
+495
+],
+"row": "Details"
+},
+"origin": [
+450,
+280
+],
+"menu": [
+783,
+500,
+210,
+34
+],
+"log": [
+{
+"kind": "detailsRequested",
+"details": "Var"
+}
+]
+}
+]
