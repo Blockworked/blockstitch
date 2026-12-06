@@ -277,6 +277,7 @@ impl Paint<'_, '_> {
             elide: false,
             line_height: 0.0,
             breaks: vec![],
+            family: None,
         }
     }
     fn icon(&mut self, name: &str, x: f64, y: f64, size: f64, color: String) {

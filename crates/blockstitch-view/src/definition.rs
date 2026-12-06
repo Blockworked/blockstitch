@@ -62,11 +62,11 @@ pub struct Piece {
 }
 
 impl Piece {
-    fn saved(&self) -> Map<String, Value> {
+    pub(crate) fn saved(&self) -> Map<String, Value> {
         self.json.clone().unwrap_or_default()
     }
 
-    fn ui(&self) -> Map<String, Value> {
+    pub(crate) fn ui(&self) -> Map<String, Value> {
         match self.saved().get("ui") {
             Some(Value::Object(m)) => m.clone(),
             _ => Map::new(),
@@ -223,7 +223,7 @@ fn js_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
-fn finite_number(text: &str) -> bool {
+pub(crate) fn finite_number(text: &str) -> bool {
     !js_trim(text).is_empty() && js_number(text).is_some_and(f64::is_finite)
 }
 

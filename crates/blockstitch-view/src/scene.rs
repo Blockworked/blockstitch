@@ -85,6 +85,21 @@ pub enum Item {
         h: f64,
     },
     Unclip,
+    /// A Rectangle filled with a linear gradient, top to bottom unless
+    /// `horizontal`.
+    Gradient {
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        radius: f64,
+        border: Option<String>,
+        #[serde(rename = "borderWidth")]
+        border_width: f64,
+        opacity: f64,
+        horizontal: bool,
+        stops: Vec<Stop>,
+    },
     /// A QML `Canvas`: its box, and what its script draws, in scene
     /// coordinates. The dump only knows the box.
     Canvas {
@@ -98,6 +113,12 @@ pub enum Item {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stop {
+    pub position: f64,
+    pub color: String,
+}
+
 impl Item {
     /// Drawn under a parent of opacity `a`, as QML multiplies it down.
     pub fn fade(&mut self, a: f64) {
@@ -105,7 +126,8 @@ impl Item {
             Item::Rect { opacity, .. }
             | Item::Path { opacity, .. }
             | Item::Icon { opacity, .. }
-            | Item::Image { opacity, .. } => *opacity *= a,
+            | Item::Image { opacity, .. }
+            | Item::Gradient { opacity, .. } => *opacity *= a,
             Item::Text(t) => t.opacity *= a,
             Item::Canvas { opacity, items, .. } => {
                 *opacity *= a;
@@ -146,6 +168,9 @@ pub struct Text {
     /// Where a wrapping text area starts each line past the first, in chars.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breaks: Vec<usize>,
+    /// A font family of its own, such as "monospace".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
 }
 
 impl Text {
@@ -196,6 +221,21 @@ pub fn transform(items: &[Item], zoom: f64, dx: f64, dy: f64) -> Vec<Item> {
             let mut item = item.clone();
             match &mut item {
                 Item::Rect {
+                    x,
+                    y,
+                    w,
+                    h,
+                    radius,
+                    border_width,
+                    ..
+                } => {
+                    (*x, *y) = p(*x, *y);
+                    *w *= zoom;
+                    *h *= zoom;
+                    *radius *= zoom;
+                    *border_width *= zoom;
+                }
+                Item::Gradient {
                     x,
                     y,
                     w,

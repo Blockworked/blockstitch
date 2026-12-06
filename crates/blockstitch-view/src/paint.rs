@@ -17,6 +17,14 @@ pub struct FontMetrics {
     pub weight: u16,
     pub ascent: f64,
     pub height: f64,
+    /// Measured in the monospace family rather than the theme's.
+    #[serde(default, rename = "family", deserialize_with = "monospace")]
+    pub mono: bool,
+}
+
+fn monospace<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    let family: Option<String> = serde::Deserialize::deserialize(d)?;
+    Ok(family.as_deref() == Some("monospace"))
 }
 
 pub struct Painter<'a> {
@@ -51,10 +59,14 @@ impl Painter<'_> {
         }
     }
     pub(crate) fn font(&self, size: f64, weight: u16) -> FontMetrics {
+        self.font_in(false, size, weight)
+    }
+    /// The monospace family's metrics with `mono`.
+    pub(crate) fn font_in(&self, mono: bool, size: f64, weight: u16) -> FontMetrics {
         self.fonts
             .iter()
-            .find(|f| f.size == size && f.weight == weight)
-            .or_else(|| self.fonts.iter().find(|f| f.size == size))
+            .find(|f| f.mono == mono && f.size == size && f.weight == weight)
+            .or_else(|| self.fonts.iter().find(|f| f.mono == mono && f.size == size))
             .copied()
             .unwrap_or_else(|| panic!("no font metrics for {size}px weight {weight}"))
     }
@@ -137,6 +149,7 @@ impl Painter<'_> {
                         elide: *elide,
                         line_height: 0.0,
                         breaks: vec![],
+                        family: None,
                     }));
                 }
             }
@@ -168,6 +181,7 @@ impl Painter<'_> {
                     elide: true,
                     line_height: 0.0,
                     breaks: vec![],
+                    family: None,
                 }));
             }
             Kind::Structured { text } => {
@@ -191,6 +205,7 @@ impl Painter<'_> {
                     elide: false,
                     line_height: 0.0,
                     breaks: vec![],
+                    family: None,
                 }));
             }
             Kind::Leaf {
@@ -236,6 +251,7 @@ impl Painter<'_> {
                         elide: true,
                         line_height: 0.0,
                         breaks: vec![],
+                        family: None,
                     }));
                 }
             }
@@ -289,6 +305,7 @@ impl Painter<'_> {
                         elide: false,
                         line_height: self.line(BLOCK_TEXT, NORMAL),
                         breaks: vec![],
+                        family: None,
                     }));
                 }
                 out.push(Item::Unclip);
@@ -482,6 +499,7 @@ impl Painter<'_> {
             elide: false,
             line_height: 0.0,
             breaks: vec![],
+            family: None,
         })
     }
 

@@ -20,6 +20,32 @@ pub trait TextMeasure {
     fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64);
     /// `FontMetrics.height`.
     fn line_height(&self, size: f64, weight: u16) -> f64;
+    /// A word-wrapping `Text` `width` wide: its contentWidth and height, and
+    /// where each line past the first starts.
+    fn wrapped(&self, text: &str, size: f64, weight: u16, width: f64) -> (f64, f64, Vec<usize>) {
+        let breaks = self.wrap(text, size, weight, width);
+        if breaks.is_empty() {
+            let (w, h) = self.text(text, size, weight);
+            return (w.min(width), h, breaks);
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let mut starts = vec![0];
+        starts.extend(&breaks);
+        starts.push(chars.len());
+        let widest = starts
+            .windows(2)
+            .map(|p| {
+                let line: String = chars[p[0]..p[1]].iter().collect();
+                self.advance(line.trim_end(), size, weight)
+            })
+            .fold(0.0, f64::max);
+        let lines = (breaks.len() + 1) as f64;
+        (
+            widest,
+            lines * self.line_height(size, weight).ceil(),
+            breaks,
+        )
+    }
     /// Where a text area `width` wide (padding taken off) starts each line
     /// past the first, in chars: after each newline, and where words wrap,
     /// breaking a word only when it can't fit a line of its own.
@@ -157,6 +183,15 @@ impl TextMeasure for Table {
     }
     fn line_height(&self, size: f64, weight: u16) -> f64 {
         self.get("lineHeight", "", size, weight).0
+    }
+    fn wrapped(&self, text: &str, size: f64, weight: u16, width: f64) -> (f64, f64, Vec<usize>) {
+        match self.lookup("wrap", text, size, weight) {
+            Some((w, h)) => (w, h, self.wrap(text, size, weight, width)),
+            None => {
+                let (w, h) = self.text(text, size, weight);
+                (w.min(width), h, vec![])
+            }
+        }
     }
     /// Only texts Qt wrapped were recorded; any other is one line.
     fn wrap(&self, text: &str, size: f64, weight: u16, _: f64) -> Vec<usize> {

@@ -6,6 +6,12 @@
 
 // Set to record each Canvas as a box: what it draws is up to its script.
 var canvases = false;
+// Set to record a Rectangle's gradient, as a "gradient" item.
+var gradients = false;
+// Set to give a wrapping Text its line height and breaks, as a text area has.
+var textWraps = false;
+// Set to record font metrics per family where a text names its own.
+var families = false;
 
 function kindOf(item) {
     if (canvases && item.getContext !== undefined && item.requestPaint !== undefined) return "canvas";
@@ -34,8 +40,25 @@ function textItem(item, p, opacity) {
         // An elided Text's contentWidth is what's left after eliding; keep the full width.
         contentWidth: item.elide === 1 ? item.implicitWidth - (item.leftPadding || 0) - (item.rightPadding || 0) : item.contentWidth, contentHeight: item.contentHeight, leftPadding: item.leftPadding || 0,
         elide: item.elide === 1 /* ElideRight */,
-        lineHeight: item.textDocument !== undefined ? item.contentHeight / Math.max(1, item.lineCount) : 0,
-        breaks: wrapBreaks(item) };
+        lineHeight: item.textDocument !== undefined || wrappedText(item) ? item.contentHeight / Math.max(1, item.lineCount) : 0,
+        breaks: wrappedText(item) ? textBreaks(item) : wrapBreaks(item) };
+}
+
+function wrappedText(item) {
+    return textWraps && item.textDocument === undefined && item.wrapMode && item.lineCount > 1;
+}
+
+// A Text has no positionAt: lay the same text out in a TextEdit as wide.
+function textBreaks(item) {
+    const e = Qt.createQmlObject("import QtQuick; TextEdit { textFormat: TextEdit.PlainText }", item);
+    e.font = item.font;
+    e.wrapMode = item.wrapMode;
+    e.width = item.width - (item.leftPadding || 0) - (item.rightPadding || 0);
+    e.text = item.text;
+    const out = wrapBreaks(e) || [];
+    if (e.lineCount !== item.lineCount) console.warn("textBreaks: " + e.lineCount + " lines, Text has " + item.lineCount);
+    e.destroy();
+    return out;
 }
 
 // Where a wrapping text area's lines start, past the first (the newlines
@@ -76,6 +99,13 @@ function scene(root, win, starts) {
                 body: item.bodyFor(item.name), color: col(item.color), strokeWidth: item.strokeWidth,
                 filled: item.filled, opacity: opacity, rotation: item.rotation || 0 });
             return;
+        } else if (kind === "rect" && gradients && item.gradient) {
+            const g = item.gradient;
+            const unset = String(item.border.color) === "#000000";
+            out.push({ kind: "gradient", x: p.x, y: p.y, w: item.width, h: item.height, radius: item.radius,
+                border: unset ? null : col(item.border.color), borderWidth: unset ? 0 : item.border.width, opacity: opacity,
+                horizontal: g.orientation === 1 /* Gradient.Horizontal */,
+                stops: Array.from(g.stops).map(s => ({ position: s.position, color: col(s.color) })) });
         } else if (kind === "rect") {
             if (item.color.a > 0 || (item.border.width > 0 && item.border.color.a > 0)) {
                 // An unset border reads as 1 px black but isn't drawn; no theme border is black.
@@ -149,12 +179,17 @@ function metrics(root, items) {
     const fm = Qt.createQmlObject("import QtQuick; FontMetrics {}", root);
     for (const it of items) {
         if (it.kind !== "text") continue;
-        const key = it.size + "/" + it.weight;
+        const own = families && it.family !== "Sans Serif";
+        const key = it.size + "/" + it.weight + (own ? "/" + it.family : "");
         if (seen[key]) continue;
         seen[key] = true;
-        fm.font.pixelSize = it.size;
-        fm.font.weight = it.weight;
-        fonts.push({ size: it.size, weight: it.weight, ascent: fm.ascent, height: fm.height, descent: fm.descent });
+        const m = own ? Qt.createQmlObject("import QtQuick; FontMetrics {}", root) : fm;
+        if (own) m.font.family = it.family;
+        m.font.pixelSize = it.size;
+        m.font.weight = it.weight;
+        const f = { size: it.size, weight: it.weight, ascent: m.ascent, height: m.height, descent: m.descent };
+        if (own) { f.family = it.family; m.destroy(); }
+        fonts.push(f);
     }
     fm.destroy();
     const measures = [], had = {};
