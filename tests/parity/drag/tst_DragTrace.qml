@@ -1,0 +1,72 @@
+import QtQuick
+import QtTest
+import com.blockworked.Blockstitch 1.0
+
+// Drags blocks around a real BlockCanvas as drag/script.json says and prints
+// every edit signal each gesture sends as one "PARITY-DRAG {json}" line, for
+// the GPUI canvas to replay. The document never changes, so each gesture
+// starts from the same canvas.
+Item {
+    id: root
+    width: 900; height: 560
+
+    property var doc: null
+    property var log: []
+
+    BlockCanvas {
+        id: canvas
+        anchors.fill: parent
+        lazyStrands: false
+        onStrandMoved: (id, x, y) => root.log.push({ kind: "strandMoved", strand: id, x: x, y: y })
+        onInstructionSplit: (id, path, x, y) => root.log.push({ kind: "instructionSplit", strand: id, path: path, x: x, y: y })
+        onStrandsMerged: (dragged, target, path, targetY) => root.log.push({ kind: "strandsMerged", strand: dragged, target: target, path: path, targetY: targetY === undefined ? null : targetY })
+        onTailMerged: (id, path, target, targetPath, targetY) => root.log.push({ kind: "tailMerged", strand: id, path: path, target: target, targetPath: targetPath, targetY: targetY === undefined ? null : targetY })
+        onBlockDragOutside: (id, path, tail, sx, sy) => root.log.push({ kind: "blockDragOutside", strand: id, path: path, tail: tail })
+    }
+
+    TestCase {
+        name: "DragTrace"
+        when: windowShown
+
+        function read(url) {
+            const xhr = new XMLHttpRequest();
+            xhr.open("GET", url, false);
+            xhr.send();
+            return JSON.parse(xhr.responseText);
+        }
+
+        function test_trace() {
+            Motion.durationScale = 0;
+            const script = read(Qt.resolvedUrl("script.json"));
+            const out = [];
+            for (const run of script) {
+                const doc = read(Qt.resolvedUrl("../docs/" + run.doc + ".json"));
+                BlockRegistry.registerRows(doc.rows || {});
+                BlockRegistry.registerOperators(doc.operators || {});
+                canvas.variables = doc.variables || [];
+                canvas.lists = doc.lists || [];
+                canvas.blockDefinitions = doc.definitions || [];
+                canvas.strands = doc.strands;
+                wait(50);
+                for (const g of run.gestures) {
+                    // A fresh copy each time, so a settling drop lets go.
+                    canvas.strands = JSON.parse(JSON.stringify(doc.strands));
+                    canvas.endSettle();
+                    wait(20);
+                    root.log = [];
+                    const [fx, fy] = g.from, [tx, ty] = g.to;
+                    mousePress(root, fx, fy, Qt.LeftButton);
+                    const steps = 8;
+                    for (let i = 1; i <= steps; ++i)
+                        mouseMove(root, fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps, -1, Qt.LeftButton);
+                    mouseRelease(root, tx, ty, Qt.LeftButton);
+                    // Where document (0, 0) sits in the window.
+                    const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
+                    out.push({ doc: run.doc, origin: [o.x, o.y], from: g.from, to: g.to, edits: root.log });
+                    wait(0);
+                }
+            }
+            console.log("PARITY-DRAG " + JSON.stringify(out));
+        }
+    }
+}
