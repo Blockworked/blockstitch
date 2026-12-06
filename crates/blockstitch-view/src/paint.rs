@@ -321,6 +321,7 @@ impl Painter<'_> {
             stroke_width: 2.0,
             filled: false,
             opacity: 1.0,
+            rotation: 0.0,
         }
     }
 
@@ -493,6 +494,7 @@ pub fn zoom_buttons(w: f64, h: f64, dark: bool) -> Vec<Item> {
             stroke_width: 2.0,
             filled: false,
             opacity: 1.0,
+            rotation: 0.0,
         });
     }
     out

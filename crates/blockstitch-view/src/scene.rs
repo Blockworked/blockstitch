@@ -62,6 +62,9 @@ pub enum Item {
         stroke_width: f64,
         filled: bool,
         opacity: f64,
+        /// Degrees clockwise about its centre.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        rotation: f64,
     },
     Image {
         x: f64,

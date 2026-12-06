@@ -55,9 +55,11 @@ function scene(root, win, starts) {
                     mouthHeights: item.mouthHeights || [], headNotch: item.headNotch, footTab: item.footTab,
                     flatEnds: item.flatEnds || [], partTab: item.partTab, partMouths: item.partMouths || [] } });
         } else if (kind === "icon") {
-            out.push({ kind: "icon", x: p.x, y: p.y, w: item.width, h: item.height, name: item.name,
+            // A turned icon: its box before turning, and the angle.
+            const at = item.rotation && item.parent ? item.parent.mapToItem(root, item.x, item.y) : p;
+            out.push({ kind: "icon", x: at.x, y: at.y, w: item.width, h: item.height, name: item.name,
                 body: item.bodyFor(item.name), color: col(item.color), strokeWidth: item.strokeWidth,
-                filled: item.filled, opacity: opacity });
+                filled: item.filled, opacity: opacity, rotation: item.rotation || 0 });
             return;
         } else if (kind === "rect") {
             if (item.color.a > 0 || (item.border.width > 0 && item.border.color.a > 0)) {
@@ -71,13 +73,13 @@ function scene(root, win, starts) {
             if (item.text.length) out.push(textItem(item, p, opacity));
         } else if (kind === "input") {
             if (item.text.length) {
-                // A TextInput's baselineOffset ignores vertical centring; apply it here.
+                // A TextInput's baselineOffset can be stale; its line sits where
+                // its cursor does, so the baseline is that plus the ascent.
                 const t = Object.assign(textItem(item, p, opacity), { kind: "text", input: true });
-                const top = item.topPadding || 0, bottom = item.bottomPadding || 0;
-                if (item.verticalAlignment === 0x80 /* AlignVCenter */)
-                    t.baseline += (item.height - top - bottom - item.contentHeight) / 2;
-                else if (item.verticalAlignment === 0x40 /* AlignBottom */)
-                    t.baseline += item.height - top - bottom - item.contentHeight;
+                const fm = Qt.createQmlObject("import QtQuick; FontMetrics {}", item);
+                fm.font = item.font;
+                t.baseline = item.cursorRectangle.y + fm.ascent;
+                fm.destroy();
                 out.push(t);
             }
         } else if (kind === "shape") {
