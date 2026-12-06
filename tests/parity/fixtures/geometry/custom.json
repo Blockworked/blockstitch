@@ -4319,12 +4319,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "3",
+"size": 13,
+"weight": 400,
+"w": 7.484375
+},
+{
 "kind": "text",
 "text": "find",
 "size": 13,
 "weight": 400,
 "w": 21.9375,
 "h": 17
+},
+{
+"kind": "input",
+"text": "cat",
+"size": 13,
+"weight": 400,
+"w": 17.234375
 },
 {
 "kind": "text",
@@ -4335,12 +4349,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "5",
+"size": 13,
+"weight": 400,
+"w": 7.640625
+},
+{
 "kind": "text",
 "text": "Options",
 "size": 13,
 "weight": 400,
 "w": 44.390625,
 "h": 17
+},
+{
+"kind": "input",
+"text": "dog",
+"size": 13,
+"weight": 400,
+"w": 21.6875
 },
 {
 "kind": "text",
@@ -4357,6 +4385,13 @@ false
 "weight": 400,
 "w": 48.296875,
 "h": 16
+},
+{
+"kind": "input",
+"text": "a\nb",
+"size": 13,
+"weight": 400,
+"w": 7.34375
 },
 {
 "kind": "text",
@@ -4383,12 +4418,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "7",
+"size": 13,
+"weight": 400,
+"w": 6.625
+},
+{
 "kind": "text",
 "text": "big",
 "size": 13,
 "weight": 600,
 "w": 18.75,
 "h": 17
+},
+{
+"kind": "input",
+"text": "2",
+"size": 13,
+"weight": 400,
+"w": 7.109375
 },
 {
 "kind": "text",
@@ -4437,6 +4486,13 @@ false
 "weight": 600,
 "w": 58.375,
 "h": 17
+},
+{
+"kind": "input",
+"text": "1",
+"size": 13,
+"weight": 400,
+"w": 5.28125
 },
 {
 "kind": "text",

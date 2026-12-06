@@ -3607,6 +3607,13 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "0",
+"size": 13,
+"weight": 400,
+"w": 8.421875
+},
+{
 "kind": "text",
 "text": "repeat",
 "size": 13,
@@ -3615,12 +3622,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "10",
+"size": 13,
+"weight": 400,
+"w": 13.703125
+},
+{
 "kind": "text",
 "text": "say",
 "size": 13,
 "weight": 400,
 "w": 18.65625,
 "h": 17
+},
+{
+"kind": "input",
+"text": "Hello, world",
+"size": 13,
+"weight": 400,
+"w": 67.09375
 },
 {
 "kind": "text",
@@ -3639,6 +3660,13 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "1",
+"size": 13,
+"weight": 400,
+"w": 5.28125
+},
+{
 "kind": "text",
 "text": "wait",
 "size": 13,
@@ -3655,12 +3683,26 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "100",
+"size": 13,
+"weight": 400,
+"w": 22.125
+},
+{
 "kind": "text",
 "text": "+",
 "size": 13,
 "weight": 400,
 "w": 7.875,
 "h": 17
+},
+{
+"kind": "input",
+"text": "50",
+"size": 13,
+"weight": 400,
+"w": 16.0625
 },
 {
 "kind": "text",
@@ -3695,6 +3737,13 @@ false
 "h": 17
 },
 {
+"kind": "input",
+"text": "5",
+"size": 13,
+"weight": 400,
+"w": 7.640625
+},
+{
 "kind": "text",
 "text": "then",
 "size": 13,
@@ -3709,6 +3758,13 @@ false
 "weight": 600,
 "w": 21.578125,
 "h": 17
+},
+{
+"kind": "input",
+"text": "score is ",
+"size": 13,
+"weight": 400,
+"w": 47.328125
 },
 {
 "kind": "text",
@@ -3733,6 +3789,13 @@ false
 "weight": 600,
 "w": 34.171875,
 "h": 17
+},
+{
+"kind": "input",
+"text": "2.5",
+"size": 13,
+"weight": 400,
+"w": 17.46875
 },
 {
 "kind": "text",
