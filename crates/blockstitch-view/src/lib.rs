@@ -1,0 +1,6 @@
+//! What blockstitch's frontends draw, decided once for both: theme tokens,
+//! block silhouettes, layout, snapping and drag rules. No UI toolkit, and it
+//! builds for wasm, so the QML canvas, the GPUI canvas and the website share it.
+
+pub mod silhouette;
+pub mod tokens;

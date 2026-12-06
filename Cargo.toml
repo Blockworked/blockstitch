@@ -1,8 +1,8 @@
 # One workspace: the root package is the QML crate (needs Qt), so a plain
-# `cargo test` runs only the two crates that don't.
+# `cargo test` runs only the crates that don't.
 [workspace]
-members = [".", "crates/blockstitch-core", "crates/blockstitch-ffi"]
-default-members = ["crates/blockstitch-core", "crates/blockstitch-ffi"]
+members = [".", "crates/blockstitch-core", "crates/blockstitch-ffi", "crates/blockstitch-view"]
+default-members = ["crates/blockstitch-core", "crates/blockstitch-ffi", "crates/blockstitch-view"]
 # Experimental, with its own workspace and Rust version (see its Cargo.toml).
 exclude = ["crates/blockstitch-gpui"]
 

@@ -1,6 +1,5 @@
 //! Block silhouettes, ported line for line from `BlockSurface.qml`'s `trace()`.
 //! Emits the same SVG path text, so the two can be compared byte for byte.
-//! Moves to `blockstitch-view` in G1.
 
 use serde::Deserialize;
 
