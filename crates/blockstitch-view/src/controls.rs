@@ -322,7 +322,9 @@ impl Painter<'_> {
         let text = if b.text.is_empty() {
             0.0
         } else {
-            self.measure.text(&b.text, b.font_size.unwrap_or(BUTTON_TEXT), NORMAL).0
+            self.measure
+                .text(&b.text, b.font_size.unwrap_or(BUTTON_TEXT), NORMAL)
+                .0
         };
         let gap = if glyph > 0.0 && text > 0.0 { 8.0 } else { 0.0 };
         (glyph + gap + text, glyph + gap)
@@ -431,13 +433,7 @@ impl Painter<'_> {
             };
             let (tw, _) = self.measure.text(&b.text, size, NORMAL);
             let ty = ry + centred(row_h, line);
-            let mut t = self.label(
-                &b.text,
-                size,
-                (rx + text_x, ty, tw, line),
-                color,
-                1.0,
-            );
+            let mut t = self.label(&b.text, size, (rx + text_x, ty, tw, line), color, 1.0);
             t.elide = true;
             out.push(Item::Text(t));
         }
@@ -709,7 +705,12 @@ impl Painter<'_> {
             let mut t = self.label(
                 &f.placeholder_text,
                 FIELD_TEXT,
-                (x + 10.0, y + 5.0, w - 10.0 - f.right_padding.unwrap_or(10.0), h - 10.0),
+                (
+                    x + 10.0,
+                    y + 5.0,
+                    w - 10.0 - f.right_padding.unwrap_or(10.0),
+                    h - 10.0,
+                ),
                 self.c("textDim"),
                 1.0,
             );

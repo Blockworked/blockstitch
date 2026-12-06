@@ -67,6 +67,10 @@ pub enum Kind {
     Combo {
         text: String,
     },
+    /// A structured literal's inspect button: "Record (2)", "List (3)".
+    Structured {
+        text: String,
+    },
     /// A unit piece's box (`wait [ms 100]`).
     Field,
     /// A text piece's field.
@@ -1260,12 +1264,15 @@ impl Context<'_> {
     pub fn chip(&self, value: &Value, opts: &ChipOptions) -> Out<Node> {
         let kind = str_of(value, "kind");
         let reg = self.registry;
-        let op = (kind == "Op")
-            .then(|| reg.operator(str_of(value, "op")))
-            .flatten();
-        if kind == "Op" && op.is_none() {
-            return unsupported(format!("operator {}", str_of(value, "op")));
-        }
+        // An operator nobody registered shows its arguments and no words, as QML's does.
+        let unknown = crate::rows::Operator {
+            prefix: String::new(),
+            infix: vec![],
+            suffix: String::new(),
+            result: crate::rows::Kind::Any,
+            enum_arg: None,
+        };
+        let op = (kind == "Op").then(|| reg.operator(str_of(value, "op")).unwrap_or(&unknown));
         let call_def = (kind == "Call")
             .then(|| self.definition(str_of(value, "block_id")))
             .flatten();
@@ -1375,6 +1382,18 @@ impl Context<'_> {
                 items.push((name, Anchor::Centre));
             }
             "Bool" => {}
+            "Structured" => {
+                let text = match value.get("value") {
+                    Some(Value::Array(a)) => format!("List ({})", a.len()),
+                    Some(Value::Object(o)) => format!("Record ({})", o.len()),
+                    _ => "Record (0)".into(),
+                };
+                let w = self.measure.text(&text, BLOCK_TEXT, NORMAL).0 + 16.0;
+                items.push((
+                    Node::new(Kind::Structured { text }, w, 27.0),
+                    Anchor::Centre,
+                ));
+            }
             "Call" => match call_def {
                 Some(def) => {
                     let icon = def

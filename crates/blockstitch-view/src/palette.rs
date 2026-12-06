@@ -816,7 +816,11 @@ fn text(v: &str) -> Value {
 /// Names sorted as `localeCompare` sorts them.
 pub fn sorted_names(names: &[String]) -> Vec<String> {
     let mut out = names.to_vec();
-    out.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| b.cmp(a)));
+    out.sort_by(|a, b| {
+        a.to_lowercase()
+            .cmp(&b.to_lowercase())
+            .then_with(|| b.cmp(a))
+    });
     out
 }
 
@@ -844,11 +848,12 @@ pub fn fresh_call_args(def: &Value) -> Vec<Value> {
                 .or(first_choice);
             let bool = str_of(p, "value_type") == "Bool";
             if let Some(d) = &d {
-                if bool && str_of(d, "kind") == "Bool" {
-                    if let Some(b) = d.get("value").and_then(Value::as_bool) {
-                        let op = if b { "True" } else { "False" };
-                        return serde_json::json!({"kind": "Op", "op": op, "args": [], "saved": number(0.0)});
-                    }
+                if bool
+                    && str_of(d, "kind") == "Bool"
+                    && let Some(b) = d.get("value").and_then(Value::as_bool)
+                {
+                    let op = if b { "True" } else { "False" };
+                    return serde_json::json!({"kind": "Op", "op": op, "args": [], "saved": number(0.0)});
                 }
                 let ok = match str_of(d, "kind") {
                     "Number" => d.get("value").and_then(Value::as_f64).is_some_and(f64::is_finite),
@@ -877,10 +882,9 @@ pub fn is_reporter(def: &Value) -> bool {
 
 /// A palette entry's fresh custom call (`customInstruction`).
 pub fn custom_instruction(def: &Value) -> Value {
-    let count = def
-        .get("pieces")
-        .and_then(Value::as_array)
-        .map_or(0, |p| p.iter().filter(|p| str_of(p, "kind") == "Branch").count());
+    let count = def.get("pieces").and_then(Value::as_array).map_or(0, |p| {
+        p.iter().filter(|p| str_of(p, "kind") == "Branch").count()
+    });
     let mut i = serde_json::json!({
         "id": "palette-call",
         "type": if count > 0 { "BranchCallBlock" } else { "CallBlock" },
@@ -1051,7 +1055,7 @@ impl Palette<'_> {
                 .enumerate()
                 .map(|(i, arg)| {
                     let v = arg["default"].clone();
-                    if str_of(&v, "kind") != "Text" || str_of(&v, "value") != "" {
+                    if str_of(&v, "kind") != "Text" || !str_of(&v, "value").is_empty() {
                         return v;
                     }
                     match str_of(arg, "names") {
@@ -1067,7 +1071,13 @@ impl Palette<'_> {
                 .collect();
             return serde_json::json!({"kind": "Op", "op": op, "args": args, "saved": number(0.0)});
         }
-        let blank = || if spec.1 == "text" { text("") } else { number(0.0) };
+        let blank = || {
+            if spec.1 == "text" {
+                text("")
+            } else {
+                number(0.0)
+            }
+        };
         let args: Vec<Value> = (0..spec.2).map(|_| blank()).collect();
         serde_json::json!({"kind": "Op", "op": spec.0, "args": args, "saved": number(0.0)})
     }
