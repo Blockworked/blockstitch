@@ -29,6 +29,8 @@ pub(crate) struct FieldState {
     /// When the caret last had to show, which restarts the blink.
     pub(crate) shown: Option<Instant>,
     pub(crate) selecting: bool,
+    /// A text box or text area, which keeps line breaks.
+    pub(crate) multiline: bool,
     /// The text as last laid out, and where it starts in the control.
     pub(crate) layout: Option<(String, Arc<LineLayout>, f64)>,
 }
@@ -160,7 +162,11 @@ impl FieldState {
         let Some(clip) = cx.read_from_clipboard().and_then(|c| c.text()) else {
             return false;
         };
-        self.edit.paste(&clip.replace(['\r', '\n'], " "));
+        if self.multiline {
+            self.edit.paste(&clip.replace("\r\n", "\n"));
+        } else {
+            self.edit.paste(&clip.replace(['\r', '\n'], " "));
+        }
         true
     }
 }
@@ -254,6 +260,60 @@ impl FieldPaint {
                 ),
                 self.color,
             ));
+        }
+    }
+}
+
+/// What a text area draws: each visual line, the selection across them,
+/// the preedit and the caret.
+pub(crate) struct AreaPaint {
+    pub(crate) size: f64,
+    pub(crate) text: String,
+    /// Where each visual line starts, in UTF-16 units of `text`.
+    pub(crate) starts: Vec<usize>,
+    pub(crate) line_height: f64,
+    pub(crate) ascent: f64,
+    pub(crate) selection: Range<usize>,
+    pub(crate) preedit: Option<Range<usize>>,
+    pub(crate) caret: Option<usize>,
+    pub(crate) color: gpui::Hsla,
+    pub(crate) selection_color: gpui::Hsla,
+}
+
+impl AreaPaint {
+    /// Paints with the first line's top left at `origin`.
+    pub(crate) fn paint(&self, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+        let units = self.text.encode_utf16().count();
+        let caret_line = self
+            .caret
+            .map(|c| self.starts.iter().rposition(|&s| s <= c).unwrap_or(0));
+        for (i, &start) in self.starts.iter().enumerate() {
+            let end = self.starts.get(i + 1).copied().unwrap_or(units);
+            let (b0, b1) = (byte_of(&self.text, start), byte_of(&self.text, end));
+            let line = self.text[b0..b1].trim_end_matches('\n').to_string();
+            let len16 = line.encode_utf16().count();
+            let clip = |r: &Range<usize>| {
+                let (a, b) = (
+                    r.start.clamp(start, start + len16),
+                    r.end.clamp(start, start + len16),
+                );
+                (a - start)..(b - start)
+            };
+            let paint = FieldPaint {
+                size: self.size,
+                text: line,
+                start: 0.0,
+                baseline: self.ascent,
+                ascent: self.ascent,
+                height: self.line_height,
+                selection: clip(&self.selection),
+                preedit: self.preedit.as_ref().map(&clip).filter(|r| !r.is_empty()),
+                caret: (caret_line == Some(i)).then(|| self.caret.unwrap_or(0) - start),
+                color: self.color,
+                selection_color: self.selection_color,
+            };
+            let at = origin + point(px(0.0), px((i as f64 * self.line_height) as f32));
+            paint.paint(at, window, cx);
         }
     }
 }

@@ -59,7 +59,7 @@ impl Painter<'_> {
             .unwrap_or_else(|| panic!("no font metrics for {size}px weight {weight}"))
     }
     /// One line's height, as Qt lays text out (whole pixels).
-    pub(crate) fn line(&self, size: f64, weight: u16) -> f64 {
+    pub fn line(&self, size: f64, weight: u16) -> f64 {
         self.font(size, weight).height.ceil()
     }
 
@@ -255,15 +255,19 @@ impl Painter<'_> {
                 border_width: 0.0,
                 opacity: 1.0,
             }),
-            Kind::BoxLeaf { text } => {
-                out.push(field());
+            Kind::BoxLeaf { text, focused } => {
+                out.push(if *focused {
+                    rect(self.c("field"), 5.0, Some(self.c("accent")))
+                } else {
+                    field()
+                });
                 out.push(Item::Clip {
                     x: x + 1.0,
                     y: y + 1.0,
                     w: w - 25.0,
                     h: h - 2.0,
                 });
-                if !text.is_empty() {
+                if !text.is_empty() && !focused {
                     // The TextEdit sits at (7, 6) in a Flickable inset by 1, 24 on the right.
                     let (cw, lines) = self.measure.edit(text, BLOCK_TEXT, NORMAL);
                     let ch = lines * self.line(BLOCK_TEXT, NORMAL);

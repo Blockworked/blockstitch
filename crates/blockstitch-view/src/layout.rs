@@ -102,6 +102,8 @@ pub enum Kind {
     /// Every line of a multi-line text, typed in place.
     BoxLeaf {
         text: String,
+        /// Being typed into: the live text paints over it.
+        focused: bool,
     },
     /// The text boxes under a block's row.
     Boxes,
@@ -1741,11 +1743,18 @@ impl Context<'_> {
             if opts.monospace {
                 return unsupported("monospace text boxes");
             }
+            let here = self.here();
+            let editing = self
+                .look
+                .and_then(|l| l.editing.as_ref())
+                .filter(|e| here.as_ref() == Some(&e.at));
+            let focused = editing.is_some();
+            let text = editing.map_or(text, |e| e.text.clone());
             let (cw, lines) = self.measure.edit(&text, BLOCK_TEXT, NORMAL);
             let lh = self.measure.line_height(BLOCK_TEXT, NORMAL);
             let w = 260.0_f64.max(600.0_f64.min(cw + 44.0));
             let h = lines.clamp(1.0, 10.0) * lh + 14.0;
-            return Ok(Node::new(Kind::BoxLeaf { text }, w, h));
+            return Ok(Node::new(Kind::BoxLeaf { text, focused }, w, h));
         }
         let lines = text.split('\n').count();
         if lines > 1 {
