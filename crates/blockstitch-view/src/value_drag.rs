@@ -580,7 +580,11 @@ fn field_key(cx: &Context, ins: &Value, field: &str) -> Option<(String, Option<u
 }
 
 /// The JSON a field location names, made if missing.
-fn slot_mut<'v>(cx: &Context, strands: &'v mut [Value], at: &Location) -> Option<&'v mut Value> {
+pub(crate) fn slot_mut<'v>(
+    cx: &Context,
+    strands: &'v mut [Value],
+    at: &Location,
+) -> Option<&'v mut Value> {
     let Location::Field {
         strand_id,
         index,

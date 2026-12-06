@@ -131,6 +131,13 @@ fn main() -> anyhow::Result<()> {
                 let mut next = 0;
                 cx.subscribe(&canvas, move |canvas, ev: &CanvasEvent, cx| {
                     let edit = match ev {
+                        CanvasEvent::Palette(edit) => {
+                            println!(
+                                "PARITY-PALETTE-EDIT {}",
+                                serde_json::to_string(edit).unwrap()
+                            );
+                            return;
+                        }
                         CanvasEvent::Edit(edit) => edit,
                         CanvasEvent::Menu(sent) => {
                             println!("PARITY-MENU {}", serde_json::to_string(sent).unwrap());

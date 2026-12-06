@@ -1,0 +1,159 @@
+//! A palette beside a canvas, joined the way `PaletteDragController` joins
+//! them in a QML host: an entry dragged off the palette follows the pointer
+//! as a ghost at the canvas's zoom, snaps or targets a slot over the canvas,
+//! and its drop reaches the host as `CanvasEvent::Palette`.
+
+use std::rc::Rc;
+
+use blockstitch_view::layout::{Kind, Node};
+use blockstitch_view::scene::{Item, transform};
+use gpui::{
+    App, Context, Entity, EventEmitter, Pixels, Point, Render, Subscription, Window, canvas, div,
+    point, prelude::*, px,
+};
+
+use crate::canvas::{CanvasEvent, StitchCanvas};
+use crate::controls::Kit;
+use crate::palette::{PaletteEvent, StitchPalette};
+
+/// The ghost's opacity (`paletteGhost`).
+const GHOST_OPACITY: f64 = 0.92;
+
+/// An entry being dragged off the palette.
+struct Ghost {
+    node: Node,
+    offset: (f64, f64),
+    /// The pointer, in window pixels.
+    at: (f64, f64),
+}
+
+pub struct StitchEditor {
+    kit: Rc<Kit>,
+    pub palette: Entity<StitchPalette>,
+    pub canvas: Entity<StitchCanvas>,
+    ghost: Option<Ghost>,
+    /// Ids for dropped blocks.
+    next: usize,
+    _events: Vec<Subscription>,
+}
+
+impl EventEmitter<CanvasEvent> for StitchEditor {}
+
+impl StitchEditor {
+    pub fn new(
+        kit: Rc<Kit>,
+        palette: Entity<StitchPalette>,
+        canvas: Entity<StitchCanvas>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let from_palette = cx.subscribe(&palette, |this, _, ev: &PaletteEvent, cx| {
+            this.on_palette(ev, cx)
+        });
+        // The canvas's events reach the host from here.
+        let from_canvas = cx.subscribe(&canvas, |_, _, ev: &CanvasEvent, cx| cx.emit(ev.clone()));
+        Self {
+            kit,
+            palette,
+            canvas,
+            ghost: None,
+            next: 0,
+            _events: vec![from_palette, from_canvas],
+        }
+    }
+
+    fn on_palette(&mut self, ev: &PaletteEvent, cx: &mut Context<Self>) {
+        match ev {
+            PaletteEvent::DragStarted {
+                spec, at, offset, ..
+            } => {
+                self.next += 1;
+                let id = format!("palette-{}", self.next);
+                let node = self.canvas.update(cx, |c, cx| {
+                    c.palette_begin(spec, *offset, &id, cx)
+                        .then(|| c.palette_ghost().cloned())
+                        .flatten()
+                });
+                self.ghost = node.map(|node| Ghost {
+                    node,
+                    offset: *offset,
+                    at: *at,
+                });
+            }
+            PaletteEvent::DragMoved(at) => {
+                if let Some(g) = &mut self.ghost {
+                    g.at = *at;
+                    let p = self.to_canvas(*at, cx);
+                    self.canvas.update(cx, |c, cx| c.palette_move(p, cx));
+                }
+            }
+            PaletteEvent::DragEnded(at) => {
+                if self.ghost.take().is_some() {
+                    let p = self.to_canvas(*at, cx);
+                    self.canvas.update(cx, |c, cx| c.palette_end(p, cx));
+                }
+            }
+            PaletteEvent::DragCanceled => {
+                if self.ghost.take().is_some() {
+                    self.canvas.update(cx, |c, cx| c.palette_cancel(cx));
+                }
+            }
+            _ => return,
+        }
+        cx.notify();
+    }
+
+    fn to_canvas(&self, (x, y): (f64, f64), cx: &App) -> (f64, f64) {
+        let p: Point<Pixels> = point(px(x as f32), px(y as f32));
+        self.canvas.read(cx).to_view(p)
+    }
+
+    /// The ghost as it shows now, in window pixels.
+    pub fn ghost_items(&self, cx: &App) -> Vec<Item> {
+        let Some(g) = &self.ghost else {
+            return vec![];
+        };
+        let canvas = self.canvas.read(cx);
+        let (k, registry) = (canvas.zoom(), canvas.registry());
+        let mut node = g.node.clone();
+        // A dragged block is outlined as one dragged on the canvas.
+        if let Kind::Block { lit, .. } = &mut node.kind {
+            *lit = true;
+        }
+        let mut items = vec![];
+        let painter = blockstitch_view::paint::Painter {
+            registry: Some(&registry),
+            ..self.kit.painter()
+        };
+        painter.paint(&node, 0.0, 0.0, &mut items);
+        for i in &mut items {
+            i.fade(GHOST_OPACITY);
+        }
+        transform(&items, k, g.at.0 - g.offset.0 * k, g.at.1 - g.offset.1 * k)
+    }
+}
+
+impl Render for StitchEditor {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ghost = self.ghost_items(cx);
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_row()
+            .child(self.palette.clone())
+            .child(self.canvas.clone())
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, _, window, cx| {
+                        // Over everything, as the controller's ghost is.
+                        crate::paint_list(&ghost, point(px(0.0), px(0.0)), window, cx);
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
+    }
+}

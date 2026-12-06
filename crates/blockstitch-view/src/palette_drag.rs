@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::drag::{BlockDrag, Board, Frame};
-use crate::layout::{ChipOptions, Context, DEFAULT_VARIABLE, Node, Out, js_round, str_of};
+use crate::layout::{ChipAt, ChipOptions, Context, DEFAULT_VARIABLE, Node, Out, js_round, str_of};
 use crate::snap::Step;
 use crate::value_drag::{Location, SlotRect, resolve};
 
@@ -108,8 +108,9 @@ pub struct PaletteDrag {
     pub at: (f64, f64),
     /// A block's snapping, as a canvas drag of it would.
     pub block: Option<BlockDrag>,
-    /// The slot a value would drop into.
+    /// The slot a value would drop into, and the chip that shows it.
     pub target: Option<Location>,
+    pub target_at: Option<ChipAt>,
     doc_origin: (f64, f64),
 }
 
@@ -155,6 +156,7 @@ impl PaletteDrag {
             at: (0.0, 0.0),
             block,
             target: None,
+            target_at: None,
             doc_origin: board.origin,
         }))
     }
@@ -166,10 +168,9 @@ impl PaletteDrag {
         match &mut self.block {
             None => {
                 let g = (self.at.0, self.at.1, self.ghost.w, self.ghost.h);
-                self.target = inside
-                    .then(|| resolve(slots, g, x, y))
-                    .flatten()
-                    .map(|s| s.location.clone());
+                let found = inside.then(|| resolve(slots, g, x, y)).flatten();
+                self.target = found.map(|s| s.location.clone());
+                self.target_at = found.map(|s| s.at.clone());
             }
             Some(b) => {
                 if inside && !b.fixed {
@@ -230,4 +231,100 @@ impl PaletteDrag {
             }
         }
     }
+}
+
+/// Applies a palette drop to strands as JSON, for hosts that keep JSON. A
+/// floating value isn't something JSON strands hold, so that is false, as
+/// is an edit that no longer fits. `id` names a new strand.
+pub fn apply(
+    cx: &Context,
+    strands: &mut Vec<Value>,
+    variables: &mut Vec<String>,
+    edit: &PaletteEdit,
+    id: impl FnOnce() -> String,
+) -> bool {
+    let mut create = |name: &Option<String>| {
+        if let Some(n) = name
+            && !variables.contains(n)
+        {
+            variables.push(n.clone());
+        }
+    };
+    match edit {
+        PaletteEdit::InsertInstruction {
+            strand_id,
+            path,
+            instruction,
+            target_y,
+            variable_to_create,
+        } => {
+            let Some((last, base)) = path.split_last() else {
+                return false;
+            };
+            let list = match strand_id.strip_prefix("@reporter-branch:") {
+                // A reporter's branch: the list in its value's `branches`.
+                Some(json) => {
+                    let Ok(b) = serde_json::from_str::<Branch>(json) else {
+                        return false;
+                    };
+                    crate::value_drag::slot_mut(cx, strands, &b.location)
+                        .and_then(|v| v.get_mut("branches")?.get_mut(b.slot)?.as_array_mut())
+                }
+                None => strands
+                    .iter_mut()
+                    .find(|s| str_of(s, "id") == strand_id)
+                    .and_then(|s| {
+                        if let Some(y) = target_y {
+                            s["y"] = (*y).into();
+                        }
+                        s.get_mut("instructions")?.as_array_mut()
+                    }),
+            };
+            let Some(list) = list.and_then(|l| crate::drag::list_mut(cx, l, base)) else {
+                return false;
+            };
+            let at = last.index.min(list.len());
+            list.insert(at, instruction.clone());
+            create(variable_to_create);
+            true
+        }
+        PaletteEdit::AddStrand {
+            x,
+            y,
+            instruction,
+            variable_to_create,
+        } => {
+            strands.push(
+                serde_json::json!({"id": id(), "x": x, "y": y, "instructions": [instruction]}),
+            );
+            create(variable_to_create);
+            true
+        }
+        PaletteEdit::PutValue { location, value } => {
+            match crate::value_drag::slot_mut(cx, strands, location) {
+                Some(v) => {
+                    let old = v.clone();
+                    let mut value = value.clone();
+                    // The slot's own value comes back when this one leaves.
+                    if let Some(o) = value.as_object_mut()
+                        && !old.is_null()
+                        && !matches!(str_of(&old, "kind"), "Op" | "Var" | "Param" | "Call")
+                    {
+                        o.insert("saved".into(), old);
+                    }
+                    *v = value;
+                    true
+                }
+                None => false,
+            }
+        }
+        PaletteEdit::CreateFloatingValue { .. } => false,
+    }
+}
+
+/// `ValueChip.branchId`, read back.
+#[derive(Deserialize)]
+struct Branch {
+    location: Location,
+    slot: usize,
 }
