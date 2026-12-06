@@ -40,6 +40,8 @@ struct Document {
     rows: HashMap<String, Row>,
     #[serde(default)]
     operators: HashMap<String, Operator>,
+    #[serde(default)]
+    definitions: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -67,10 +69,12 @@ fn boxes(strand: &Node) -> Vec<Rect> {
     strand.walk(0.0, 0.0, &mut |n, x, y| {
         let mut surface = None;
         let (ty, id, name, text) = match &n.kind {
-            Kind::Block { id, surface: s, .. } => {
+            Kind::Block { id, .. } => ("InstructionBlock", Some(id.clone()), None, None),
+            Kind::Surface { surface: s } => {
                 surface = Some(s.clone());
-                ("InstructionBlock", Some(id.clone()), None, None)
+                ("BlockSurface", None, None, None)
             }
+            Kind::DefinitionGroup { .. } => ("DefinitionGroup", None, None, None),
             Kind::Mouth => ("BlockMouth", None, None, None),
             Kind::Chip { .. } => ("ValueChip", None, None, None),
             Kind::Leaf { text, .. } => ("TextLeaf", None, None, Some(text.clone())),
@@ -139,6 +143,7 @@ fn check(path: &std::path::Path) -> Result<(), String> {
         variables: &dump.document.variables,
         lists: &dump.document.lists,
         dicts: &[],
+        definitions: &dump.document.definitions,
     };
 
     // Strands sit at their document position plus the canvas's pan, which is

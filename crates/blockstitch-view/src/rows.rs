@@ -50,6 +50,9 @@ pub enum Piece {
     Value {
         field: String,
         key: String,
+        /// The slot is entry `index` of the array under `key` (a call's args).
+        #[serde(default)]
+        index: Option<usize>,
         #[serde(default)]
         unit: Option<String>,
         #[serde(default)]
@@ -102,6 +105,9 @@ pub enum Piece {
         /// An instruction field holding a picture (a data: URI) to show.
         #[serde(default)]
         image: Option<String>,
+        /// The custom screen the button opens.
+        #[serde(default)]
+        screen: Option<String>,
     },
     /// Where the row's components go, if not at its end.
     Components,
@@ -120,6 +126,9 @@ pub struct Component {
     /// Fields whose presence keeps this component from being offered.
     #[serde(default)]
     pub conflicts: Vec<String>,
+    /// A custom block's component: on while `args[index]` is true.
+    #[serde(default)]
+    pub index: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -346,6 +355,7 @@ fn value(field: &str, key: &str) -> Piece {
     Piece::Value {
         field: field.into(),
         key: key.into(),
+        index: None,
         unit: None,
         bool: false,
         r#box: false,
