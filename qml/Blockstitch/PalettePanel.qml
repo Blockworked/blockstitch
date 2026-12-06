@@ -1015,6 +1015,8 @@ Rectangle {
                                 Loader {
                                     id: sectionList
                                     active: section.expanded
+                                    // An unloaded Loader keeps its last size; hidden, the Column skips it.
+                                    visible: active
                                     sourceComponent: blockListComponent
                                     Binding {
                                         target: sectionList.item
@@ -1030,6 +1032,7 @@ Rectangle {
                     Loader {
                         id: flatList
                         active: root.searching || (root.layout !== "accordion" && !(root.layout === "tiles" && root.category === "all"))
+                        visible: active
                         sourceComponent: blockListComponent
                         Binding {
                             target: flatList.item

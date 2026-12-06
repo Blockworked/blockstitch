@@ -119,7 +119,8 @@ Item {
         if (!structuredLiteral)
             return "";
         const value = valueData.value;
-        if (Array.isArray(value))
+        // A list held in a var property can come back as a sequence, which Array.isArray misses.
+        if (Array.isArray(value) || (value !== null && typeof value === "object" && typeof value.length === "number"))
             return qsTr("List (%1)").arg(value.length);
         return qsTr("Record (%1)").arg(value ? Object.keys(value).length : 0);
     }

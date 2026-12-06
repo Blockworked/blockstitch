@@ -52,6 +52,9 @@ Item {
                 panel.flyoutOpen = !!st.flyoutOpen;
                 panel.category = st.category || "all";
                 panel.searchText = st.search || "";
+                // A closed flyout is as wide as its rail, as Blockwork sizes it.
+                if (st.layout === "flyout" && !st.flyoutOpen && !st.width)
+                    panel.width = panel.railWidth;
                 panel.trashActive = !!st.trash;
                 panel.trashArmed = st.trash === "armed";
                 wait(50);

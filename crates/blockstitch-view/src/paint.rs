@@ -163,8 +163,30 @@ impl Painter<'_> {
                     baseline: (h - line) / 2.0 + self.font(BLOCK_TEXT, NORMAL).ascent,
                     h_align: 1,
                     left_padding: 0.0,
-                    content_width: self.measure.advance(text, BLOCK_TEXT, NORMAL),
+                    content_width: self.measure.text(text, BLOCK_TEXT, NORMAL).0,
                     elide: true,
+                    line_height: 0.0,
+                }));
+            }
+            Kind::Structured { text } => {
+                out.push(rect(self.c("field"), 5.0, Some(self.c("border"))));
+                let (tw, th) = self.measure.text(text, BLOCK_TEXT, NORMAL);
+                out.push(Item::Text(Text {
+                    x: x + centred(w, tw).round(),
+                    y: y + centred(h, th).round(),
+                    w: tw,
+                    h: th,
+                    text: text.clone(),
+                    color: self.c("text"),
+                    opacity: 1.0,
+                    size: BLOCK_TEXT,
+                    weight: f64::from(NORMAL),
+                    italic: false,
+                    baseline: self.font(BLOCK_TEXT, NORMAL).ascent,
+                    h_align: 1,
+                    left_padding: 0.0,
+                    content_width: tw,
+                    elide: false,
                     line_height: 0.0,
                 }));
             }
