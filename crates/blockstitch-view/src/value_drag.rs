@@ -96,6 +96,8 @@ pub enum ValueEdit {
     FloatingValueMoved { floating: String, x: f64, y: f64 },
     /// Released off the canvas.
     ValueDragOutside { location: Location, value: Value },
+    /// A one-line field typed into: the text, for the host to parse.
+    ValueEdited { location: Location, text: String },
 }
 
 /// One value slot on the canvas, in view coordinates.
@@ -126,7 +128,7 @@ fn walk<'n>(
         _ => None,
     };
     trail.push((block, node.slot.clone()));
-    let at = node.slot.as_ref().and_then(|_| chip_at(trail));
+    let at = chip_at(trail);
     f(node, x, y, at);
     let mut kids: Vec<&Node> = node.children.iter().collect();
     kids.sort_by(|a, b| a.z.total_cmp(&b.z));
@@ -175,7 +177,7 @@ pub fn slots(cx: &Context, board: &Board) -> Vec<SlotRect> {
     for n in board.nodes {
         let mut post: Vec<(usize, SlotRect)> = vec![];
         walk(n, 0.0, 0.0, &mut vec![], &mut |node, x, y, at| {
-            let (Some(at), Some(value)) = (at, node.held.as_deref()) else {
+            let (Some(at), Some(value), Some(_)) = (at, node.held.as_deref(), &node.slot) else {
                 return;
             };
             let Some(location) = location(&ids, &at) else {
@@ -250,7 +252,7 @@ pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
                     if !*draggable {
                         return;
                     }
-                    top = Some(at.zip(node.held.as_deref()).and_then(|(at, value)| {
+                    top = Some(at.filter(|_| node.slot.is_some()).zip(node.held.as_deref()).and_then(|(at, value)| {
                         Some(SlotRect {
                             location: location(&ids, &at)?,
                             at,
@@ -260,6 +262,62 @@ pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
                             h: node.h,
                             draggable: true,
                             value: value.clone(),
+                        })
+                    }));
+                }
+                k if over && takes_press(k) => top = Some(None),
+                _ => {}
+            }
+        });
+    }
+    top.flatten()
+}
+
+/// A one-line field (`TextLeaf`) on the canvas, typed into in place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeafAt {
+    pub at: ChipAt,
+    pub location: Location,
+    /// The text it shows now.
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl LeafAt {
+    /// What finishing an edit sends: nothing if the text is unchanged
+    /// (`ValueChip.commitText`).
+    pub fn commit(&self, text: &str) -> Option<ValueEdit> {
+        (text != self.text).then(|| ValueEdit::ValueEdited {
+            location: self.location.clone(),
+            text: text.to_string(),
+        })
+    }
+}
+
+/// The one-line field a click at `(x, y)` lands in, if that is what takes it.
+pub fn pick_leaf(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> {
+    let ids = paths(cx, board.strands);
+    let mut top: Option<Option<LeafAt>> = None;
+    for n in board.nodes {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+            match &node.kind {
+                Kind::Block { surface, .. } if crate::drag::hit_test(surface, x - nx, y - ny) => {
+                    top = Some(None);
+                }
+                Kind::Leaf { text, .. } if over => {
+                    top = Some(at.and_then(|at| {
+                        Some(LeafAt {
+                            location: location(&ids, &at)?,
+                            at,
+                            text: text.clone(),
+                            x: nx,
+                            y: ny,
+                            w: node.w,
+                            h: node.h,
                         })
                     }));
                 }

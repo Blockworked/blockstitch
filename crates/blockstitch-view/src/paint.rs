@@ -168,12 +168,23 @@ impl Painter<'_> {
                     line_height: 0.0,
                 }));
             }
-            Kind::Leaf { text, flat } => {
+            Kind::Leaf {
+                text,
+                flat,
+                focused,
+                expand,
+            } => {
                 if !flat {
-                    out.push(field());
+                    let border = if *focused { "accent" } else { "border" };
+                    out.push(rect(self.c("field"), 5.0, Some(self.c(border))));
                 }
                 if !text.is_empty() {
                     out.push(self.input(text, x, y, w, h, 7.0, 2.0));
+                }
+                if *expand {
+                    // centerIn rounds its offset to whole pixels.
+                    let (bx, by) = (x + w - 3.0 - 21.0, y + centred(h, 21.0).round());
+                    out.push(self.icon("maximize", bx + 5.0, by + 5.0, 12.0, &Tone::Dim));
                 }
             }
             Kind::TextField { text, placeholder } => {
