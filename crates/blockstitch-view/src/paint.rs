@@ -1,0 +1,429 @@
+//! What a laid-out canvas paints, item by item in QML's paint order, ported
+//! from the QML that draws each piece. `tests/paint.rs` holds it to the
+//! scene `tests/parity/dump.js` records from the real canvas.
+
+use crate::icons::Icons;
+use crate::layout::centred;
+use crate::layout::{Kind, Node, Tone};
+use crate::measure::{NORMAL, TextMeasure};
+use crate::scene::{Item, Text};
+use crate::silhouette;
+use crate::tokens::{BLOCK_TEXT, COLORS};
+
+/// A font's vertical metrics, as Qt's FontMetrics gives them.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
+pub struct FontMetrics {
+    pub size: f64,
+    pub weight: u16,
+    pub ascent: f64,
+    pub height: f64,
+}
+
+pub struct Painter<'a> {
+    pub dark: bool,
+    /// For which blocks are parts; without it none are.
+    pub registry: Option<&'a crate::rows::Registry>,
+    pub measure: &'a dyn TextMeasure,
+    pub fonts: &'a [FontMetrics],
+    pub icons: &'a Icons,
+}
+
+/// A theme color by its `Theme.qml` name.
+pub fn theme(name: &str, dark: bool) -> &'static str {
+    COLORS
+        .iter()
+        .find(|c| c.name == name)
+        .map_or("#ff00ff", |c| c.pair.pick(dark))
+}
+
+const CLEAR: &str = "#00000000";
+
+impl Painter<'_> {
+    fn c(&self, name: &str) -> String {
+        theme(name, self.dark).into()
+    }
+    fn tone(&self, t: &Tone) -> String {
+        match t {
+            Tone::Text => self.c("text"),
+            Tone::Dim => self.c("textDim"),
+            Tone::Accent => self.c("accent"),
+            Tone::Color(c) => c.clone(),
+        }
+    }
+    fn font(&self, size: f64, weight: u16) -> FontMetrics {
+        self.fonts
+            .iter()
+            .find(|f| f.size == size && f.weight == weight)
+            .or_else(|| self.fonts.iter().find(|f| f.size == size))
+            .copied()
+            .unwrap_or_else(|| panic!("no font metrics for {size}px weight {weight}"))
+    }
+    /// One line's height, as Qt lays text out (whole pixels).
+    fn line(&self, size: f64, weight: u16) -> f64 {
+        self.font(size, weight).height.ceil()
+    }
+
+    /// Everything `node` (at `(x, y)` in its parent) paints.
+    pub fn paint(&self, node: &Node, x: f64, y: f64, out: &mut Vec<Item>) {
+        self.paint_in(node, x, y, None, out);
+    }
+
+    /// `body`: the fill and outline of the block a surface belongs to.
+    fn paint_in(
+        &self,
+        node: &Node,
+        x: f64,
+        y: f64,
+        body: Option<(&str, &str)>,
+        out: &mut Vec<Item>,
+    ) {
+        let (x, y) = (x + node.x, y + node.y);
+        let (w, h) = (node.w, node.h);
+        let rect = |color: String, radius: f64, border: Option<String>| Item::Rect {
+            x,
+            y,
+            w,
+            h,
+            color,
+            radius,
+            border_width: if border.is_some() { 1.0 } else { 0.0 },
+            border,
+            opacity: 1.0,
+        };
+        let field = || rect(self.c("field"), 5.0, Some(self.c("border")));
+        match &node.kind {
+            Kind::Surface { surface, fill } => out.push(Item::Path {
+                x,
+                y,
+                svg: silhouette::to_svg(&silhouette::outline(surface)),
+                fill: Some(self.c(fill.unwrap_or(body.map_or("block", |b| b.0)))),
+                stroke: Some(self.c(body.map_or("border", |b| b.1))),
+                stroke_width: 1.3,
+                opacity: 1.0,
+                scale: 1.0,
+                surface: Some(surface.clone()),
+            }),
+            Kind::Icon { name, size, tone } => out.push(self.icon(name, x, y, *size, tone)),
+            Kind::Text {
+                text,
+                size,
+                weight,
+                tone,
+                top,
+                centre,
+            } => {
+                if !text.is_empty() {
+                    let (cw, ch) = self.measure.text(text, *size, *weight);
+                    let free = if *centre { (h - top - ch) / 2.0 } else { 0.0 };
+                    out.push(Item::Text(Text {
+                        x,
+                        y,
+                        w,
+                        h,
+                        text: text.clone(),
+                        color: self.tone(tone),
+                        opacity: 1.0,
+                        size: *size,
+                        weight: f64::from(*weight),
+                        italic: false,
+                        baseline: top + free + self.font(*size, *weight).ascent,
+                        h_align: 1,
+                        left_padding: 0.0,
+                        content_width: cw,
+                    }));
+                }
+            }
+            Kind::Combo { text } | Kind::EnumLeaf { text } => {
+                out.push(rect(self.c("panelRaised"), 5.0, Some(self.c("border"))));
+                out.push(self.icon(
+                    "chevron-down",
+                    x + w - 24.0,
+                    y + (h - 15.0) / 2.0,
+                    15.0,
+                    &Tone::Text,
+                ));
+                let line = self.line(BLOCK_TEXT, NORMAL);
+                out.push(Item::Text(Text {
+                    x: x + 8.0,
+                    y,
+                    w: w - 34.0,
+                    h,
+                    text: text.clone(),
+                    color: self.c("text"),
+                    opacity: 1.0,
+                    size: BLOCK_TEXT,
+                    weight: f64::from(NORMAL),
+                    italic: false,
+                    baseline: (h - line) / 2.0 + self.font(BLOCK_TEXT, NORMAL).ascent,
+                    h_align: 1,
+                    left_padding: 0.0,
+                    content_width: self.measure.advance(text, BLOCK_TEXT, NORMAL),
+                }));
+            }
+            Kind::Leaf { text, flat } => {
+                if !flat {
+                    out.push(field());
+                }
+                if !text.is_empty() {
+                    out.push(self.input(text, x, y, w, h, 7.0, 2.0));
+                }
+            }
+            Kind::TextField { text, placeholder } => {
+                out.push(field());
+                if !text.is_empty() {
+                    out.push(self.input(text, x, y, w, h, 7.0, 2.0));
+                } else if !placeholder.is_empty() {
+                    let line = self.line(BLOCK_TEXT, NORMAL);
+                    out.push(Item::Text(Text {
+                        x: x + 7.0,
+                        y: y + 2.0,
+                        w: w - 14.0,
+                        h: h - 4.0,
+                        text: placeholder.clone(),
+                        color: self.c("textDim"),
+                        opacity: 1.0,
+                        size: BLOCK_TEXT,
+                        weight: f64::from(NORMAL),
+                        italic: false,
+                        baseline: (h - 4.0 - line) / 2.0 + self.font(BLOCK_TEXT, NORMAL).ascent,
+                        h_align: 1,
+                        left_padding: 0.0,
+                        content_width: self.measure.text(placeholder, BLOCK_TEXT, NORMAL).0,
+                    }));
+                }
+            }
+            Kind::Field | Kind::Keycap | Kind::Pick | Kind::Summary => out.push(field()),
+            Kind::Button => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
+            Kind::Capsule => out.push(rect(self.c("panelRaised"), 7.0, Some(self.c("border")))),
+            Kind::Badge => out.push(rect(self.c("panelRaised"), h / 2.0, Some(self.c("border")))),
+            Kind::AddComponent => out.push(rect(CLEAR.into(), 11.0, Some(self.c("border")))),
+            Kind::RemoveComponent => out.push(Item::Rect {
+                x,
+                y,
+                w: 1.0,
+                h,
+                color: self.c("border"),
+                radius: 0.0,
+                border: None,
+                border_width: 0.0,
+                opacity: 1.0,
+            }),
+            Kind::BoxLeaf { text } => {
+                out.push(field());
+                out.push(Item::Clip {
+                    x: x + 1.0,
+                    y: y + 1.0,
+                    w: w - 25.0,
+                    h: h - 2.0,
+                });
+                if !text.is_empty() {
+                    // The TextEdit sits at (7, 6) in a Flickable inset by 1, 24 on the right.
+                    let (cw, lines) = self.measure.edit(text, BLOCK_TEXT, NORMAL);
+                    let ch = lines * self.line(BLOCK_TEXT, NORMAL);
+                    out.push(Item::Text(Text {
+                        x: x + 8.0,
+                        y: y + 7.0,
+                        w: cw.max(w - 25.0 - 14.0),
+                        h: ch.max(h - 2.0 - 12.0),
+                        text: text.clone(),
+                        color: self.c("text"),
+                        opacity: 1.0,
+                        size: BLOCK_TEXT,
+                        weight: f64::from(NORMAL),
+                        italic: false,
+                        baseline: self.font(BLOCK_TEXT, NORMAL).ascent,
+                        h_align: 1,
+                        left_padding: 0.0,
+                        content_width: cw,
+                    }));
+                }
+                out.push(Item::Unclip);
+                let c = centred(21.0, 12.0);
+                out.push(self.icon("maximize", x + w - 24.0 + c, y + 3.0 + c, 12.0, &Tone::Dim));
+            }
+            Kind::Chip {
+                boolean,
+                boxed,
+                call,
+                branches,
+                ..
+            } => {
+                if *boxed || *boolean {
+                    let svg = chip_outline(w, h, *boolean, *branches);
+                    // A custom call's edge is its color, quietened toward the border.
+                    let edge = match call {
+                        Some(color) => {
+                            let own = color.clone().unwrap_or_else(|| self.c("accent"));
+                            mix(&own, &self.c("border"), 0.3)
+                        }
+                        None => self.c("border"),
+                    };
+                    out.extend(self.shape(&svg, x, y, &self.c("field"), &edge));
+                }
+            }
+            Kind::Pill { boolean, edge } => {
+                let svg = if *boolean {
+                    chip_outline_n(w, h, (w / 2.0).min(h / 2.0))
+                } else {
+                    rounded(w, h, 24f64.min(h / 2.0))
+                };
+                out.push(Item::Path {
+                    x,
+                    y,
+                    svg,
+                    fill: Some(self.c("block")),
+                    stroke: Some(mix(&self.tone(edge), &self.c("border"), 0.3)),
+                    stroke_width: 1.3,
+                    opacity: 1.0,
+                    scale: 1.0,
+                    surface: None,
+                });
+            }
+            _ => {}
+        }
+        // InstructionBlock.displayColor and its outline.
+        let body = match &node.kind {
+            Kind::Block { ty, .. } => Some(match ty.as_str() {
+                "RunBranch" => ("panelRaised", "border"),
+                "CallBlock" | "BranchCallBlock" | "BlockHeader" => ("block", "border"),
+                _ if self.part(ty) => ("partBlock", "partBlockOutline"),
+                _ => ("block", "border"),
+            }),
+            _ => body,
+        };
+        for c in &node.children {
+            self.paint_in(c, x, y, body, out);
+        }
+    }
+
+    fn part(&self, ty: &str) -> bool {
+        self.registry.is_some_and(|r| r.connector(ty) == "part")
+    }
+
+    fn icon(&self, name: &str, x: f64, y: f64, size: f64, tone: &Tone) -> Item {
+        Item::Icon {
+            x,
+            y,
+            w: size,
+            h: size,
+            name: name.into(),
+            body: self.icons.body(name).into(),
+            color: self.tone(tone),
+            stroke_width: 2.0,
+            filled: false,
+            opacity: 1.0,
+        }
+    }
+
+    /// A one-line text input: its text, padded and centred like a TextField.
+    #[allow(clippy::too_many_arguments)]
+    fn input(&self, text: &str, x: f64, y: f64, w: f64, h: f64, left: f64, top: f64) -> Item {
+        let line = self.line(BLOCK_TEXT, NORMAL);
+        Item::Text(Text {
+            x,
+            y,
+            w,
+            h,
+            text: text.into(),
+            color: self.c("text"),
+            opacity: 1.0,
+            size: BLOCK_TEXT,
+            weight: f64::from(NORMAL),
+            italic: false,
+            baseline: top + (h - 2.0 * top - line) / 2.0 + self.font(BLOCK_TEXT, NORMAL).ascent,
+            h_align: 1,
+            left_padding: left,
+            content_width: self.measure.input(text, BLOCK_TEXT, NORMAL),
+        })
+    }
+
+    /// A QML Shape with its drop-glow path (unlit) under its outline.
+    fn shape(&self, svg: &str, x: f64, y: f64, fill: &str, stroke: &str) -> [Item; 2] {
+        let path = |fill: &str, stroke: &str, width: f64| Item::Path {
+            x,
+            y,
+            svg: svg.into(),
+            fill: Some(fill.into()),
+            stroke: Some(stroke.into()),
+            stroke_width: width,
+            opacity: 1.0,
+            scale: 1.0,
+            surface: None,
+        };
+        [path(CLEAR, CLEAR, 0.0), path(fill, stroke, 1.0)]
+    }
+}
+
+/// `Qt.rgba(a * k + b * (1 - k))` per channel, named the way Qt names it:
+/// channels go through QColor's float and 16-bit storage.
+pub fn mix(a: &str, b: &str, k: f64) -> String {
+    let ch = |c: &str, i: usize| {
+        let hex = c.trim_start_matches('#');
+        let hex = if hex.len() == 8 { &hex[2..] } else { hex };
+        let v = u32::from(u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0));
+        f64::from((v * 257) as f32 / 65535.0)
+    };
+    let v: Vec<u32> = (0..3)
+        .map(|i| {
+            let f = (ch(a, i) * k + ch(b, i) * (1.0 - k)) as f32;
+            let w = (f * 65535.0 + 0.5) as u32;
+            (w - (w >> 8) + 0x80) >> 8
+        })
+        .collect();
+    format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2])
+}
+
+/// A number as JS writes it.
+fn js(v: f64) -> String {
+    format!("{v}")
+}
+
+/// `ValueChip`'s box: a rounded rectangle, or a hexagon for a boolean.
+pub fn chip_outline(w: f64, h: f64, boolean: bool, branches: bool) -> String {
+    if boolean {
+        let n = (if branches { h / 2.0 } else { h * 0.32 }).min(w / 2.0);
+        return chip_outline_n(w, h, n);
+    }
+    rounded(w, h, if branches { 24.0 } else { 5.0 })
+}
+
+/// A hexagon whose points are `n` in from each side.
+fn chip_outline_n(w: f64, h: f64, n: f64) -> String {
+    format!(
+        "M{} .5 L{} .5 L{} {} L{} {} L{} {} L.5 {} Z",
+        js(n),
+        js(w - n),
+        js(w - 0.5),
+        js(h / 2.0),
+        js(w - n),
+        js(h - 0.5),
+        js(n),
+        js(h - 0.5),
+        js(h / 2.0)
+    )
+}
+
+/// A rectangle with corners of radius `r`, inset half a pixel.
+fn rounded(w: f64, h: f64, r: f64) -> String {
+    let (rr, b) = (w - 0.5, h - 0.5);
+    format!(
+        "M{} .5 L{} .5 Q{} .5 {} {} L{} {} Q{} {} {} {} L{} {} Q.5 {} .5 {} L.5 {} Q.5 .5 {} .5 Z",
+        js(0.5 + r),
+        js(rr - r),
+        js(rr),
+        js(rr),
+        js(0.5 + r),
+        js(rr),
+        js(b - r),
+        js(rr),
+        js(b),
+        js(rr - r),
+        js(b),
+        js(0.5 + r),
+        js(b),
+        js(b),
+        js(b - r),
+        js(0.5 + r),
+        js(0.5 + r)
+    )
+}

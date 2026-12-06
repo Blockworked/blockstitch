@@ -54,7 +54,7 @@ Window {
                 }
             } else if (Qt.application.arguments.indexOf("geometry") >= 0) {
                 try {
-                    console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { document: JSON.parse(win.docText) })));
+                    console.log("PARITY-GEOMETRY " + JSON.stringify(Object.assign(Dump.geometry(win.contentItem), { mode: win.mode, scene: Dump.strandScene(win.contentItem, win), document: JSON.parse(win.docText) })));
                 } finally {
                     Qt.quit();
                 }
