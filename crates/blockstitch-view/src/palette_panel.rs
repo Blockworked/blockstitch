@@ -138,6 +138,10 @@ pub struct Panel {
     pub list_viewport: f64,
     pub rail_height: f64,
     pub dashed: Option<Dashed>,
+    /// The search field's box and the items that paint it, its icon last,
+    /// for a frontend that puts its own text field there.
+    pub search_rect: (f64, f64, f64, f64),
+    pub search_items: std::ops::Range<usize>,
 }
 
 impl Panel {
@@ -395,9 +399,11 @@ impl Paint<'_, '_> {
         let control = Control::Field(field);
         let fh = self.v.painter.implicit_size(&control).1;
         let at = (x0 + 8.0, 8.0, w - 16.0, fh);
+        let first = self.out.items.len();
         self.v
             .painter
             .paint_control(&control, at.0, at.1, at.2, at.3, &mut self.out.items);
+        self.out.search_rect = at;
         self.hit(at, Target::Search);
         let ix = at.0 + at.2 - 8.0 - 14.0;
         let iy = at.1 + centred(fh, 14.0);
@@ -408,6 +414,7 @@ impl Paint<'_, '_> {
             14.0,
             self.c("textDim"),
         );
+        self.out.search_items = first..self.out.items.len();
         if searching {
             self.hit((ix - 4.0, iy - 4.0, 22.0, 22.0), Target::ClearSearch);
         }

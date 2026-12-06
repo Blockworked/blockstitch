@@ -27,6 +27,10 @@ rasterizing and text, not layout.
 | `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
 | `value/`, `value.sh`, `fixtures/value/` | G4: value (reporter) drags on a real BlockCanvas, recording valueMoveRequested / valueDragOutside (and the block drags a press on a non-draggable chip starts), with every seventh gesture's mid-drag scene |
 | `drag/`, `drag.sh`, `fixtures/drag/` | G4: block drags (press, eight moves, release) on a real BlockCanvas; `drag::BlockDrag` replaying the same pointer must send the same edit signal, and every seventh gesture paint the same frame mid-drag (gap, mouths, preview, lifted tail) |
+| `edit/`, `edit.sh`, `fixtures/edit/` | G4: typing into value fields on a real BlockCanvas; `blockstitch-view`'s field edit test and the GPUI canvas must send the same edits |
+| `menu/`, `menu.sh`, `fixtures/menu/` | G4: right clicks on a 20 px grid over three documents, with the menu QML opened (rows, place) and what picking each row sent; `menus.rs` and the GPUI canvas must match |
+| `palette-paint/`, `palette-paint.sh`, `fixtures/palette-paint/` | G4: what PalettePanel paints in 41 states (five layouts, search, scroll, dark, trash) for each `palette/` config; `palette_panel.rs` must paint the same items, and the GPUI palette must reach them through clicks and typing |
+| `palette-gpui.sh` | G4: `blockstitch-gpui`'s live palette (`bin/palette`) screenshotted against `Palette.qml` (its `shot=` mode) in a spread of those states |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:

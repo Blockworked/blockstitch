@@ -314,6 +314,17 @@ impl StitchControl {
         self.kit.painter().implicit_size(&self.shown())
     }
 
+    /// Replaces a field's text, as a binding to `text` does, without `Edited`.
+    pub fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(f) = &mut self.field {
+            f.edit = LineEdit::new(text);
+            if let Control::Field(c) = &mut self.control {
+                c.text = text.into();
+            }
+            cx.notify();
+        }
+    }
+
     pub fn text(&self) -> Option<String> {
         self.field.as_ref().map(|f| f.edit.text())
     }
