@@ -677,3 +677,125 @@ impl BlockDrag {
         }
     }
 }
+
+/// The list `base` names inside `blocks`, to change.
+fn list_mut<'v>(
+    cx: &Context,
+    blocks: &'v mut Vec<Value>,
+    base: &[Step],
+) -> Option<&'v mut Vec<Value>> {
+    let Some((step, rest)) = base.split_first() else {
+        return Some(blocks);
+    };
+    let ins = blocks.get_mut(step.index)?;
+    let slot = step.slot.unwrap_or(0);
+    let body = if str_of(ins, "type") == "BranchCallBlock" {
+        ins.get_mut("branches")?.as_array_mut()?.get_mut(slot)?
+    } else {
+        let key = cx
+            .registry
+            .mouth_keys(str_of(ins, "type"))
+            .get(slot)?
+            .clone();
+        let o = ins.as_object_mut()?;
+        o.entry(key).or_insert_with(|| Value::Array(vec![]))
+    };
+    list_mut(cx, body.as_array_mut()?, rest)
+}
+
+/// Applies `edit` to a document's strands as JSON: what a host does with
+/// the core's edit operations, for hosts and tools that keep JSON. `id`
+/// names a strand a split makes. False if the edit no longer fits.
+pub fn apply(
+    cx: &Context,
+    strands: &mut Vec<Value>,
+    edit: &Edit,
+    id: impl FnOnce() -> String,
+) -> bool {
+    let find = |strands: &[Value], id: &str| strands.iter().position(|s| str_of(s, "id") == id);
+    fn blocks(s: &mut Value) -> Option<&mut Vec<Value>> {
+        s.get_mut("instructions")?.as_array_mut()
+    }
+    // Takes the tail at `path` out of strand `i`.
+    let take = |strands: &mut Vec<Value>, i: usize, path: &[Step]| -> Option<Vec<Value>> {
+        let (base, last) = path.split_at(path.len().checked_sub(1)?);
+        let list = list_mut(cx, blocks(&mut strands[i])?, base)?;
+        let at = last[0].index;
+        (at < list.len()).then(|| list.split_off(at))
+    };
+    let put = |strands: &mut Vec<Value>, i: usize, path: &[Step], tail: Vec<Value>| -> bool {
+        let Some((base, last)) = path.split_last().map(|(l, b)| (b, l)) else {
+            return false;
+        };
+        let Some(list) = blocks(&mut strands[i]).and_then(|b| list_mut(cx, b, base)) else {
+            return false;
+        };
+        let at = last.index.min(list.len());
+        list.splice(at..at, tail);
+        true
+    };
+    match edit {
+        Edit::StrandMoved { strand, x, y } => {
+            let Some(i) = find(strands, strand) else {
+                return false;
+            };
+            strands[i]["x"] = (*x).into();
+            strands[i]["y"] = (*y).into();
+            true
+        }
+        Edit::InstructionSplit { strand, path, x, y } => {
+            let Some(i) = find(strands, strand) else {
+                return false;
+            };
+            let Some(tail) = take(strands, i, path) else {
+                return false;
+            };
+            strands.push(serde_json::json!({"id": id(), "x": x, "y": y, "instructions": tail}));
+            true
+        }
+        Edit::StrandsMerged {
+            strand,
+            target,
+            path,
+            target_y,
+        } => {
+            let (Some(i), Some(_)) = (find(strands, strand), find(strands, target)) else {
+                return false;
+            };
+            if strand == target {
+                return false;
+            }
+            let dragged = strands.remove(i);
+            let t = find(strands, target).unwrap();
+            let tail = dragged["instructions"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(y) = target_y {
+                strands[t]["y"] = (*y).into();
+            }
+            put(strands, t, path, tail)
+        }
+        Edit::TailMerged {
+            strand,
+            path,
+            target,
+            target_path,
+            target_y,
+        } => {
+            let (Some(i), Some(t)) = (find(strands, strand), find(strands, target)) else {
+                return false;
+            };
+            // Snap targets in the tail's own list all lie before it, so
+            // taking it first moves none of them.
+            let Some(tail) = take(strands, i, path) else {
+                return false;
+            };
+            if let Some(y) = target_y {
+                strands[t]["y"] = (*y).into();
+            }
+            put(strands, t, target_path, tail)
+        }
+        Edit::Outside { .. } => false,
+    }
+}

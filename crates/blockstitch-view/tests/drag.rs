@@ -234,3 +234,57 @@ fn every_drag_sends_what_qml_sent() {
         bad.join("\n")
     );
 }
+
+/// Every block, nested ones too, by id.
+fn ids(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Object(o) => {
+            if let (Some(Value::String(id)), Some(Value::String(_))) = (o.get("id"), o.get("type"))
+            {
+                out.push(id.clone());
+            }
+            o.values().for_each(|v| ids(v, out));
+        }
+        Value::Array(a) => a.iter().for_each(|v| ids(v, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn every_edit_applies_to_json_and_keeps_every_block() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
+    let trace: Vec<Gesture> =
+        serde_json::from_str(&std::fs::read_to_string(format!("{root}/drag/trace.json")).unwrap())
+            .unwrap();
+    for g in &trace {
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{root}/geometry/{}.json", g.doc)).unwrap(),
+        )
+        .unwrap();
+        let doc = &geo.document;
+        let mut registry = Registry::default();
+        registry.register_rows(doc.rows.clone());
+        let measure = Table::new(&geo.measures);
+        let cx = Context {
+            registry: &registry,
+            measure: &measure,
+            variables: &doc.variables,
+            lists: &doc.lists,
+            dicts: &[],
+            definitions: &doc.definitions,
+            origin: Default::default(),
+            look: None,
+        };
+        let mut strands = doc.strands.clone();
+        let mut before = vec![];
+        ids(&Value::Array(strands.clone()), &mut before);
+        let edit = &g.edits[0];
+        let applied = blockstitch_view::drag::apply(&cx, &mut strands, edit, || "new".into());
+        assert_eq!(applied, !matches!(edit, Edit::Outside { .. }), "{edit:?}");
+        let mut after = vec![];
+        ids(&Value::Array(strands), &mut after);
+        before.sort();
+        after.sort();
+        assert_eq!(before, after, "{edit:?}");
+    }
+}

@@ -1,0 +1,151 @@
+//! G4: an editable canvas. Opens a geometry fixture (tests/parity/fixtures/
+//! geometry) and plays the host: every edit the canvas sends is applied to
+//! the JSON document and handed back.
+//! Usage: editor <fixture.json> [light] [drag=fx,fy,tx,ty]
+//! `drag=` presses at (fx, fy) and moves to (tx, ty) without letting go, then
+//! prints "PARITY-READY", for a screenshot mid-drag.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
+use blockstitch_gpui::controls::Kit;
+use blockstitch_gpui::load_fonts;
+use blockstitch_gpui::popups::Pointer;
+use blockstitch_view::drag::{self, Edit};
+use blockstitch_view::measure::{Measured, Table};
+use blockstitch_view::paint::FontMetrics;
+use blockstitch_view::rows::{Operator, Registry, Row};
+use gpui::{
+    App, Bounds, MouseButton, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
+};
+use serde::Deserialize;
+use serde_json::Value;
+
+#[derive(Deserialize)]
+struct Fixture {
+    strands: Vec<StrandAt>,
+    measures: Vec<Measured>,
+    scene: SceneAt,
+    document: Doc,
+}
+#[derive(Deserialize)]
+struct StrandAt {
+    x: f64,
+    y: f64,
+    sx: f64,
+    sy: f64,
+}
+#[derive(Deserialize)]
+struct SceneAt {
+    fonts: Vec<FontMetrics>,
+    #[serde(default)]
+    measures: Vec<Measured>,
+}
+#[derive(Deserialize)]
+struct Doc {
+    strands: Vec<Value>,
+    #[serde(default)]
+    variables: Vec<String>,
+    #[serde(default)]
+    lists: Vec<String>,
+    #[serde(default)]
+    rows: HashMap<String, Row>,
+    #[serde(default)]
+    operators: HashMap<String, Operator>,
+    #[serde(default)]
+    definitions: Vec<Value>,
+}
+
+fn main() -> anyhow::Result<()> {
+    let path = std::env::args()
+        .nth(1)
+        .ok_or_else(|| anyhow::anyhow!("usage: editor <geometry fixture.json> [light]"))?;
+    let f: Fixture = serde_json::from_str(&std::fs::read_to_string(&path)?)?;
+    let dark = !std::env::args().any(|a| a == "light");
+    let mut registry = Registry::default();
+    registry.register_rows(f.document.rows.clone());
+    registry.register_operators(f.document.operators.clone());
+    let registry = Rc::new(registry);
+    let mut measures = f.measures.clone();
+    measures.extend(f.scene.measures.iter().cloned());
+    let origin = (
+        f.strands[0].x - f.strands[0].sx,
+        f.strands[0].y - f.strands[0].sy,
+    );
+    let doc = Document {
+        strands: f.document.strands,
+        variables: f.document.variables,
+        lists: f.document.lists,
+        definitions: f.document.definitions,
+    };
+    let fonts = f.scene.fonts;
+    let held: Option<Vec<f64>> = std::env::args().find_map(|a| {
+        a.strip_prefix("drag=")
+            .map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())
+    });
+    gpui_platform::application().run(move |cx: &mut App| {
+        load_fonts(cx).expect("bundled fonts");
+        let bounds = Bounds::centered(None, size(px(900.0), px(560.0)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("blockstitch-gpui editor".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            move |window, cx| {
+                let kit = Rc::new(Kit::new(cx, dark, Some(Table::new(&measures)), fonts));
+                let canvas =
+                    cx.new(|_| StitchCanvas::new(kit, registry, doc, (900.0, 560.0), origin));
+                let mut next = 0;
+                cx.subscribe(&canvas, move |canvas, ev: &CanvasEvent, cx| {
+                    let CanvasEvent::Edit(edit) = ev;
+                    println!("PARITY-EDIT {}", serde_json::to_string(edit).unwrap());
+                    if matches!(edit, Edit::Outside { .. }) {
+                        return;
+                    }
+                    canvas.update(cx, |c, cx| {
+                        let mut doc = c.document().clone();
+                        next += 1;
+                        let applied =
+                            drag::apply(&c.layout(), &mut doc.strands, edit, || format!("s{next}"));
+                        if applied {
+                            c.set_document(doc);
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+                if let Some(&[fx, fy, tx, ty]) = held.as_deref() {
+                    let c = canvas.clone();
+                    window.on_next_frame(move |window, cx| {
+                        c.update(cx, |c, cx| {
+                            let down = Pointer::Down {
+                                at: (fx, fy),
+                                inside: true,
+                                count: 1,
+                                button: MouseButton::Left,
+                            };
+                            c.pointer(&down, window, cx);
+                            for i in 1..=8 {
+                                let t = f64::from(i) / 8.0;
+                                let at = (fx + (tx - fx) * t, fy + (ty - fy) * t);
+                                c.pointer(&Pointer::Move { at, inside: true }, window, cx);
+                            }
+                        });
+                        window.on_next_frame(|window, _| {
+                            window.on_next_frame(|_, _| println!("PARITY-READY"));
+                        });
+                    });
+                }
+                canvas
+            },
+        )
+        .detach_and_log_err(cx);
+        cx.activate(true);
+    });
+    Ok(())
+}
