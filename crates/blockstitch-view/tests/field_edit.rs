@@ -151,6 +151,7 @@ fn typing_into_every_field_matches_qml() {
                     weight: i["weight"].as_u64().unwrap() as u16,
                     w: i["contentWidth"].as_f64().unwrap(),
                     h: 0.0,
+                    breaks: vec![],
                 }),
         );
         let measure = Table::new(&all);

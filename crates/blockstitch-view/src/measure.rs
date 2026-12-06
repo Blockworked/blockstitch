@@ -20,6 +20,57 @@ pub trait TextMeasure {
     fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64);
     /// `FontMetrics.height`.
     fn line_height(&self, size: f64, weight: u16) -> f64;
+    /// Where a text area `width` wide (padding taken off) starts each line
+    /// past the first, in chars: after each newline, and where words wrap,
+    /// breaking a word only when it can't fit a line of its own.
+    fn wrap(&self, text: &str, size: f64, weight: u16, width: f64) -> Vec<usize> {
+        let chars: Vec<char> = text.chars().collect();
+        let fits = |a: usize, b: usize| {
+            let s: String = chars[a..b].iter().collect();
+            self.advance(s.trim_end(), size, weight) <= width
+        };
+        let mut out = vec![];
+        let mut start = 0;
+        while start < chars.len() {
+            let end = chars[start..]
+                .iter()
+                .position(|&c| c == '\n')
+                .map_or(chars.len(), |i| start + i);
+            let mut line = start;
+            let mut i = start;
+            while i < end {
+                // The next word, with the spaces after it.
+                let mut j = i;
+                while j < end && chars[j] != ' ' {
+                    j += 1;
+                }
+                while j < end && chars[j] == ' ' {
+                    j += 1;
+                }
+                if !fits(line, j) {
+                    if line < i {
+                        out.push(i);
+                        line = i;
+                    }
+                    // A word too long for a line breaks where it must.
+                    while !fits(line, j) {
+                        let mut k = line + 1;
+                        while k < j && fits(line, k + 1) {
+                            k += 1;
+                        }
+                        out.push(k);
+                        line = k;
+                    }
+                }
+                i = j;
+            }
+            if end < chars.len() {
+                out.push(end + 1);
+            }
+            start = end + 1;
+        }
+        out
+    }
 }
 
 /// One measurement as `tests/parity/dump.js` records it.
@@ -32,12 +83,18 @@ pub struct Measured {
     pub w: f64,
     #[serde(default)]
     pub h: f64,
+    /// For `wrap`: where a text area started each line past the first.
+    #[serde(default)]
+    pub breaks: Vec<usize>,
 }
 
 /// Answers from a fixed list of measurements, and panics on anything else,
 /// so a test notices a string the fixture never measured.
 #[derive(Debug, Default)]
-pub struct Table(HashMap<(String, String, u64, u16), (f64, f64)>);
+pub struct Table(
+    HashMap<(String, String, u64, u16), (f64, f64)>,
+    HashMap<(String, u64, u16), Vec<usize>>,
+);
 
 impl Table {
     pub fn new(list: &[Measured]) -> Self {
@@ -48,6 +105,15 @@ impl Table {
                     (key, (m.w, m.h))
                 })
                 .collect(),
+            list.iter()
+                .filter(|m| m.kind == "wrap")
+                .map(|m| {
+                    (
+                        (m.text.clone(), m.size.to_bits(), m.weight),
+                        m.breaks.clone(),
+                    )
+                })
+                .collect(),
         )
     }
 
@@ -56,6 +122,11 @@ impl Table {
         self.0
             .get(&(kind.into(), text.into(), size.to_bits(), weight))
             .copied()
+    }
+
+    /// Where Qt wrapped `text`, if it was recorded wrapping.
+    pub fn breaks(&self, text: &str, size: f64, weight: u16) -> Option<Vec<usize>> {
+        self.1.get(&(text.into(), size.to_bits(), weight)).cloned()
     }
 
     fn get(&self, kind: &str, text: &str, size: f64, weight: u16) -> (f64, f64) {
@@ -86,5 +157,9 @@ impl TextMeasure for Table {
     }
     fn line_height(&self, size: f64, weight: u16) -> f64 {
         self.get("lineHeight", "", size, weight).0
+    }
+    /// Only texts Qt wrapped were recorded; any other is one line.
+    fn wrap(&self, text: &str, size: f64, weight: u16, _: f64) -> Vec<usize> {
+        self.breaks(text, size, weight).unwrap_or_default()
     }
 }

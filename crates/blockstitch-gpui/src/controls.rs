@@ -116,6 +116,40 @@ impl TextMeasure for Measure {
         self.recorded("lineHeight", "", size, weight)
             .map_or_else(|| self.metrics(size, weight).height, |m| m.0)
     }
+    fn wrap(&self, text: &str, size: f64, weight: u16, width: f64) -> Vec<usize> {
+        // A recorded text wraps where Qt wrapped it, and one never recorded
+        // wrapping by GPUI's widths.
+        match &self.table {
+            Some(t) if t.lookup("input", text, size, weight).is_some() => {
+                t.breaks(text, size, weight).unwrap_or_default()
+            }
+            _ => self.wrap_by_width(text, size, weight, width),
+        }
+    }
+}
+
+impl Measure {
+    fn wrap_by_width(&self, text: &str, size: f64, weight: u16, width: f64) -> Vec<usize> {
+        struct Gpui<'a>(&'a Measure);
+        impl TextMeasure for Gpui<'_> {
+            fn text(&self, t: &str, s: f64, w: u16) -> (f64, f64) {
+                self.0.text(t, s, w)
+            }
+            fn advance(&self, t: &str, s: f64, w: u16) -> f64 {
+                f64::from(self.0.layout(t, s, w).width)
+            }
+            fn input(&self, t: &str, s: f64, w: u16) -> f64 {
+                self.0.input(t, s, w)
+            }
+            fn edit(&self, t: &str, s: f64, w: u16) -> (f64, f64) {
+                self.0.edit(t, s, w)
+            }
+            fn line_height(&self, s: f64, w: u16) -> f64 {
+                self.0.line_height(s, w)
+            }
+        }
+        Gpui(self).wrap(text, size, weight, width)
+    }
 }
 
 /// What every control shares: theme, measuring, font metrics and icons.

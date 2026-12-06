@@ -192,6 +192,7 @@ impl Render for Rows {
                     content_width: w,
                     elide: false,
                     line_height: 0.0,
+                    breaks: vec![],
                 })
             })
             .collect();

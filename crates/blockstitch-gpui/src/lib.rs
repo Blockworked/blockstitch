@@ -248,12 +248,8 @@ pub fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &m
             .text_system()
             .shape_line(text, font_size, &[run], None)
     };
-    let lines: Vec<&str> = if t.line_height > 0.0 {
-        t.text.split('\n').collect()
-    } else {
-        vec![&t.text]
-    };
-    for (i, text) in lines.into_iter().enumerate() {
+    let lines = t.lines();
+    for (i, text) in lines.iter().enumerate() {
         let mut line = shape(text.replace('\n', " "), window);
         // Qt's ElideRight: the longest prefix that fits with an ellipsis.
         let room = t.w - t.left_padding;
