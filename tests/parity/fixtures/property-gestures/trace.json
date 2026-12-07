@@ -1,0 +1,4318 @@
+[
+{
+"case": "light",
+"step": 0,
+"did": {
+"type": {
+"rows": [
+"intensity"
+],
+"obj": "property-number"
+},
+"text": "-5"
+},
+"changed": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 0
+},
+"emitted": 1,
+"value": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 0
+},
+"rows": [
+"kind",
+"intensity",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"0",
+"0"
+]
+},
+{
+"case": "light",
+"step": 1,
+"did": {
+"type": {
+"rows": [
+"intensity"
+],
+"obj": "property-number"
+},
+"text": "250.5"
+},
+"changed": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"emitted": 1,
+"value": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"rows": [
+"kind",
+"intensity",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"0"
+]
+},
+{
+"case": "light",
+"step": 2,
+"did": {
+"type": {
+"rows": [
+"intensity"
+],
+"obj": "property-number"
+},
+"text": "abc"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"rows": [
+"kind",
+"intensity",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"0"
+]
+},
+{
+"case": "light",
+"step": 3,
+"did": {
+"type": {
+"rows": [
+"intensity"
+],
+"obj": "property-number"
+},
+"text": "250.5"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Point",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"rows": [
+"kind",
+"intensity",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"0"
+]
+},
+{
+"case": "light",
+"step": 4,
+"did": {
+"pick": {
+"rows": [
+"kind"
+],
+"obj": "property-choice"
+},
+"index": 1
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"30",
+"0"
+]
+},
+{
+"case": "light",
+"step": 5,
+"did": {
+"type": {
+"rows": [
+"inner_angle"
+],
+"obj": "property-number"
+},
+"text": "0x10"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0"
+]
+},
+{
+"case": "light",
+"step": 6,
+"did": {
+"toggle": {
+"rows": [
+"shadows"
+],
+"obj": "property-switch"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"0"
+]
+},
+{
+"case": "light",
+"step": 7,
+"did": {
+"toggle": {
+"rows": [
+"bias"
+],
+"obj": "property-optional"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 0
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 0
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"0",
+"0"
+]
+},
+{
+"case": "light",
+"step": 8,
+"did": {
+"type": {
+"rows": [
+"bias"
+],
+"obj": "property-number"
+},
+"text": "-2"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 0
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"0",
+"0"
+]
+},
+{
+"case": "light",
+"step": 9,
+"did": {
+"type": {
+"rows": [
+"bias"
+],
+"obj": "property-number"
+},
+"text": "1.23456789"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.23456789
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.23456789
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"0"
+]
+},
+{
+"case": "light",
+"step": 10,
+"did": {
+"toggle": {
+"rows": [
+"beam",
+"motes",
+"enabled"
+],
+"obj": "property-switch"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 160
+}
+}
+},
+"emitted": 2,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 160
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"0",
+"160"
+]
+},
+{
+"case": "light",
+"step": 11,
+"did": {
+"type": {
+"rows": [
+"beam",
+"motes",
+"count"
+],
+"obj": "property-number"
+},
+"text": "9999"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 4096
+}
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 4096
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"0",
+"4096"
+]
+},
+{
+"case": "light",
+"step": 12,
+"did": {
+"type": {
+"rows": [
+"beam",
+"motes",
+"count"
+],
+"obj": "property-number"
+},
+"text": "2.5"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 0,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"0",
+"3"
+]
+},
+{
+"case": "light",
+"step": 13,
+"did": {
+"type": {
+"rows": [
+"beam",
+"density"
+],
+"obj": "property-number"
+},
+"text": "3"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3"
+]
+},
+{
+"case": "light",
+"step": 14,
+"did": {
+"heading": [
+"beam",
+"motes"
+]
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3"
+]
+},
+{
+"case": "light",
+"step": 15,
+"did": {
+"heading": [
+"beam",
+"motes"
+]
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3"
+]
+},
+{
+"case": "light",
+"step": 16,
+"did": {
+"pick": {
+"rows": [
+"shape"
+],
+"obj": "property-variant"
+},
+"index": 1
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"radius": 1,
+"shape": "Sphere"
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"radius": 1,
+"shape": "Sphere"
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"shape/radius",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"1"
+]
+},
+{
+"case": "light",
+"step": 17,
+"did": {
+"type": {
+"rows": [
+"shape",
+"radius"
+],
+"obj": "property-number"
+},
+"text": "4"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"radius": 4,
+"shape": "Sphere"
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"radius": 4,
+"shape": "Sphere"
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"shape/radius",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"4"
+]
+},
+{
+"case": "light",
+"step": 18,
+"did": {
+"pick": {
+"rows": [
+"shape"
+],
+"obj": "property-variant"
+},
+"index": 1
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"radius": 4,
+"shape": "Sphere"
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"shape/radius",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"4"
+]
+},
+{
+"case": "light",
+"step": 19,
+"did": {
+"pick": {
+"rows": [
+"shape"
+],
+"obj": "property-variant"
+},
+"index": 0
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+}
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+}
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3"
+]
+},
+{
+"case": "light",
+"step": 20,
+"did": {
+"click": {
+"rows": [
+"tags"
+],
+"obj": "property-add"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+""
+]
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+""
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+""
+]
+},
+{
+"case": "light",
+"step": 21,
+"did": {
+"type": {
+"rows": [
+"tags"
+],
+"obj": "property-text",
+"idx": 0
+},
+"text": "first"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first"
+]
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first"
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"first"
+]
+},
+{
+"case": "light",
+"step": 22,
+"did": {
+"click": {
+"rows": [
+"tags"
+],
+"obj": "property-add"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first",
+""
+]
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first",
+""
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"first",
+""
+]
+},
+{
+"case": "light",
+"step": 23,
+"did": {
+"type": {
+"rows": [
+"tags"
+],
+"obj": "property-text",
+"idx": 1
+},
+"text": "second"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first",
+"second"
+]
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"first",
+"second"
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"first",
+"second"
+]
+},
+{
+"case": "light",
+"step": 24,
+"did": {
+"click": {
+"rows": [
+"tags"
+],
+"obj": "property-remove",
+"idx": 0
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+]
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"second"
+]
+},
+{
+"case": "light",
+"step": 25,
+"did": {
+"section": "Advanced"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+]
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags",
+"secret"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"second",
+"3"
+]
+},
+{
+"case": "light",
+"step": 26,
+"did": {
+"type": {
+"rows": [
+"secret"
+],
+"obj": "property-number"
+},
+"text": "8"
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags",
+"secret"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"second",
+"8"
+]
+},
+{
+"case": "light",
+"step": 27,
+"did": {
+"section": "Advanced"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": 1.234568,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"1.234568",
+"3",
+"3",
+"second"
+]
+},
+{
+"case": "light",
+"step": 28,
+"did": {
+"toggle": {
+"rows": [
+"bias"
+],
+"obj": "property-optional"
+}
+},
+"changed": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"emitted": 1,
+"value": {
+"kind": "Spot",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"rows": [
+"kind",
+"intensity",
+"inner_angle",
+"radius",
+"shadows",
+"bias",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"16",
+"0",
+"3",
+"3",
+"second"
+]
+},
+{
+"case": "light",
+"step": 29,
+"did": {
+"pick": {
+"rows": [
+"kind"
+],
+"obj": "property-choice"
+},
+"index": 2
+},
+"changed": {
+"kind": "Rect",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"emitted": 1,
+"value": {
+"kind": "Rect",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": true,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"rows": [
+"kind",
+"intensity",
+"shadows",
+"beam",
+"beam/density",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"3",
+"3",
+"second"
+]
+},
+{
+"case": "light",
+"step": 30,
+"did": {
+"toggle": {
+"rows": [
+"shadows"
+],
+"obj": "property-switch"
+}
+},
+"changed": {
+"kind": "Rect",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": false,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"emitted": 1,
+"value": {
+"kind": "Rect",
+"unknown_key": 7,
+"intensity": 250.5,
+"inner_angle": 16,
+"shadows": false,
+"bias": null,
+"beam": {
+"density": 3,
+"motes": {
+"enabled": true,
+"count": 3
+}
+},
+"shape": {
+"shape": "Point"
+},
+"tags": [
+"second"
+],
+"secret": 8
+},
+"rows": [
+"kind",
+"intensity",
+"shadows",
+"beam",
+"beam/motes",
+"beam/motes/enabled",
+"beam/motes/count",
+"shape",
+"tags"
+],
+"texts": [
+"250.5",
+"3",
+"second"
+]
+},
+{
+"case": "every",
+"step": 0,
+"did": {
+"type": {
+"rows": [
+"title"
+],
+"obj": "property-text"
+},
+"text": "Hello"
+},
+"changed": null,
+"emitted": 0,
+"value": {},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"Hello",
+"short",
+"Line one\nLine two",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 1,
+"did": {
+"type": {
+"rows": [
+"title"
+],
+"obj": "property-text"
+},
+"text": "World"
+},
+"changed": {
+"title": "World"
+},
+"emitted": 1,
+"value": {
+"title": "World"
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"short",
+"Line one\nLine two",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 2,
+"did": {
+"type": {
+"rows": [
+"a_very_long_field_name_that_elides"
+],
+"obj": "property-text"
+},
+"text": "abcdefghijk"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh"
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh"
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"Line one\nLine two",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 3,
+"did": {
+"type": {
+"rows": [
+"notes"
+],
+"obj": "property-multiline"
+},
+"text": "One\nTwo\nThree"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh"
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 4,
+"did": {
+"slide": {
+"rows": [
+"volume"
+],
+"obj": "property-slider"
+},
+"at": 0.5
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.5
+},
+"emitted": 2,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.5
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 5,
+"did": {
+"slide": {
+"rows": [
+"volume"
+],
+"obj": "property-slider"
+},
+"at": 0.93
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 6,
+"did": {
+"slide": {
+"rows": [
+"steps"
+],
+"obj": "property-slider"
+},
+"at": 0
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 1
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 1
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 7,
+"did": {
+"slide": {
+"rows": [
+"steps"
+],
+"obj": "property-slider"
+},
+"at": 0.77
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"2.5",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 8,
+"did": {
+"type": {
+"rows": [
+"offset"
+],
+"obj": "property-vec3",
+"idx": 1
+},
+"text": "7"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 9,
+"did": {
+"type": {
+"rows": [
+"offset"
+],
+"obj": "property-vec3",
+"idx": 2
+},
+"text": ""
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#FF8800",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 10,
+"did": {
+"type": {
+"rows": [
+"tint"
+],
+"obj": "property-text"
+},
+"text": "#00FF00"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00"
+},
+"emitted": 2,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00"
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"{\"a\":1}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 11,
+"did": {
+"type": {
+"rows": [
+"lookup"
+],
+"obj": "property-json"
+},
+"text": "{\"b\": [1, 2]}"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": {
+"b": [
+1,
+2
+]
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": {
+"b": [
+1,
+2
+]
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"{\"b\":[1,2]}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 12,
+"did": {
+"type": {
+"rows": [
+"lookup"
+],
+"obj": "property-json"
+},
+"text": "{broken"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": {
+"b": [
+1,
+2
+]
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"{\"b\":[1,2]}",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 13,
+"did": {
+"type": {
+"rows": [
+"lookup"
+],
+"obj": "property-json"
+},
+"text": ""
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 14,
+"did": {
+"type": {
+"rows": [
+"blob"
+],
+"obj": "property-json"
+},
+"text": "42"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1.123457",
+"9"
+]
+},
+{
+"case": "every",
+"step": 15,
+"did": {
+"type": {
+"rows": [
+"speed"
+],
+"obj": "property-number"
+},
+"text": "1e3"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000
+},
+"emitted": 2,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"9"
+]
+},
+{
+"case": "every",
+"step": 16,
+"did": {
+"toggle": {
+"rows": [
+"limit"
+],
+"obj": "property-optional"
+}
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"9"
+]
+},
+{
+"case": "every",
+"step": 17,
+"did": {
+"type": {
+"rows": [
+"limit"
+],
+"obj": "property-number"
+},
+"text": "1"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"9"
+]
+},
+{
+"case": "every",
+"step": 18,
+"did": {
+"pick": {
+"rows": [
+"mode"
+],
+"obj": "property-variant"
+},
+"index": 1
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Fixed": 0
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Fixed": 0
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9"
+]
+},
+{
+"case": "every",
+"step": 19,
+"did": {
+"type": {
+"rows": [
+"mode"
+],
+"obj": "property-number"
+},
+"text": "2.5"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Fixed": 2.5
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Fixed": 2.5
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"2.5",
+"9"
+]
+},
+{
+"case": "every",
+"step": 20,
+"did": {
+"pick": {
+"rows": [
+"mode"
+],
+"obj": "property-variant"
+},
+"index": 2
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 1
+}
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 1
+}
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"1",
+"9"
+]
+},
+{
+"case": "every",
+"step": 21,
+"did": {
+"type": {
+"rows": [
+"mode",
+"high"
+],
+"obj": "property-number"
+},
+"text": "9"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"9"
+]
+},
+{
+"case": "every",
+"step": 22,
+"did": {
+"click": {
+"rows": [
+"points"
+],
+"obj": "property-add"
+}
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+}
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"0",
+"9"
+]
+},
+{
+"case": "every",
+"step": 23,
+"did": {
+"click": {
+"rows": [
+"points"
+],
+"obj": "property-add"
+}
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+},
+{
+"x": 0,
+"on": true
+}
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+},
+{
+"x": 0,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"points/x",
+"points/on",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"0",
+"0",
+"9"
+]
+},
+{
+"case": "every",
+"step": 24,
+"did": {
+"toggle": {
+"rows": [
+"points",
+"on"
+],
+"obj": "property-switch",
+"idx": 1
+}
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+},
+{
+"x": 0,
+"on": false
+}
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 0,
+"on": true
+},
+{
+"x": 0,
+"on": false
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"points/x",
+"points/on",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"0",
+"0",
+"9"
+]
+},
+{
+"case": "every",
+"step": 25,
+"did": {
+"type": {
+"rows": [
+"points",
+"x"
+],
+"obj": "property-number",
+"idx": 0
+},
+"text": "5"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+},
+{
+"x": 0,
+"on": false
+}
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+},
+{
+"x": 0,
+"on": false
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"points/x",
+"points/on",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5",
+"0",
+"9"
+]
+},
+{
+"case": "every",
+"step": 26,
+"did": {
+"click": {
+"rows": [
+"points"
+],
+"obj": "property-remove",
+"idx": 1
+}
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+]
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"extra"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5",
+"9"
+]
+},
+{
+"case": "every",
+"step": 27,
+"did": {
+"section": "More"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5"
+]
+},
+{
+"case": "every",
+"step": 28,
+"did": {
+"section": "Advanced"
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"deep"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5"
+]
+},
+{
+"case": "every",
+"step": 29,
+"did": {
+"heading": [
+"deep"
+]
+},
+"changed": null,
+"emitted": 0,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+]
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"deep",
+"deep/level"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5",
+"2"
+]
+},
+{
+"case": "every",
+"step": 30,
+"did": {
+"type": {
+"rows": [
+"deep",
+"level"
+],
+"obj": "property-number"
+},
+"text": "3.5"
+},
+"changed": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+],
+"deep": {
+"level": 4
+}
+},
+"emitted": 1,
+"value": {
+"title": "World",
+"a_very_long_field_name_that_elides": "abcdefgh",
+"notes": "One\nTwo\nThree",
+"volume": 0.9500000000000001,
+"steps": 8,
+"offset": [
+1,
+7,
+-3
+],
+"tint": "#00FF00",
+"lookup": null,
+"blob": 42,
+"speed": 1000,
+"limit": 2,
+"mode": {
+"Range": {
+"low": 0,
+"high": 9
+}
+},
+"points": [
+{
+"x": 5,
+"on": true
+}
+],
+"deep": {
+"level": 4
+}
+},
+"rows": [
+"title",
+"a_very_long_field_name_that_elides",
+"notes",
+"volume",
+"steps",
+"offset",
+"tint",
+"lookup",
+"blob",
+"speed",
+"limit",
+"mode",
+"mode/low",
+"mode/high",
+"points",
+"points/x",
+"points/on",
+"deep",
+"deep/level"
+],
+"texts": [
+"World",
+"abcdefgh",
+"One\nTwo\nThree",
+"1",
+"7",
+"-3",
+"#00FF00",
+"",
+"42",
+"1000",
+"2",
+"0",
+"9",
+"5",
+"4"
+]
+}
+]

@@ -44,8 +44,9 @@ impl Cell {
             None if self.implicit > 0.0 => self.implicit.ceil(),
             None => 0.0,
         };
-        let max = max.max(pref);
-        let min = self.min.unwrap_or(0.0).max(0.0).min(pref).min(max);
+        // Qt grows the others to a minimum over them.
+        let min = self.min.unwrap_or(0.0).max(0.0);
+        let max = max.max(pref).max(min);
         pref = pref.max(min).min(max);
         if self.fill {
             (min.ceil(), pref, max)

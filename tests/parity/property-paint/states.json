@@ -1,0 +1,14 @@
+[
+ { "fields": "light", "value": { "kind": "Point" } },
+ { "fields": "light", "value": { "kind": "Spot", "shadows": true } },
+ { "fields": "light", "value": { "kind": "Rect", "shadows": true }, "mode": "dark" },
+ { "fields": "light", "value": { "kind": "Spot", "shadows": true, "bias": 0.5, "beam": { "density": 2, "motes": { "enabled": true, "count": 12 } } } },
+ { "fields": "light", "value": { "shape": { "shape": "Sphere", "radius": 4 }, "tags": ["a", "bee"] }, "flip": ["Advanced"] },
+ { "fields": "light", "value": {}, "width": 260, "labelWidth": 60 },
+ { "fields": "light", "value": {}, "closeNested": ["beam"] },
+ { "fields": "every", "value": {} },
+ { "fields": "every", "value": {}, "mode": "dark", "width": 300 },
+ { "fields": "every", "value": { "limit": 5, "mode": { "Fixed": 2 }, "points": [{ "x": 1, "on": false }, { "x": 2, "on": true }], "lookup": null }, "flip": ["Advanced"] },
+ { "fields": "every", "value": { "mode": { "Range": { "low": 3, "high": 7 } }, "volume": 1, "steps": 1 }, "flip": ["More"] },
+ { "fields": "every", "value": { "volume": 0.6, "title": "" }, "groups": [{ "label": "Look", "fields": ["tint", "offset"] }, { "label": "Closed", "fields": ["blob"], "collapsed": true }] }
+]

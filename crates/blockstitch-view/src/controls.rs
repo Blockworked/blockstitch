@@ -184,6 +184,8 @@ pub struct Combo {
     pub part_style: bool,
     /// Its list is showing, which holds it down and turns the chevron.
     pub open: bool,
+    /// `font.pixelSize`, when not the 13 px default.
+    pub font_size: Option<f64>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -210,6 +212,8 @@ pub struct Field {
     pub color: Option<String>,
     /// In the monospace family, as a hex color field is.
     pub mono: bool,
+    /// `font.pixelSize`, when not the 13 px default.
+    pub font_size: Option<f64>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -297,25 +301,31 @@ impl Painter<'_> {
                 let text = 25.0 + self.measure.text(&c.text, CHECK_TEXT, NORMAL).0;
                 (text + 2.0 * BASIC_PADDING, 28.0)
             }
+            // A Row leaves out an empty label, and the spacing before it.
+            Control::Switch(s) if s.name.is_empty() => (38.0, 28.0),
             Control::Switch(s) => {
                 let text = self.measure.text(&s.name, SWITCH_TEXT, NORMAL).0;
                 (38.0 + 9.0 + text, 28.0)
             }
             Control::Slider(_) => (220.0, 26.0),
             Control::Combo(c) => (
-                self.measure.text(c.display_text(), FIELD_TEXT, NORMAL).0 + 42.0,
+                self.measure
+                    .text(c.display_text(), c.font_size.unwrap_or(FIELD_TEXT), NORMAL)
+                    .0
+                    + 42.0,
                 34.0,
             ),
             Control::Field(f) => {
+                let size = f.font_size.unwrap_or(FIELD_TEXT);
                 let text = if f.text.is_empty() {
                     0.0
                 } else {
-                    self.measure.input(&f.text, FIELD_TEXT, NORMAL)
+                    self.measure.input(&f.text, size, NORMAL)
                 };
                 let held = if f.placeholder_text.is_empty() || !f.text.is_empty() {
                     0.0
                 } else {
-                    self.measure.text(&f.placeholder_text, FIELD_TEXT, NORMAL).0
+                    self.measure.text(&f.placeholder_text, size, NORMAL).0
                 };
                 (text.max(held) + 20.0, 34.0)
             }
@@ -401,12 +411,12 @@ impl Painter<'_> {
         let (cw, ch) = (w - 24.0, h - 2.0 * BASIC_PADDING);
         let (row_w, text_x) = self.button_row(b);
         let size = b.font_size.unwrap_or(BUTTON_TEXT);
-        let line = self.line(size, NORMAL);
-        let row_h = if b.text.is_empty() {
-            16.0
+        let line = if b.text.is_empty() {
+            0.0
         } else {
-            line.max(16.0)
+            self.line(size, NORMAL)
         };
+        let row_h = line.max(16.0);
         let (rx, ry) = (
             x + 12.0 + centred(cw, row_w),
             y + BASIC_PADDING + centred(ch, row_h),
@@ -497,7 +507,12 @@ impl Painter<'_> {
     }
 
     fn paint_switch(&self, s: &Switch, x: f64, y: f64, _w: f64, h: f64, out: &mut Vec<Item>) {
-        let line = self.line(SWITCH_TEXT, NORMAL);
+        // An empty label is left out of the Row.
+        let line = if s.name.is_empty() {
+            0.0
+        } else {
+            self.line(SWITCH_TEXT, NORMAL)
+        };
         let row_h = line.max(21.0);
         let ry = y + centred(h, row_h);
         let ty = ry + centred(row_h, 21.0);
@@ -644,6 +659,7 @@ impl Painter<'_> {
             border_width: 1.0,
             opacity: 1.0,
         });
+        let size = c.font_size.unwrap_or(FIELD_TEXT);
         let ink = self.c(if c.enabled { "text" } else { "textDim" });
         let mut chevron = self.glyph(
             "chevron-down",
@@ -660,15 +676,9 @@ impl Painter<'_> {
             *rotation = 180.0;
         }
         out.push(chevron);
-        let line = self.line(FIELD_TEXT, NORMAL);
-        let mut t = self.label(
-            c.display_text(),
-            FIELD_TEXT,
-            (x + 10.0, y, w - 42.0, h),
-            ink,
-            1.0,
-        );
-        t.baseline = (h - line) / 2.0 + self.font(FIELD_TEXT, NORMAL).ascent;
+        let line = self.line(size, NORMAL);
+        let mut t = self.label(c.display_text(), size, (x + 10.0, y, w - 42.0, h), ink, 1.0);
+        t.baseline = (h - line) / 2.0 + self.font(size, NORMAL).ascent;
         t.elide = true;
         if !t.text.is_empty() {
             out.push(Item::Text(t));
@@ -698,21 +708,22 @@ impl Painter<'_> {
             border_width: if st.focus { 1.5 } else { 1.0 },
             opacity: 1.0,
         });
-        let font = self.font_in(f.mono, FIELD_TEXT, NORMAL);
+        let size = f.font_size.unwrap_or(FIELD_TEXT);
+        let font = self.font_in(f.mono, size, NORMAL);
         let (line, ascent) = (font.height.ceil(), font.ascent);
         if !f.text.is_empty() {
             let color = f.color.clone().unwrap_or_else(|| self.c("text"));
-            let mut t = self.label("", FIELD_TEXT, (x, y, w, h), color, 1.0);
+            let mut t = self.label("", size, (x, y, w, h), color, 1.0);
             t.text = f.text.clone();
             t.family = f.mono.then(|| "monospace".into());
             t.left_padding = 10.0;
             t.baseline = 5.0 + (h - 10.0 - line) / 2.0 + ascent;
-            t.content_width = self.measure.input(&f.text, FIELD_TEXT, NORMAL);
+            t.content_width = self.measure.input(&f.text, size, NORMAL);
             out.push(Item::Text(t));
         } else if !f.placeholder_text.is_empty() {
             let mut t = self.label(
                 &f.placeholder_text,
-                FIELD_TEXT,
+                size,
                 (
                     x + 10.0,
                     y + 5.0,
