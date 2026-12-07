@@ -211,7 +211,7 @@ pub fn distribute(cells: &[Cell], target: f64, spacing: f64) -> Vec<(f64, f64)> 
 }
 
 /// Where an item of `size` sits in a cell, centred across the axis as a
-/// layout's default `AlignVCenter` puts it.
+/// layout's default `AlignVCenter` puts it, snapped to a whole pixel.
 pub fn centre(cell: f64, size: f64) -> f64 {
-    (cell - size) / 2.0
+    round((cell - size) / 2.0)
 }

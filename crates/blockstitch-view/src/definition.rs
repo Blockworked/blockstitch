@@ -20,6 +20,10 @@ pub struct Config {
     pub allow_custom_color: bool,
     pub shapes: Vec<String>,
     pub color_presets: Vec<String>,
+    /// The Details popup's title, note and identifier placeholder.
+    pub details_title: String,
+    pub details_note: String,
+    pub identifier_placeholder: String,
 }
 
 pub const COLOR_PRESETS: [&str; 23] = [
@@ -39,6 +43,9 @@ impl Default for Config {
                 .map(String::from)
                 .into(),
             color_presets: COLOR_PRESETS.map(String::from).into(),
+            details_title: "Details".into(),
+            details_note: "A public identifier and a description for this block.".into(),
+            identifier_placeholder: "AUTHOR_BLOCKNAME".into(),
         }
     }
 }
@@ -209,7 +216,7 @@ fn num(f: f64) -> Value {
     serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number)
 }
 
-fn truthy(v: Option<&Value>) -> bool {
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
