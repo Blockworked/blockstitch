@@ -62,6 +62,8 @@ pub struct PopupLook {
     pub focus: Option<Pop>,
     /// How far the icon grid or the Inputs rows are scrolled.
     pub scroll: f64,
+    /// The host draws the text fields itself, over their hits.
+    pub bare: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -74,8 +76,11 @@ pub struct PopupPanel {
     /// The scrolling viewport, and how tall what scrolls in it is.
     pub scroll_view: Option<Rect>,
     pub content_height: f64,
-    /// The text boxes, for an editor laid over them.
-    pub fields: Vec<(Rect, Pop)>,
+    /// The text fields and combo boxes, for a host's own controls laid
+    /// over them, as each would be built.
+    pub controls: Vec<(Rect, Pop, Control)>,
+    /// The text areas.
+    pub areas: Vec<(Rect, Pop)>,
 }
 
 fn inside((x, y, w, h): Rect, px: f64, py: f64) -> bool {
@@ -169,7 +174,8 @@ struct Ctx<'a> {
     out: Vec<Item>,
     hits: Vec<(Rect, Pop, Option<Rect>)>,
     clip: Option<Rect>,
-    fields: Vec<(Rect, Pop)>,
+    controls: Vec<(Rect, Pop, Control)>,
+    areas: Vec<(Rect, Pop)>,
 }
 
 impl Ctx<'_> {
@@ -294,12 +300,15 @@ impl Ctx<'_> {
     }
 
     fn control(&mut self, c: Control, r: Rect, part: Pop) {
-        let mut out = vec![];
-        self.p.paint_control(&c, r.0, r.1, r.2, r.3, &mut out);
-        self.out.extend(out);
+        let own = matches!(c, Control::Field(_) | Control::Combo(_));
+        if !(own && self.look.bare) {
+            let mut out = vec![];
+            self.p.paint_control(&c, r.0, r.1, r.2, r.3, &mut out);
+            self.out.extend(out);
+        }
         self.hit(r, part);
-        if matches!(c, Control::Field(_)) {
-            self.fields.push((r, part));
+        if own {
+            self.controls.push((r, part, c));
         }
     }
 
@@ -354,7 +363,7 @@ impl Ctx<'_> {
             }));
         }
         self.hit(r, part);
-        self.fields.push((r, part));
+        self.areas.push((r, part));
     }
 
     /// A TextArea's own height: its lines and the Basic paddings.
@@ -383,7 +392,8 @@ impl Definition {
             out: vec![],
             hits: vec![],
             clip: None,
-            fields: vec![],
+            controls: vec![],
+            areas: vec![],
         };
         let Some(popup) = self.popup else {
             return PopupPanel::default();
@@ -398,7 +408,8 @@ impl Definition {
         }
         panel.items = c.out;
         panel.hits = c.hits;
-        panel.fields = c.fields;
+        panel.controls = c.controls;
+        panel.areas = c.areas;
         panel
     }
 }
@@ -823,7 +834,8 @@ impl Ctx<'_> {
             out: vec![],
             hits: vec![],
             clip: None,
-            fields: vec![],
+            controls: vec![],
+            areas: vec![],
         };
         panel.content_height = probe.input_rows(cx, 0.0, cw);
         let scroll = self.look.scroll.clamp(0.0, panel.max_scroll());

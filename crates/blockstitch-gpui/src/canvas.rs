@@ -1424,6 +1424,7 @@ impl StitchCanvas {
         Some((
             FieldPaint {
                 size: LEAF_TEXT * k,
+                weight: NORMAL,
                 text: t.field.display(),
                 start: LEAF_PAD * k,
                 baseline: baseline * k,

@@ -117,6 +117,29 @@ impl TextMeasure for Measure {
         self.recorded("lineHeight", "", size, weight)
             .map_or_else(|| self.metrics(size, weight).height, |m| m.0)
     }
+    fn wrapped(&self, text: &str, size: f64, weight: u16, width: f64) -> (f64, f64, Vec<usize>) {
+        let breaks = self.wrap(text, size, weight, width);
+        if let Some((w, h)) = self.recorded("wrap", text, size, weight) {
+            return (w, h, breaks);
+        }
+        if breaks.is_empty() {
+            let (w, h) = self.text(text, size, weight);
+            return (w.min(width), h, breaks);
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let mut starts = vec![0];
+        starts.extend(&breaks);
+        starts.push(chars.len());
+        let widest = starts
+            .windows(2)
+            .map(|p| {
+                let line: String = chars[p[0]..p[1]].iter().collect();
+                f64::from(self.layout(line.trim_end(), size, weight).width)
+            })
+            .fold(0.0, f64::max);
+        let line = self.metrics(size, weight).height.ceil();
+        (widest, (breaks.len() + 1) as f64 * line, breaks)
+    }
     fn wrap(&self, text: &str, size: f64, weight: u16, width: f64) -> Vec<usize> {
         // A recorded text wraps where Qt wrapped it, and one never recorded
         // wrapping by GPUI's widths.
@@ -166,10 +189,13 @@ impl Kit {
     /// `fonts` may be Qt's recorded metrics; sizes it lacks come from GPUI.
     pub fn new(cx: &App, dark: bool, table: Option<Table>, mut fonts: Vec<FontMetrics>) -> Self {
         let measure = Measure::new(cx, table);
-        for size in 9..=24 {
+        for size in 9..=32 {
             for weight in [NORMAL, 500, 600, 700] {
                 let size = f64::from(size);
-                if !fonts.iter().any(|f| f.size == size && f.weight == weight) {
+                if !fonts
+                    .iter()
+                    .any(|f| !f.mono && f.size == size && f.weight == weight)
+                {
                     fonts.push(measure.metrics(size, weight));
                 }
             }
@@ -194,7 +220,7 @@ impl Kit {
         *self
             .fonts
             .iter()
-            .find(|f| f.size == size && f.weight == weight)
+            .find(|f| !f.mono && f.size == size && f.weight == weight)
             .expect("Kit::new fills every size")
     }
     pub(crate) fn c(&self, name: &str) -> gpui::Hsla {
@@ -235,10 +261,25 @@ pub enum EditAction {
     Redo,
 }
 
+/// A text field drawn bare over its host's own paint, as a TextInput or a
+/// TextField with a background of its own: only text, selection and caret.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bare {
+    pub size: f64,
+    pub weight: u16,
+    pub color: String,
+    /// `horizontalAlignment: AlignHCenter`, else left after `pad`.
+    pub centred: bool,
+    /// Left and right padding.
+    pub pad: f64,
+}
+
 /// One Stitch control.
 pub struct StitchControl {
     kit: Rc<Kit>,
     pub control: Control,
+    /// Set for a field its host paints the box of.
+    pub bare: Option<Bare>,
     focus: FocusHandle,
     /// Its size, when the owner sets one; else its implicit size.
     pub size: Option<(f64, f64)>,
@@ -335,6 +376,7 @@ impl StitchControl {
         });
         let held_down = state_mut(&mut control.clone()).down;
         StitchControl {
+            bare: None,
             list: None,
             held_down,
             kit,
@@ -761,12 +803,24 @@ impl StitchControl {
     /// Lays the field's text out and scrolls it the way ensureVisible does.
     fn layout_field(&mut self, w: f64, window: &mut Window) {
         let Some(f) = &mut self.field else { return };
+        let (size, weight, pad) = self
+            .bare
+            .as_ref()
+            .map_or((FIELD_TEXT, NORMAL, 10.0), |b| (b.size, b.weight, b.pad));
         let text = f.display();
-        let runs = [run(text.len(), NORMAL, gpui::black())];
+        let runs = [run(text.len(), weight, gpui::black())];
         let layout = window
             .text_system()
-            .layout_line(&text, px(FIELD_TEXT as f32), &runs, None);
-        let room = (w - 20.0).max(0.0);
+            .layout_line(&text, px(size as f32), &runs, None);
+        if let Some(b) = &self.bare
+            && b.centred
+        {
+            let start = (w - f64::from(layout.width)) / 2.0;
+            f.hscroll = 0.0;
+            f.layout = Some((text, layout, start));
+            return;
+        }
+        let room = (w - 2.0 * pad).max(0.0);
         let caret = byte_of(&text, f.caret());
         let cix = f64::from(layout.x_for_index(caret));
         let used = f64::from(layout.width).max(cix);
@@ -784,7 +838,7 @@ impl StitchControl {
         }
         // Qt keeps hscroll in whole pixels.
         f.hscroll = hs.trunc();
-        f.layout = Some((text, layout, 10.0 - f.hscroll));
+        f.layout = Some((text, layout, pad - f.hscroll));
     }
 }
 
@@ -797,8 +851,11 @@ impl Render for StitchControl {
         let kit = self.kit.clone();
         let shown = self.shown();
         let mut items: Vec<Item> = vec![];
-        kit.painter()
-            .paint_control(&shown, 0.0, 0.0, w, h, &mut items);
+        let bare = self.bare.clone();
+        if bare.is_none() {
+            kit.painter()
+                .paint_control(&shown, 0.0, 0.0, w, h, &mut items);
+        }
         let on = enabled(&self.control);
 
         // A field's own text is drawn here, with its selection and caret.
@@ -807,8 +864,11 @@ impl Render for StitchControl {
             if text.is_empty() {
                 return None;
             }
-            items.pop();
-            let fm = kit.font(FIELD_TEXT, NORMAL);
+            if bare.is_none() {
+                items.pop();
+            }
+            let (size, weight) = bare.as_ref().map_or((FIELD_TEXT, NORMAL), |b| (b.size, b.weight));
+            let fm = kit.font(size, weight);
             let line = fm.height.ceil();
             let blink_on = f
                 .shown
@@ -816,16 +876,22 @@ impl Render for StitchControl {
             let editable = on && !f.edit.read_only;
             let sel = f.edit.selection();
             Some(FieldPaint {
-                size: FIELD_TEXT,
+                size,
+                weight,
                 text,
                 start,
-                baseline: 5.0 + (h - 10.0 - line) / 2.0 + fm.ascent,
+                baseline: match &bare {
+                    Some(_) => (h - line) / 2.0 + fm.ascent,
+                    None => 5.0 + (h - 10.0 - line) / 2.0 + fm.ascent,
+                },
                 ascent: fm.ascent,
                 height: fm.height,
                 selection: if f.preedit.is_some() { 0..0 } else { sel },
                 preedit: f.preedit_range(),
                 caret: (focused && editable && blink_on).then(|| f.caret()),
-                color: kit.c("text"),
+                color: bare
+                    .as_ref()
+                    .map_or_else(|| kit.c("text"), |b| crate::color(&b.color, 1.0)),
                 selection_color: kit.c("accent"),
             })
         });

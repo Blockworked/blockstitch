@@ -22,6 +22,8 @@ Item {
     z: selected ? 20 : 1
 
     function startEdit() {
+        // Typing left by an Escape is dropped: editing starts from the name.
+        pieceEditor.text = Qt.binding(() => piece.pieceName);
         editor.beginEdit(pieceIndex, pieceEditor);
     }
 

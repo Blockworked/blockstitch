@@ -7,6 +7,7 @@
 pub mod canvas;
 pub mod collections;
 pub mod controls;
+pub mod definition;
 pub mod editor;
 pub mod palette;
 pub mod popups;
@@ -245,6 +246,11 @@ fn paint_items(
 
 /// A linear gradient as GPUI draws one: two stops a quad, so a strip of
 /// several stops is a quad a span, rounded only at its ends.
+fn mix_rgba(a: gpui::Rgba, b: gpui::Rgba, t: f32) -> gpui::Rgba {
+    let m = |x: f32, y: f32| x + (y - x) * t;
+    gpui::Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }
+}
+
 fn paint_gradient(
     (x, y, w, h): (f64, f64, f64, f64),
     radius: f64,
@@ -256,44 +262,69 @@ fn paint_gradient(
 ) {
     let angle = if horizontal { 90.0 } else { 180.0 };
     let r = px(radius as f32);
-    let n = stops.len().saturating_sub(1);
-    for (k, pair) in stops.windows(2).enumerate() {
+    let (start, len) = if horizontal { (x, w) } else { (y, h) };
+    // GPUI mixes gradient stops through linear light, Qt in plain sRGB, so
+    // each span is cut into short pieces whose ends are mixed here in sRGB.
+    let mut cuts: Vec<(f64, gpui::Rgba)> = vec![];
+    for pair in stops.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
         let (lo, hi) = (a.position.clamp(0.0, 1.0), b.position.clamp(0.0, 1.0));
         if hi <= lo {
             continue;
         }
+        let (ca, cb) = (
+            gpui::Rgba::from(color(&a.color, opacity)),
+            gpui::Rgba::from(color(&b.color, opacity)),
+        );
+        let (e0, e1) = (start + lo * len, start + hi * len);
+        let pieces = ((e1 - e0) / 4.0).ceil().max(1.0) as usize;
+        for i in 0..=pieces {
+            let t = i as f64 / pieces as f64;
+            // Inner cuts land on whole pixels so pieces meet without a seam.
+            let at = if i == 0 || i == pieces {
+                e0 + t * (e1 - e0)
+            } else {
+                (e0 + t * (e1 - e0)).round()
+            };
+            let c = mix_rgba(ca, cb, t as f32);
+            if i == 0 && cuts.last().is_some_and(|l| l.0 == at) {
+                cuts.pop();
+            }
+            cuts.push((at, c));
+        }
+    }
+    let n = cuts.len().saturating_sub(1);
+    for (k, pair) in cuts.windows(2).enumerate() {
+        let ((lo, ca), (hi, cb)) = (pair[0], pair[1]);
+        if hi <= lo {
+            continue;
+        }
         let bounds = if horizontal {
-            Bounds::new(
-                p(x + lo * w, y),
-                size(px(((hi - lo) * w) as f32), px(h as f32)),
-            )
+            Bounds::new(p(lo, y), size(px((hi - lo) as f32), px(h as f32)))
         } else {
-            Bounds::new(
-                p(x, y + lo * h),
-                size(px(w as f32), px(((hi - lo) * h) as f32)),
-            )
+            Bounds::new(p(x, lo), size(px(w as f32), px((hi - lo) as f32)))
         };
         let (first, last) = (k == 0, k + 1 == n);
+        let pick = |on: bool| if on { r } else { px(0.) };
         let corners = if horizontal {
             Corners {
-                top_left: if first { r } else { px(0.) },
-                bottom_left: if first { r } else { px(0.) },
-                top_right: if last { r } else { px(0.) },
-                bottom_right: if last { r } else { px(0.) },
+                top_left: pick(first),
+                bottom_left: pick(first),
+                top_right: pick(last),
+                bottom_right: pick(last),
             }
         } else {
             Corners {
-                top_left: if first { r } else { px(0.) },
-                top_right: if first { r } else { px(0.) },
-                bottom_left: if last { r } else { px(0.) },
-                bottom_right: if last { r } else { px(0.) },
+                top_left: pick(first),
+                top_right: pick(first),
+                bottom_left: pick(last),
+                bottom_right: pick(last),
             }
         };
         let fill = gpui::linear_gradient(
             angle,
-            gpui::linear_color_stop(color(&a.color, opacity), 0.0),
-            gpui::linear_color_stop(color(&b.color, opacity), 1.0),
+            gpui::linear_color_stop(gpui::Hsla::from(ca), 0.0),
+            gpui::linear_color_stop(gpui::Hsla::from(cb), 1.0),
         );
         window.paint_quad(quad(
             bounds,

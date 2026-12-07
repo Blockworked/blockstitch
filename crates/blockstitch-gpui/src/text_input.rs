@@ -175,6 +175,7 @@ impl FieldState {
 pub(crate) struct FieldPaint {
     /// The font size, in pixels.
     pub(crate) size: f64,
+    pub(crate) weight: u16,
     pub(crate) text: String,
     pub(crate) start: f64,
     pub(crate) baseline: f64,
@@ -212,7 +213,7 @@ impl FieldPaint {
                 let selected = w[0] >= sel.start && w[1] <= sel.end && sel.end > sel.start;
                 let mut r = run(
                     w[1] - w[0],
-                    NORMAL,
+                    self.weight,
                     if selected { gpui::white() } else { self.color },
                 );
                 if pre
@@ -301,6 +302,7 @@ impl AreaPaint {
             };
             let paint = FieldPaint {
                 size: self.size,
+                weight: NORMAL,
                 text: line,
                 start: 0.0,
                 baseline: self.ascent,

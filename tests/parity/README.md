@@ -39,6 +39,8 @@ rasterizing and text, not layout.
 | `definition/`, `definition.sh`, `fixtures/definition/` | G4: Make a Block's model; scripted edits (add, rename, move and remove pieces and branches, separators, defaults, choices, settings buttons, shapes, colors, submit) on a real `BlockDefinitionEditor`, whose state after each step `tests/definition.rs` must match |
 | `definition-paint/`, `definition-paint.sh`, `fixtures/definition-paint/` | G4: Make a Block painted in 26 states (shapes, branches, components, selection, typing, errors, narrow widths, limited hosts), Canvas items as boxes; `tests/definition_paint.rs` must paint the same list, Qt Quick Layouts included (`qlayout.rs`) |
 | `definition-popups/`, `definition-popups.sh`, `fixtures/definition-popups/` | G4: Make a Block's Appearance, icon picker, Inputs and Details popups in 19 states, with gradients, monospace font metrics and wrapped labels (`Dump.gradients`, `families`, `textWraps`); `tests/definition_popups.rs` must paint the same list |
+| `definition-gestures/`, `definition-gestures.sh`, `fixtures/definition-gestures/` | G4: 95 clicks and keystrokes through Make a Block and its popups (pieces, branches, shapes, appearance, inputs, details); `blockstitch-gpui`'s `tests/definition.rs` replays them on `StitchDefinition` and must reach the same state after each |
+| `definition-gpui.sh` | G4: `blockstitch-gpui`'s Make a Block (`bin/definition`) screenshotted against `Definition.qml` with each popup open |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:
