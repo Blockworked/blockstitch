@@ -1,0 +1,53 @@
+{
+ "cases": [
+  {"name": "pieces", "gestures": [
+   {"at": "piece:0"}, {"type": "jump"}, {"key": "Return"},
+   {"at": "add:Input"}, {"type": "speed"}, {"key": "Return"},
+   {"at": "add:Label"}, {"type": "now"}, {"key": "Escape"},
+   {"at": "piece:1"}, {"key": "Escape"},
+   {"at": "action:1"},
+   {"at": "action:-1"},
+   {"at": "piece:0", "dx": 0.2}, {"type": "x"}, {"at": [380, 40]},
+   {"at": "piece:2"}, {"at": "action:0"},
+   {"at": "add:Boolean"}, {"type": "on"}, {"key": "Return"},
+   {"at": "add:Button"}, {"key": "Return"},
+   {"at": "add:Component"}
+  ]},
+  {"name": "branches", "gestures": [
+   {"at": "add:Branch"}, {"key": "Return"},
+   {"at": "add:Branch"}, {"type": "other"}, {"key": "Return"},
+   {"at": "sep:0"}, {"type": "else"}, {"at": [380, 40]},
+   {"at": "branchName:1"}, {"key": "Escape"},
+   {"at": "branchAction:1"},
+   {"at": "branchName:1"}, {"key": "Escape"}, {"at": "branchAction:0"}
+  ]},
+  {"name": "shapes", "gestures": [
+   {"at": "text:Ending block"}, {"at": "name:returnsValueToggle"}, {"at": "text:Return a Boolean"},
+   {"at": "text:Return Text or Number"}, {"at": "name:returnsValueToggle"}, {"at": "text:Normal block"},
+   {"at": "add:Input"}, {"key": "Return"}, {"at": "name:submitButton"}
+  ]},
+  {"name": "appearance", "gestures": [
+   {"at": "name:appearanceButton"}, {"at": "swatch:#9966FF"}, {"at": "custom"},
+   {"at": [400, 400]}, {"at": [600, 450]}, {"at": [500, 489]},
+   {"at": "hex"}, {"key": "End"}, {"key": "Backspace"}, {"key": "Backspace"}, {"key": "Backspace"},
+   {"key": "Backspace"}, {"key": "Backspace"}, {"key": "Backspace"}, {"type": "12AB9F"}, {"key": "Return"},
+   {"at": "text:Done:0"}, {"at": "swatch:#FF8C1A"},
+   {"at": "text:Default"}, {"at": "field:Search icons"}, {"type": "zap"}, {"at": "tile:zap"},
+   {"at": "text:Reset"}, {"at": "text:Done"}
+  ]},
+  {"name": "inputs", "def": {"id": "i", "pieces": [{"kind": "Label", "text": "move", "id": "a"},
+   {"kind": "Input", "name": "steps", "value_type": "Number", "id": "b", "default_value": {"kind": "Number", "value": 10}},
+   {"kind": "Input", "name": "on", "value_type": "Bool", "id": "d"}]},
+   "gestures": [
+   {"at": "name:defaultParametersButton"}, {"at": "check:Multi-line text box under the block"},
+   {"at": "check:Show only in a settings screen:1"}, {"at": "check:False"},
+   {"at": "name:defaultNumberValue"}, {"key": "End"}, {"type": "5"},
+   {"at": "text:Done"}, {"at": "name:cancelButton"}
+  ]},
+  {"name": "details", "gestures": [
+   {"at": "name:detailsButton"}, {"at": "field:AUTHOR_BLOCKNAME"}, {"type": "ME_X"},
+   {"at": "field:Description for Details (optional)"}, {"type": "hi"}, {"at": "text:Done"},
+   {"at": "piece:0"}, {"type": "go"}, {"key": "Return"}, {"at": "name:submitButton"}
+  ]}
+ ]
+}

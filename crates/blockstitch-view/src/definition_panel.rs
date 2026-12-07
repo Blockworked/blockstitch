@@ -47,6 +47,9 @@ pub struct Look {
     pub focus: Option<usize>,
     /// The preview's scroll (`contentX`, `contentY`); None keeps it centred.
     pub scroll: Option<(f64, f64)>,
+    /// The host draws the typed text of the piece editor and the separator
+    /// fields itself, over the boxes painted here.
+    pub bare: bool,
 }
 
 /// One add button: title, subtitle, sample, kind, value type.
@@ -352,7 +355,7 @@ impl Ctx<'_> {
             let ex = x + centred(pw, ew);
             let text = self.d.editor_text.clone().unwrap_or_default();
             self.editor = Some((i, (ex, y, ew, PIECE_H)));
-            if !text.is_empty() {
+            if !text.is_empty() && !self.look.bare {
                 let line = self.p.line(13.0, weight);
                 let mut t = self.sized(&text, 13.0, weight, (ex, y, ew, PIECE_H), color);
                 t.h_align = 4;
@@ -685,6 +688,11 @@ impl Ctx<'_> {
         let line = self.p.line(12.0, NORMAL);
         let ascent = self.p.font(12.0, NORMAL).ascent;
         if !text.is_empty() {
+            if self.look.bare {
+                self.hits.push(((x, y, w, h), Part::Separator(k)));
+                self.separators.push((x, y, w, h));
+                return;
+            }
             let mut t = self.sized(&text, 12.0, NORMAL, (x, y, w, h), self.p.c("text"));
             t.left_padding = 7.0;
             t.content_width = cw;
