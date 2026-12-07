@@ -1,0 +1,47 @@
+{
+ "light": [
+  { "name": "kind", "type": "choice", "options": ["Point", "Spot", "Rect"], "default": "Point" },
+  { "name": "intensity", "type": "number", "min": 0, "default": 800, "ui": { "unit": "lm" } },
+  { "name": "inner_angle", "type": "number", "default": 30, "ui": { "label": "Cone inner", "visible_when": { "field": "kind", "equals": "Spot" } } },
+  { "name": "radius", "type": "number", "default": 0, "ui": { "visible_when": { "field": "kind", "one_of": ["Point", "Spot"] } } },
+  { "name": "shadows", "type": "bool", "default": false },
+  { "name": "bias", "type": "optional", "inner": { "type": "number", "min": 0 }, "default": null,
+    "ui": { "visible_when": { "all": [{ "field": "kind", "not_one_of": ["Rect"] }, { "field": "shadows" }] } } },
+  { "name": "beam", "type": "struct", "default": { "density": 0, "motes": { "enabled": false, "count": 160 } }, "fields": [
+    { "name": "density", "type": "number", "default": 0, "ui": { "visible_when": { "field": "/shadows" } } },
+    { "name": "motes", "type": "struct", "default": { "enabled": false, "count": 160 }, "fields": [
+      { "name": "enabled", "type": "bool", "default": false },
+      { "name": "count", "type": "int", "min": 0, "max": 4096, "default": 160, "ui": { "visible_when": { "field": "enabled" } } }
+    ] }
+  ] },
+  { "name": "shape", "type": "enum", "tag": "shape", "default": { "shape": "Point" }, "variants": [
+    { "name": "Point" },
+    { "name": "Sphere", "fields": [{ "name": "radius", "type": "number", "default": 1 }] }
+  ] },
+  { "name": "tags", "type": "list", "item": { "type": "text" }, "default": [] },
+  { "name": "secret", "type": "number", "default": 3, "ui": { "advanced": true } }
+ ],
+ "every": [
+  { "name": "title", "type": "text", "default": "Hello", "description": "Shown at the top" },
+  { "name": "a_very_long_field_name_that_elides", "type": "text", "max_len": 8, "default": "short" },
+  { "name": "notes", "type": "text", "default": "Line one\nLine two", "ui": { "widget": "multiline" } },
+  { "name": "volume", "type": "number", "min": 0, "max": 1, "default": 0.25, "ui": { "widget": "slider", "step": 0.05 } },
+  { "name": "steps", "type": "int", "min": 1, "max": 10, "default": 4, "ui": { "widget": "slider" } },
+  { "name": "offset", "type": "vec3", "default": [1, 2.5, -3] },
+  { "name": "tint", "type": "color", "default": "#FF8800" },
+  { "name": "lookup", "type": "map", "default": { "a": 1 } },
+  { "name": "blob", "type": "opaque", "default": null },
+  { "name": "speed", "type": "number", "default": 1.123456789, "ui": { "unit": "m/s" } },
+  { "name": "limit", "type": "optional", "inner": { "type": "int", "min": 2 }, "default": null, "ui": { "unit": "px" } },
+  { "name": "mode", "type": "enum", "default": "Off", "variants": [
+    { "name": "Off" },
+    { "name": "Fixed", "inner": { "type": "number" } },
+    { "name": "Range", "fields": [{ "name": "low", "type": "number", "default": 0 }, { "name": "high", "type": "number", "default": 1 }] }
+  ] },
+  { "name": "points", "type": "list", "max_len": 2, "item": { "type": "struct", "fields": [
+    { "name": "x", "type": "number", "default": 0 }, { "name": "on", "type": "bool", "default": true } ] }, "default": [] },
+  { "name": "extra", "type": "number", "default": 9, "ui": { "group": "More" } },
+  { "name": "deep", "type": "struct", "default": {}, "ui": { "advanced": true }, "fields": [
+    { "name": "level", "type": "int", "default": 2 } ] }
+ ]
+}

@@ -21,6 +21,7 @@ pub mod palette;
 pub mod palette_drag;
 pub mod palette_panel;
 pub mod popups;
+pub mod property_form;
 pub mod qlayout;
 pub mod rows;
 pub mod scene;
