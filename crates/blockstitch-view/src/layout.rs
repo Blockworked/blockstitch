@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::measure::{DEMI_BOLD, NORMAL, TextMeasure};
-use crate::rows::{Choice, Component, Options, Piece, Registry, Row};
+use crate::rows::{Choice, Component, Options, Piece, PieceIndex, Registry, Row};
 use crate::silhouette::Surface;
 use crate::tokens::BLOCK_TEXT;
 
@@ -70,6 +70,9 @@ pub enum Kind {
     },
     Combo {
         text: String,
+        key: Option<String>,
+        index: Option<PieceIndex>,
+        choices: Vec<Choice>,
     },
     /// A structured literal's inspect button: "Record (2)", "List (3)".
     Structured {
@@ -81,16 +84,20 @@ pub enum Kind {
     TextField {
         text: String,
         placeholder: String,
+        key: String,
+        index: Option<PieceIndex>,
+        focused: bool,
     },
     /// A row's button piece.
     Button,
     /// A component's pieces, in a capsule ending with its "x".
     Capsule,
-    AddComponent,
-    RemoveComponent,
+    AddComponent(Vec<Component>),
+    RemoveComponent(Component),
     /// A value slot with fixed choices.
     EnumLeaf {
         text: String,
+        choices: Vec<Choice>,
     },
     /// A key shortcut drawn as keycaps.
     Keycap,
@@ -1073,18 +1080,22 @@ impl Context<'_> {
         let mut extra = vec![];
         for c in spec.components.iter().filter(|c| present(c)) {
             let mut pieces: Vec<Item> = c.pieces.iter().map(Item::Piece).collect();
-            pieces.push(Item::Remove);
+            pieces.push(Item::Remove(c));
             extra.push(Item::Capsule(pieces));
         }
-        let missing = spec.components.iter().any(|c| {
-            !present(c)
-                && !c
-                    .conflicts
-                    .iter()
-                    .any(|k| ins.get(k).is_some_and(|v| !v.is_null()))
-        });
-        if missing {
-            extra.push(Item::Add);
+        let missing: Vec<_> = spec
+            .components
+            .iter()
+            .filter(|c| {
+                !present(c)
+                    && !c
+                        .conflicts
+                        .iter()
+                        .any(|k| ins.get(k).is_some_and(|v| !v.is_null()))
+            })
+            .collect();
+        if !missing.is_empty() {
+            extra.push(Item::Add(missing));
         }
         let mut out = vec![];
         let mut placed = false;
@@ -1116,14 +1127,19 @@ impl Context<'_> {
                 inner.y = centred(h, inner.h);
                 Node::new(Kind::Capsule, w, h).with(vec![inner])
             }
-            Item::Add => {
+            Item::Add(components) => {
                 let icon = toned(self.icon("plus", 13.0), Tone::Dim);
                 let c = centred(22.0, 13.0);
-                Node::new(Kind::AddComponent, 22.0, 22.0).with(vec![icon.at(c, c)])
+                Node::new(
+                    Kind::AddComponent(components.iter().map(|c| (*c).clone()).collect()),
+                    22.0,
+                    22.0,
+                )
+                .with(vec![icon.at(c, c)])
             }
-            Item::Remove => {
+            Item::Remove(component) => {
                 let icon = toned(self.icon("x", 12.0), Tone::Dim);
-                Node::new(Kind::RemoveComponent, 24.0, 22.0).with(vec![
+                Node::new(Kind::RemoveComponent((*component).clone()), 24.0, 22.0).with(vec![
                     icon.at(centred(24.0, 12.0) + 3.0, centred(22.0, 12.0)),
                 ])
             }
@@ -1204,10 +1220,11 @@ impl Context<'_> {
             }
             Piece::Dropdown {
                 key,
+                index,
                 options,
                 placeholder,
             } => {
-                let current = piece_value(ins, key);
+                let current = indexed_piece_value(ins, key, index.as_ref());
                 let choices = self.choices(options)?;
                 let text = match choices.iter().find(|c| c.value == current) {
                     Some(c) => c.label.clone(),
@@ -1216,24 +1233,49 @@ impl Context<'_> {
                 };
                 let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
                 Ok(Node::new(
-                    Kind::Combo { text },
+                    Kind::Combo {
+                        text,
+                        key: Some(key.clone()),
+                        index: index.clone(),
+                        choices,
+                    },
                     190.0_f64.min(56.0_f64.max(adv + 36.0)),
                     28.0,
                 ))
             }
             Piece::Text {
                 key,
+                index,
                 placeholder,
                 min_width,
                 max_width,
             } => {
-                let text = piece_value(ins, key);
+                let editing = self
+                    .look
+                    .and_then(|look| look.instruction_editing.as_ref())
+                    .filter(|edit| {
+                        edit.block == ins["id"] && edit.key == *key && edit.index == *index
+                    });
+                let text = editing.map_or_else(
+                    || indexed_piece_value(ins, key, index.as_ref()),
+                    |edit| edit.text.clone(),
+                );
                 let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
                 let w = max_width
                     .unwrap_or(200.0)
                     .min(min_width.unwrap_or(64.0).max(cw + 20.0));
                 let placeholder = placeholder.clone().unwrap_or_default();
-                Ok(Node::new(Kind::TextField { text, placeholder }, w, 28.0))
+                Ok(Node::new(
+                    Kind::TextField {
+                        text,
+                        placeholder,
+                        key: key.clone(),
+                        index: index.clone(),
+                        focused: editing.is_some(),
+                    },
+                    w,
+                    28.0,
+                ))
             }
             Piece::Button {
                 text, icon, image, ..
@@ -1479,7 +1521,12 @@ impl Context<'_> {
                         let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
                         parts.push((
                             Node::new(
-                                Kind::Combo { text },
+                                Kind::Combo {
+                                    text,
+                                    key: None,
+                                    index: None,
+                                    choices,
+                                },
                                 170.0_f64.min(56.0_f64.max(adv + 34.0)),
                                 27.0,
                             )
@@ -1663,8 +1710,8 @@ impl Context<'_> {
                         Item::Piece(Piece::Label { text }) => {
                             self.text(text, BLOCK_TEXT, DEMI_BOLD)
                         }
-                        Item::Add => control("plus"),
-                        Item::Remove => control("x"),
+                        Item::Add(_) => control("plus"),
+                        Item::Remove(_) => control("x"),
                         _ => return unsupported("buttons on reporter calls"),
                     });
                 }
@@ -1725,7 +1772,10 @@ impl Context<'_> {
             };
             let adv = self.measure.advance(&shown, BLOCK_TEXT, NORMAL);
             return Ok(Node::new(
-                Kind::EnumLeaf { text: shown },
+                Kind::EnumLeaf {
+                    text: shown,
+                    choices: choices.clone(),
+                },
                 190.0_f64.min(56.0_f64.max(adv + 36.0)),
                 28.0,
             ));
@@ -1821,8 +1871,8 @@ struct BlockInfo<'a> {
 enum Item<'r> {
     Piece(&'r Piece),
     Capsule(Vec<Item<'r>>),
-    Add,
-    Remove,
+    Add(Vec<&'r Component>),
+    Remove(&'r Component),
 }
 
 impl<'r> Item<'r> {
@@ -2007,6 +2057,7 @@ pub fn custom_call_row(def: &Value) -> Option<Row> {
                 pieces: vec![Piece::Label { text: name }],
                 conflicts: vec![],
                 index: Some(arg),
+                fresh: Value::Null,
             });
             arg += 1;
             group = Some(row.components.len() - 1);
@@ -2086,6 +2137,18 @@ fn component_enabled(v: Option<&Value>) -> bool {
 }
 
 /// A dropdown or text piece's current text (`InstructionBlock.pieceValue`).
+fn indexed_piece_value(ins: &Value, key: &str, index: Option<&PieceIndex>) -> String {
+    match index {
+        Some(index) => ins
+            .get(key)
+            .and_then(|container| index.get(container))
+            .filter(|value| !value.is_null())
+            .map(value_text)
+            .unwrap_or_default(),
+        None => piece_value(ins, key),
+    }
+}
+
 fn piece_value(ins: &Value, key: &str) -> String {
     match ins.get(key) {
         None | Some(Value::Null) => String::new(),

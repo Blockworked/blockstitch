@@ -32,8 +32,6 @@ pub struct StitchEditor {
     pub palette: Entity<StitchPalette>,
     pub canvas: Entity<StitchCanvas>,
     ghost: Option<Ghost>,
-    /// Ids for dropped blocks.
-    next: usize,
     _events: Vec<Subscription>,
 }
 
@@ -56,7 +54,6 @@ impl StitchEditor {
             palette,
             canvas,
             ghost: None,
-            next: 0,
             _events: vec![from_palette, from_canvas],
         }
     }
@@ -66,8 +63,7 @@ impl StitchEditor {
             PaletteEvent::DragStarted {
                 spec, at, offset, ..
             } => {
-                self.next += 1;
-                let id = format!("palette-{}", self.next);
+                let id = blockstitch_core::graph::new_id();
                 let node = self.canvas.update(cx, |c, cx| {
                     c.palette_begin(spec, *offset, &id, cx)
                         .then(|| c.palette_ghost().cloned())
@@ -91,6 +87,11 @@ impl StitchEditor {
                     let p = self.to_canvas(*at, cx);
                     self.canvas.update(cx, |c, cx| c.palette_end(p, cx));
                 }
+            }
+            PaletteEvent::Activated(spec) => {
+                let id = blockstitch_core::graph::new_id();
+                self.canvas
+                    .update(cx, |c, cx| c.palette_activate(spec, &id, cx));
             }
             PaletteEvent::DragCanceled => {
                 if self.ghost.take().is_some() {

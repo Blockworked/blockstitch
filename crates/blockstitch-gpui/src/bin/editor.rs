@@ -142,6 +142,12 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::InstructionEdited(edit) => {
+                            println!("PARITY-INSTRUCTION-EDIT {}", serde_json::json!({
+                                "strand": edit.strand, "path": edit.path, "instruction": edit.instruction,
+                            }));
+                            return;
+                        }
                         CanvasEvent::Collection(edit) => {
                             println!("PARITY-COLLECTION {}", serde_json::to_string(edit).unwrap());
                             let edit = edit.clone();

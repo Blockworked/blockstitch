@@ -118,7 +118,9 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                 CanvasEvent::Note(e) => serde_json::to_value(e).unwrap(),
                 CanvasEvent::Menu(e) => serde_json::to_value(e).unwrap(),
                 CanvasEvent::Edit(e) => serde_json::to_value(e).unwrap(),
-                CanvasEvent::Palette(_) | CanvasEvent::Collection(_) => return,
+                CanvasEvent::Palette(_)
+                | CanvasEvent::Collection(_)
+                | CanvasEvent::InstructionEdited(_) => return,
             };
             // The trace names Details' argument `details`.
             if v["kind"] == "detailsRequested" {

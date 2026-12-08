@@ -229,6 +229,12 @@ impl Host {
                 Ok(())
             }),
             CanvasEvent::Menu(sent) => self.menu(sent),
+            CanvasEvent::InstructionEdited(edit) => self.step(|graph| {
+                let instruction =
+                    graph::from_frontend(edit.instruction.clone()).map_err(|e| e.to_string())?;
+                graph.replace_instruction(&edit.strand, &path(&edit.path), instruction);
+                Ok(())
+            }),
             CanvasEvent::Collection(_) => Ok(false),
         }
     }

@@ -16,7 +16,7 @@ use blockstitch_view::palette::Config;
 use blockstitch_view::palette_drag::PaletteEdit;
 use blockstitch_view::palette_panel::Target;
 use blockstitch_view::rows::{Operator, Registry, Row};
-use gpui::{AppContext, Modifiers, MouseButton, TestAppContext, point, px, size};
+use gpui::{AppContext, Modifiers, MouseButton, MouseDownEvent, TestAppContext, point, px, size};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -147,14 +147,14 @@ fn an_entry_dragged_onto_the_canvas_drops_there(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(to, MouseButton::Left, none);
     cx.run_until_parked();
     let (vx, vy) = cx.update(|_, cx| canvas.read(cx).to_view(to));
-    let seen = seen.borrow();
+    let dropped = seen.borrow().clone();
     let [
         PaletteEdit::AddStrand {
             x, y, instruction, ..
         },
-    ] = seen.as_slice()
+    ] = dropped.as_slice()
     else {
-        panic!("dropped {seen:?}");
+        panic!("dropped {dropped:?}");
     };
     assert_eq!(instruction["type"], spec["instruction"]["type"]);
     assert_eq!(
@@ -168,4 +168,27 @@ fn an_entry_dragged_onto_the_canvas_drops_there(cx: &mut TestAppContext) {
         cx.update(|_, cx| editor.read(cx).ghost_items(cx))
             .is_empty()
     );
+
+    cx.simulate_event(MouseDownEvent {
+        position: from,
+        modifiers: none,
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_mouse_up(from, MouseButton::Left, none);
+    cx.run_until_parked();
+    let events = seen.borrow();
+    let Some(PaletteEdit::AddStrand {
+        x,
+        y,
+        instruction: activated,
+        ..
+    }) = events.get(1)
+    else {
+        panic!("activation edit missing: {events:?}");
+    };
+    assert_eq!((*x, *y), (80.0 - origin.0, 80.0 - origin.1));
+    assert_eq!(activated["type"], instruction["type"]);
+    assert_ne!(activated["id"], instruction["id"]);
 }

@@ -153,7 +153,7 @@ impl Painter<'_> {
                     }));
                 }
             }
-            Kind::Combo { text } | Kind::EnumLeaf { text } => {
+            Kind::Combo { text, .. } | Kind::EnumLeaf { text, .. } => {
                 out.push(rect(self.c("panelRaised"), 5.0, Some(self.c("border"))));
                 out.push(self.icon(
                     "chevron-down",
@@ -227,8 +227,21 @@ impl Painter<'_> {
                     out.push(self.icon("maximize", bx + 5.0, by + 5.0, 12.0, &Tone::Dim));
                 }
             }
-            Kind::TextField { text, placeholder } => {
-                out.push(field());
+            Kind::TextField {
+                text,
+                placeholder,
+                focused,
+                ..
+            } => {
+                let mut frame = field();
+                if *focused {
+                    if let Item::Rect { border, .. } = &mut frame {
+                        *border = Some(self.c("accent"));
+                    }
+                    out.push(frame);
+                    return;
+                }
+                out.push(frame);
                 if !text.is_empty() {
                     out.push(self.input(text, x, y, w, h, 7.0, 2.0));
                 } else if !placeholder.is_empty() {
@@ -259,8 +272,8 @@ impl Painter<'_> {
             Kind::Button => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
             Kind::Capsule => out.push(rect(self.c("panelRaised"), 7.0, Some(self.c("border")))),
             Kind::Badge => out.push(rect(self.c("panelRaised"), h / 2.0, Some(self.c("border")))),
-            Kind::AddComponent => out.push(rect(CLEAR.into(), 11.0, Some(self.c("border")))),
-            Kind::RemoveComponent => out.push(Item::Rect {
+            Kind::AddComponent(_) => out.push(rect(CLEAR.into(), 11.0, Some(self.c("border")))),
+            Kind::RemoveComponent(_) => out.push(Item::Rect {
                 x,
                 y,
                 w: 1.0,
