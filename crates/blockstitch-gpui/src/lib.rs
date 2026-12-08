@@ -11,6 +11,7 @@ pub mod definition;
 pub mod editor;
 pub mod palette;
 pub mod popups;
+pub mod property_form;
 pub mod scene;
 mod text_input;
 pub use blockstitch_view::silhouette;
@@ -248,7 +249,12 @@ fn paint_items(
 /// several stops is a quad a span, rounded only at its ends.
 fn mix_rgba(a: gpui::Rgba, b: gpui::Rgba, t: f32) -> gpui::Rgba {
     let m = |x: f32, y: f32| x + (y - x) * t;
-    gpui::Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }
+    gpui::Rgba {
+        r: m(a.r, b.r),
+        g: m(a.g, b.g),
+        b: m(a.b, b.b),
+        a: m(a.a, b.a),
+    }
 }
 
 fn paint_gradient(

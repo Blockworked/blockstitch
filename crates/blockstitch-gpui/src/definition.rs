@@ -506,7 +506,11 @@ impl StitchDefinition {
             }
             (Slot::Separator(_), ControlEvent::Accepted) => window.focus(&self.focus, cx),
             (Slot::Pop(Pop::Hex), ControlEvent::Accepted | ControlEvent::EditingFinished) => {
-                let text = self.overlays[&slot].control.read(cx).text().unwrap_or_default();
+                let text = self.overlays[&slot]
+                    .control
+                    .read(cx)
+                    .text()
+                    .unwrap_or_default();
                 d.enter_hex(&text);
                 let color = d.color.clone();
                 let c = self.overlays[&slot].control.clone();
@@ -720,7 +724,9 @@ impl Render for StitchDefinition {
                 },
             ));
             if top {
-                let view = pp.scroll_view.filter(|_| self.stack[layer] == Popup::Inputs);
+                let view = pp
+                    .scroll_view
+                    .filter(|_| self.stack[layer] == Popup::Inputs);
                 let mut inner = vec![];
                 for (r, part, spec) in &pp.controls {
                     let slot = Slot::Pop(*part);

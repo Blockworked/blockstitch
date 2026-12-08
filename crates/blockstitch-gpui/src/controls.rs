@@ -7,7 +7,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use blockstitch_view::controls::{Control, State};
+use blockstitch_view::area::{Area, AreaKey, Lines};
+use blockstitch_view::controls::{Control, Field, State};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::icons::Icons;
 use blockstitch_view::measure::{NORMAL, Table, TextMeasure};
@@ -23,7 +24,7 @@ use gpui::{
 };
 
 use crate::popups::{Pointer, surface};
-use crate::text_input::{FieldPaint, FieldState, Preedit, byte_of, utf16_of};
+use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 use crate::{FONT_FAMILY, color, paint_list};
 
 const FIELD_TEXT: f64 = 13.0;
@@ -223,7 +224,7 @@ impl Kit {
             .find(|f| !f.mono && f.size == size && f.weight == weight)
             .expect("Kit::new fills every size")
     }
-    pub(crate) fn c(&self, name: &str) -> gpui::Hsla {
+    pub fn c(&self, name: &str) -> gpui::Hsla {
         color(theme(name, self.dark), 1.0)
     }
 }
@@ -294,6 +295,8 @@ pub struct StitchControl {
     held_down: bool,
     /// A combo box's open list, and its lit row.
     list: Option<Option<usize>>,
+    /// A multi-line field's Up and Down memory.
+    area: Area,
     _blink: Option<Task<()>>,
     _blur: Subscription,
 }
@@ -342,10 +345,14 @@ impl StitchControl {
         let on = enabled(&control);
         let focus = cx.focus_handle().tab_stop(on);
         let field = match &control {
-            Control::Field(f) => Some(FieldState {
-                edit: LineEdit::new(&f.text),
-                ..FieldState::default()
-            }),
+            Control::Field(f) => {
+                let mut edit = LineEdit::new(&f.text);
+                edit.max_length = f.max_length;
+                Some(FieldState {
+                    edit,
+                    ..FieldState::default()
+                })
+            }
             _ => None,
         };
         let blink = field.as_ref().map(|_| {
@@ -378,6 +385,7 @@ impl StitchControl {
         StitchControl {
             bare: None,
             list: None,
+            area: Area::default(),
             held_down,
             kit,
             control,
@@ -400,7 +408,9 @@ impl StitchControl {
     /// Replaces a field's text, as a binding to `text` does, without `Edited`.
     pub fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(f) = &mut self.field {
+            let max = f.edit.max_length;
             f.edit = LineEdit::new(text);
+            f.edit.max_length = max;
             if let Control::Field(c) = &mut self.control {
                 c.text = text.into();
             }
@@ -524,6 +534,49 @@ impl StitchControl {
         cx.notify();
     }
 
+    fn spec(&self) -> Option<&Field> {
+        match &self.control {
+            Control::Field(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    fn multiline(&self) -> bool {
+        self.spec().is_some_and(|f| f.multiline)
+    }
+
+    /// The text's size and weight: a bare field's own, else the spec's.
+    fn text_font(&self) -> (f64, u16) {
+        match &self.bare {
+            Some(b) => (b.size, b.weight),
+            None => (
+                self.spec().and_then(|f| f.font_size).unwrap_or(FIELD_TEXT),
+                NORMAL,
+            ),
+        }
+    }
+
+    /// A multi-line field's visual lines at its width (TextArea padding off).
+    fn lines(&self) -> Option<Lines> {
+        let f = self.field.as_ref().filter(|_| self.multiline())?;
+        let (size, weight) = self.text_font();
+        let text = f.display();
+        let w = self.box_size().0 - 20.0;
+        let breaks = self.kit.painter().measure.wrap(&text, size, weight, w);
+        Some(Lines::new(&text, &breaks))
+    }
+
+    /// The position nearest a point in a multi-line field.
+    fn area_position(&self, (x, y): (f64, f64)) -> Option<usize> {
+        let lines = self.lines()?;
+        let (size, weight) = self.text_font();
+        let line_h = self.kit.painter().line(size, weight);
+        let line = ((y - 6.0) / line_h).floor().max(0.0) as usize;
+        let painter = self.kit.painter();
+        let width = |s: &str| painter.measure.advance(s, size, weight);
+        Some(lines.at_x(line.min(lines.count() - 1), x - 10.0, &width))
+    }
+
     /// The UTF-16 position nearest `x` (in control coordinates) in a field.
     fn field_position(&self, x: f64) -> usize {
         let Some(f) = &self.field else { return 0 };
@@ -552,7 +605,10 @@ impl StitchControl {
                 self.on_track = inside(track, ev.position);
             }
             Control::Field(_) => {
-                let pos = self.field_position(at.0);
+                let pos = self
+                    .area_position(at)
+                    .unwrap_or_else(|| self.field_position(at.0));
+                self.area.forget();
                 let f = self.field.as_mut().expect("a field has state");
                 f.commit_preedit();
                 match ev.click_count {
@@ -583,7 +639,9 @@ impl StitchControl {
                 cx.notify();
             }
             Control::Field(_) => {
-                let pos = self.field_position(at.0);
+                let pos = self
+                    .area_position(at)
+                    .unwrap_or_else(|| self.field_position(at.0));
                 let f = self.field.as_mut().expect("a field has state");
                 if f.selecting {
                     f.edit.move_cursor(pos, true);
@@ -743,6 +801,44 @@ impl StitchControl {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if let Some(lines) = self.lines() {
+            let k = &ev.keystroke;
+            let m = k.modifiers;
+            let mac = cfg!(target_os = "macos");
+            let cmd = if mac { m.platform } else { m.control };
+            let key = match k.key.as_str() {
+                "up" if mac && m.platform => Some(AreaKey::Start),
+                "down" if mac && m.platform => Some(AreaKey::End),
+                "up" => Some(AreaKey::Up),
+                "down" => Some(AreaKey::Down),
+                "home" if cmd => Some(AreaKey::Start),
+                "end" if cmd => Some(AreaKey::End),
+                "home" => Some(AreaKey::Line(Key::Home)),
+                "end" => Some(AreaKey::Line(Key::End)),
+                "left" if mac && m.platform => Some(AreaKey::Line(Key::Home)),
+                "right" if mac && m.platform => Some(AreaKey::Line(Key::End)),
+                "enter" => Some(AreaKey::Newline),
+                // A TextArea leaves the page keys alone.
+                "pageup" | "pagedown" => return true,
+                _ => None,
+            };
+            let (size, weight) = self.text_font();
+            let f = self.field.as_mut().expect("a field has state");
+            if f.preedit.is_some() {
+                return false;
+            }
+            if let Some(key) = key {
+                let painter = self.kit.painter();
+                let width = |s: &str| painter.measure.advance(s, size, weight);
+                self.area.key(&mut f.edit, key, m.shift, &lines, &width);
+            } else if f.key(ev, cx) {
+                self.area.forget();
+            } else {
+                return false;
+            }
+            self.edited(cx);
+            return true;
+        }
         let f = self.field.as_mut().expect("a field has state");
         if ev.keystroke.key == "enter" && f.preedit.is_none() {
             cx.emit(ControlEvent::Accepted);
@@ -802,11 +898,14 @@ impl StitchControl {
 
     /// Lays the field's text out and scrolls it the way ensureVisible does.
     fn layout_field(&mut self, w: f64, window: &mut Window) {
+        let (size, weight) = self.text_font();
+        let multiline = self.multiline();
         let Some(f) = &mut self.field else { return };
-        let (size, weight, pad) = self
-            .bare
-            .as_ref()
-            .map_or((FIELD_TEXT, NORMAL, 10.0), |b| (b.size, b.weight, b.pad));
+        if multiline {
+            f.layout = None;
+            return;
+        }
+        let pad = self.bare.as_ref().map_or(10.0, |b| b.pad);
         let text = f.display();
         let runs = [run(text.len(), weight, gpui::black())];
         let layout = window
@@ -852,10 +951,48 @@ impl Render for StitchControl {
         let shown = self.shown();
         let mut items: Vec<Item> = vec![];
         let bare = self.bare.clone();
-        if bare.is_none() {
+        let (text_size, weight) = self.text_font();
+        let lines = self.lines();
+        if lines.is_some() {
+            items.push(Item::Rect {
+                x: 0.0,
+                y: 0.0,
+                w,
+                h,
+                color: kit.painter().c("field"),
+                radius: 4.0,
+                border: Some(kit.painter().c(if focused { "accent" } else { "border" })),
+                border_width: 1.0,
+                opacity: 1.0,
+            });
+        } else if bare.is_none() {
             kit.painter()
                 .paint_control(&shown, 0.0, 0.0, w, h, &mut items);
         }
+        // A multi-line field's lines, selection and caret.
+        let area = lines.and_then(|lines| {
+            let f = self.field.as_ref()?;
+            let fm = kit.font(text_size, weight);
+            let blink_on = f
+                .shown
+                .is_none_or(|t| (t.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2));
+            Some(AreaPaint {
+                size: text_size,
+                text: f.display(),
+                starts: (0..lines.count()).map(|i| lines.start(i)).collect(),
+                line_height: kit.painter().line(text_size, weight),
+                ascent: fm.ascent,
+                selection: if f.preedit.is_some() {
+                    0..0
+                } else {
+                    f.edit.selection()
+                },
+                preedit: f.preedit_range(),
+                caret: (focused && enabled(&self.control) && blink_on).then(|| f.caret()),
+                color: kit.c("text"),
+                selection_color: kit.c("accent"),
+            })
+        });
         let on = enabled(&self.control);
 
         // A field's own text is drawn here, with its selection and caret.
@@ -867,7 +1004,7 @@ impl Render for StitchControl {
             if bare.is_none() {
                 items.pop();
             }
-            let (size, weight) = bare.as_ref().map_or((FIELD_TEXT, NORMAL), |b| (b.size, b.weight));
+            let size = text_size;
             let fm = kit.font(size, weight);
             let line = fm.height.ceil();
             let blink_on = f
@@ -972,6 +1109,13 @@ impl Render for StitchControl {
                         paint_list(&items, bounds.origin, window, cx);
                         if let Some(f) = &field {
                             f.paint(bounds.origin, window, cx);
+                        }
+                        if let Some(a) = &area {
+                            let at = bounds.origin + point(px(10.0), px(6.0));
+                            window
+                                .with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+                                    a.paint(at, window, cx)
+                                });
                         }
                         if is_field {
                             window.handle_input(
@@ -1104,6 +1248,7 @@ impl EntityInputHandler for StitchControl {
         if !enabled(&self.control) {
             return;
         }
+        let multiline = self.multiline();
         let Some(f) = &mut self.field else { return };
         if f.preedit.take().is_none()
             && let Some(r) = range
@@ -1111,8 +1256,12 @@ impl EntityInputHandler for StitchControl {
         {
             f.edit.select(r.start, r.end);
         }
-        // One line, as TextInput keeps it.
-        f.edit.insert(&text.replace(['\r', '\n'], ""));
+        // One line, as TextInput keeps it; a TextArea takes them all.
+        if multiline {
+            f.edit.insert(&text.replace('\r', ""));
+        } else {
+            f.edit.insert(&text.replace(['\r', '\n'], ""));
+        }
         self.edited(cx);
     }
 

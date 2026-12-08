@@ -229,5 +229,10 @@ fn every_definition_gesture_leaves_what_qml_left(cx: &mut TestAppContext) {
         }
     }
     assert!(steps >= 90, "{steps} steps");
-    assert!(bad.is_empty(), "{} steps differ:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} steps differ:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
