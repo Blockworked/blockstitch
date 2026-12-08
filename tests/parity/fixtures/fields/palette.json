@@ -1,0 +1,47 @@
+{
+    "edits": [
+        {
+            "type": "TestFields",
+            "pick": {
+                "index": {
+                    "kind": "Number",
+                    "value": 1
+                },
+                "mode": "Nth"
+            }
+        },
+        {
+            "type": "TestFields",
+            "pick": {
+                "index": {
+                    "kind": "Number",
+                    "value": 1
+                },
+                "mode": "Nth",
+                "note": "z"
+            }
+        }
+    ],
+    "dragged": {
+        "type": "TestFields",
+        "pick": {
+            "index": {
+                "kind": "Number",
+                "value": 1
+            },
+            "mode": "Nth",
+            "note": "z"
+        }
+    },
+    "activated": {
+        "type": "TestFields",
+        "pick": {
+            "index": {
+                "kind": "Number",
+                "value": 1
+            },
+            "mode": "Nth",
+            "note": "z"
+        }
+    }
+}

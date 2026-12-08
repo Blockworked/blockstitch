@@ -1,0 +1,57 @@
+{
+    "row": {
+        "head": [
+            {
+                "kind": "label",
+                "text": "response"
+            }
+        ]
+    },
+    "fields": {
+        "TestResponse": [
+            "destination"
+        ]
+    },
+    "spec": {
+        "kind": "instruction",
+        "instruction": {
+            "type": "TestResponse",
+            "destination": "my variable"
+        }
+    },
+    "from": [
+        580,
+        360
+    ],
+    "offset": [
+        6,
+        6
+    ],
+    "origin": [
+        450,
+        280
+    ],
+    "edits": [
+        {
+            "kind": "add_strand",
+            "x": -370,
+            "y": -200,
+            "instruction": {
+                "type": "TestResponse",
+                "destination": "my variable",
+                "id": "new"
+            },
+            "variableToCreate": "my variable"
+        },
+        {
+            "kind": "add_strand",
+            "x": -370,
+            "y": -200,
+            "instruction": {
+                "type": "TestResponse",
+                "destination": "my variable",
+                "id": "new"
+            }
+        }
+    ]
+}

@@ -17,6 +17,10 @@ CONF
 FONTCONFIG_FILE="$state/fonts.conf" QML_XHR_ALLOW_FILE_READ=1 QT_QUICK_CONTROLS_STYLE=Basic LC_ALL=C.UTF-8 \
     "$here/../qml/run.sh" "${1:-${QMLTESTRUNNER:-qmltestrunner}}" "$here/palette-drag/tst_PaletteDragTrace.qml" -maxwarnings 0 >"$log" 2>&1 || true
 grep -q "PARITY-PALETTE-DRAG-DONE" "$log" || { tail -30 "$log" >&2; echo "no palette drag trace" >&2; exit 1; }
+sed -n 's/.*PARITY-PALETTE-LANDING //p' "$log" |
+    python3 -m json.tool > "$here/fixtures/palette-drag/landing.json"
+sed -n 's/.*PARITY-PALETTE-VARIABLE //p' "$log" |
+    python3 -m json.tool > "$here/fixtures/palette-drag/variable.json"
 # A surface's outline follows from its shape and an icon's body from its
 # name, so the scenes leave both out.
 python3 -c '

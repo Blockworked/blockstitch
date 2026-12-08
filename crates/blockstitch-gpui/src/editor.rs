@@ -12,7 +12,7 @@ use gpui::{
     point, prelude::*, px,
 };
 
-use crate::canvas::{CanvasEvent, StitchCanvas};
+use crate::canvas::{CanvasEvent, Document, StitchCanvas};
 use crate::controls::Kit;
 use crate::palette::{PaletteEvent, StitchPalette};
 
@@ -38,6 +38,25 @@ pub struct StitchEditor {
 impl EventEmitter<CanvasEvent> for StitchEditor {}
 
 impl StitchEditor {
+    /// Opens a different document and drops any ghost from the previous one.
+    pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
+        self.ghost = None;
+        self.palette.update(cx, |p, cx| p.cancel_drag(cx));
+        self.canvas.update(cx, |c, cx| c.switch_document(doc, cx));
+        cx.notify();
+    }
+
+    /// Locks palette placement while the host temporarily disallows edits.
+    pub fn set_palette_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
+        if locked {
+            self.ghost = None;
+            self.palette.update(cx, |p, cx| p.cancel_drag(cx));
+        }
+        self.canvas
+            .update(cx, |c, cx| c.set_palette_locked(locked, cx));
+        cx.notify();
+    }
+
     pub fn new(
         kit: Rc<Kit>,
         palette: Entity<StitchPalette>,
@@ -69,6 +88,9 @@ impl StitchEditor {
                         .then(|| c.palette_ghost().cloned())
                         .flatten()
                 });
+                if node.is_none() {
+                    self.palette.update(cx, |p, cx| p.cancel_drag(cx));
+                }
                 self.ghost = node.map(|node| Ghost {
                     node,
                     offset: *offset,

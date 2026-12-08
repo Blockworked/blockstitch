@@ -134,6 +134,12 @@ The same host on the experimental GPUI frontend is
 `CanvasEvent` onto `EditCommand` or a `BlockGraph` edit and sends
 `to_frontend` back through `StitchCanvas::set_document`.
 
+On a palette drop, save `pending_palette_drop()` while handling the edit.
+Call `reply_to_palette_drop(id, accepted, cx)` when it succeeds or fails.
+The landing stays visible until the accepted reply and a changed document
+both arrive, or the hold times out. Call `StitchEditor::switch_document`
+when opening a different document.
+
 The palette groups blocks by category. Give it `sections` to order them
 within one: `[{category, title, action, items}]`, where `items` names
 instruction types and ops plus `@variables`, `@lists` or `@dicts`, and

@@ -206,6 +206,7 @@ pub struct Field {
     #[serde(default = "yes")]
     pub enabled: bool,
     pub part_style: bool,
+    pub left_padding: Option<f64>,
     /// `rightPadding`, when not the 10 px default.
     pub right_padding: Option<f64>,
     /// The text's color, when not the theme's.
@@ -720,6 +721,7 @@ impl Painter<'_> {
             opacity: 1.0,
         });
         let size = f.font_size.unwrap_or(FIELD_TEXT);
+        let left = f.left_padding.unwrap_or(10.0);
         let font = self.font_in(f.mono, size, NORMAL);
         let (line, ascent) = (font.height.ceil(), font.ascent);
         if !f.text.is_empty() {
@@ -727,7 +729,7 @@ impl Painter<'_> {
             let mut t = self.label("", size, (x, y, w, h), color, 1.0);
             t.text = f.text.clone();
             t.family = f.mono.then(|| "monospace".into());
-            t.left_padding = 10.0;
+            t.left_padding = left;
             t.baseline = 5.0 + (h - 10.0 - line) / 2.0 + ascent;
             t.content_width = self.measure.input(&f.text, size, NORMAL);
             out.push(Item::Text(t));
@@ -736,9 +738,9 @@ impl Painter<'_> {
                 &f.placeholder_text,
                 size,
                 (
-                    x + 10.0,
+                    x + left,
                     y + 5.0,
-                    w - 10.0 - f.right_padding.unwrap_or(10.0),
+                    w - left - f.right_padding.unwrap_or(10.0),
                     h - 10.0,
                 ),
                 self.c("textDim"),

@@ -1,0 +1,124 @@
+{
+    "spec": {
+        "kind": "instruction",
+        "type": "Wait",
+        "instruction": {
+            "id": "palette-Wait",
+            "type": "Wait"
+        }
+    },
+    "to": [
+        780,
+        480
+    ],
+    "offset": [
+        6,
+        6
+    ],
+    "origin": [
+        450,
+        280
+    ],
+    "traces": [
+        {
+            "actions": [
+                "same",
+                "accept",
+                "publish"
+            ],
+            "held": [
+                true,
+                true,
+                true,
+                false
+            ],
+            "edit": {
+                "kind": "add_strand",
+                "x": 324,
+                "y": 194,
+                "instruction": {
+                    "id": "new",
+                    "type": "Wait"
+                }
+            }
+        },
+        {
+            "actions": [
+                "publish",
+                "accept"
+            ],
+            "held": [
+                true,
+                true,
+                false
+            ],
+            "edit": {
+                "kind": "add_strand",
+                "x": 324,
+                "y": 194,
+                "instruction": {
+                    "id": "new",
+                    "type": "Wait"
+                }
+            }
+        },
+        {
+            "actions": [
+                "reject"
+            ],
+            "held": [
+                true,
+                false
+            ],
+            "edit": {
+                "kind": "add_strand",
+                "x": 324,
+                "y": 194,
+                "instruction": {
+                    "id": "new",
+                    "type": "Wait"
+                }
+            }
+        },
+        {
+            "actions": [
+                "switch",
+                "accept"
+            ],
+            "held": [
+                true,
+                false,
+                false
+            ],
+            "edit": {
+                "kind": "add_strand",
+                "x": 324,
+                "y": 194,
+                "instruction": {
+                    "id": "new",
+                    "type": "Wait"
+                }
+            }
+        },
+        {
+            "actions": [
+                "timeout",
+                "accept"
+            ],
+            "held": [
+                true,
+                false,
+                false
+            ],
+            "edit": {
+                "kind": "add_strand",
+                "x": 324,
+                "y": 194,
+                "instruction": {
+                    "id": "new",
+                    "type": "Wait"
+                }
+            }
+        }
+    ]
+}

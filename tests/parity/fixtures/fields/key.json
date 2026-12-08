@@ -1,0 +1,62 @@
+{
+    "row": {
+        "head": [
+            {
+                "kind": "label",
+                "text": "key"
+            },
+            {
+                "kind": "value",
+                "key": "key",
+                "field": "Key",
+                "keyCapture": true
+            }
+        ]
+    },
+    "instruction": {
+        "id": "field-block",
+        "type": "TestKey",
+        "key": {
+            "kind": "Text",
+            "value": "a"
+        }
+    },
+    "gestures": [
+        {
+            "move": [
+                80,
+                80
+            ],
+            "canvas": [],
+            "palette": 0
+        },
+        {
+            "move": [
+                -80,
+                -80
+            ],
+            "canvas": [],
+            "palette": 0
+        },
+        {
+            "move": [
+                0,
+                0
+            ],
+            "canvas": [
+                {
+                    "kind": "Field",
+                    "strand_id": "strand",
+                    "index": [
+                        {
+                            "index": 0
+                        }
+                    ],
+                    "field_id": "Key",
+                    "path": []
+                }
+            ],
+            "palette": 1
+        }
+    ]
+}

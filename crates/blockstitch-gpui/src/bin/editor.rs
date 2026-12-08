@@ -142,6 +142,10 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::KeyCaptureRequested(location) => {
+                            println!("PARITY-KEY-CAPTURE {}", serde_json::to_string(location).unwrap());
+                            return;
+                        }
                         CanvasEvent::InstructionEdited(edit) => {
                             println!("PARITY-INSTRUCTION-EDIT {}", serde_json::json!({
                                 "strand": edit.strand, "path": edit.path, "instruction": edit.instruction,

@@ -54,6 +54,128 @@ struct Doc {
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
 
+#[gpui::test]
+fn text_selection_and_background_pan_follow_qt(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use blockstitch_view::scene::Item;
+    use gpui::{Pixels, Point, VisualTestContext};
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Drag {
+        start: (f32, f32),
+        step: (f32, f32),
+        count: u16,
+    }
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+        instruction: Value,
+        selection: Drag,
+        pan: Drag,
+        edits: Vec<Value>,
+    }
+
+    let source = include_str!("../../../tests/parity/fixtures/fields/pan.json");
+    let trace: Trace = serde_json::from_str(source).unwrap();
+    let expected: Value = serde_json::from_str(source).unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([(
+        trace.instruction["type"].as_str().unwrap().into(),
+        trace.row,
+    )]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![json!({
+                    "id": "strand", "x": 40, "y": 40, "instructions": [trace.instruction]
+                })],
+                ..Default::default()
+            },
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+    let events = Rc::new(RefCell::new(vec![]));
+    let field = cx.update(|_, app| {
+        let log = events.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            log.borrow_mut().push(event.clone());
+        })
+        .detach();
+        let canvas = view.read(app);
+        let block = canvas
+            .layout()
+            .block(&canvas.document().strands[0]["instructions"][0])
+            .unwrap();
+        let mut field = None;
+        block.walk(40.0, 40.0, &mut |node, x, y| {
+            if matches!(node.kind, Kind::TextField { .. }) {
+                field = Some(point(px(x as f32), px(y as f32)));
+            }
+        });
+        field.expect("text field in the row")
+    });
+    let drag = |cx: &mut VisualTestContext, offset: Point<Pixels>, gesture: &Drag| {
+        let from = offset + point(px(gesture.start.0), px(gesture.start.1));
+        let step = point(px(gesture.step.0), px(gesture.step.1));
+        let none = Modifiers::none();
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        for n in 1..=gesture.count {
+            cx.simulate_mouse_move(from + step * f32::from(n), Some(MouseButton::Left), none);
+        }
+        cx.simulate_mouse_up(
+            from + step * f32::from(gesture.count),
+            MouseButton::Left,
+            none,
+        );
+        cx.run_until_parked();
+    };
+    let block_at = |cx: &mut VisualTestContext| {
+        cx.update(|_, app| {
+            view.read(app)
+                .items()
+                .into_iter()
+                .find_map(|item| match item {
+                    Item::Path {
+                        x,
+                        y,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .expect("painted block")
+        })
+    };
+    let before = block_at(cx);
+    drag(cx, field, &trace.selection);
+    let selected = cx.update(|_, app| {
+        view.read(app)
+            .typing_state()
+            .is_some_and(|(_, selection, _)| !selection.is_empty())
+    });
+    assert_eq!(json!(selected), expected["selection"]["selected"]);
+    assert_eq!(
+        json!(block_at(cx) != before),
+        expected["selection"]["panned"]
+    );
+    drag(cx, point(px(0.0), px(0.0)), &trace.pan);
+    let after = block_at(cx);
+    assert_eq!(
+        json!((before.1 - after.1).signum() as i32),
+        expected["pan"]["direction"]
+    );
+    assert_eq!(trace.edits.len(), 0);
+    assert!(events.borrow().is_empty(), "{:?}", events.borrow());
+}
+
 /// Numbers as floats, so 3 and 3.0 compare equal.
 fn norm(v: &Value) -> Value {
     match v {
@@ -117,7 +239,8 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                     | CanvasEvent::Palette(_)
                     | CanvasEvent::Note(_)
                     | CanvasEvent::Collection(_)
-                    | CanvasEvent::InstructionEdited(_) => return,
+                    | CanvasEvent::InstructionEdited(_)
+                    | CanvasEvent::KeyCaptureRequested(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -507,6 +630,196 @@ fn every_palette_drag_drops_what_qml_dropped(cx: &mut TestAppContext) {
         "{} gestures differ:\n{}",
         bad.len(),
         bad.iter().take(10).cloned().collect::<Vec<_>>().join("\n")
+    );
+}
+
+#[gpui::test]
+fn palette_landing_replays_qt_document_and_reply_order(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use serde_json::json;
+    use std::time::Duration;
+
+    #[derive(Deserialize)]
+    struct Trial {
+        actions: Vec<String>,
+        held: Vec<bool>,
+        edit: Value,
+    }
+    #[derive(Deserialize)]
+    struct LandingTrace {
+        spec: Value,
+        to: (f64, f64),
+        offset: (f64, f64),
+        origin: (f64, f64),
+        traces: Vec<Trial>,
+    }
+    let trace: LandingTrace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/palette-drag/landing.json"
+    ))
+    .unwrap();
+    let geo: Geometry = serde_json::from_str(
+        &std::fs::read_to_string(format!("{ROOT}/geometry/basic.json")).unwrap(),
+    )
+    .unwrap();
+    let doc = Document {
+        strands: geo.document.strands,
+        ..Default::default()
+    };
+    let mut registry = Registry::default();
+    registry.register_rows(geo.document.rows);
+    let clock = cx.executor();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(
+                cx,
+                false,
+                Some(Table::new(&geo.measures)),
+                geo.scene.fonts,
+            )),
+            Rc::new(registry),
+            doc.clone(),
+            (900.0, 560.0),
+            trace.origin,
+            cx,
+        )
+    });
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = event {
+                seen.borrow_mut().push(serde_json::to_value(edit).unwrap());
+            }
+        })
+        .detach();
+    });
+    for trial in trace.traces {
+        let mut published = false;
+        let id = cx.update(|_, app| {
+            view.update(app, |canvas, cx| {
+                canvas.set_document(doc.clone());
+                assert!(canvas.palette_begin(&trace.spec, trace.offset, "new", cx));
+                canvas.palette_move(trace.to, cx);
+                canvas.palette_end(trace.to, cx);
+                canvas.pending_palette_drop().unwrap()
+            })
+        });
+        let edits = std::mem::take(&mut *seen.borrow_mut());
+        assert_eq!(
+            edits.iter().map(norm).collect::<Vec<_>>(),
+            [norm(&trial.edit)]
+        );
+        let x = trial.edit["x"].as_f64().unwrap();
+        let y = trial.edit["y"].as_f64().unwrap();
+        let assert_state = |canvas: &StitchCanvas, held, published| {
+            assert_eq!(
+                canvas.pending_palette_drop() == Some(id),
+                held,
+                "actions {:?}",
+                trial.actions
+            );
+            let has_block_at_landing = canvas.items().into_iter().any(|item| matches!(item,
+                Item::Path { x: px, y: py, surface: Some(_), .. }
+                if (px - x - trace.origin.0).abs() < 0.01 && (py - y - trace.origin.1).abs() < 0.01
+            ));
+            assert_eq!(
+                has_block_at_landing,
+                held || published,
+                "actions {:?}",
+                trial.actions
+            );
+        };
+        cx.update(|_, app| assert_state(view.read(app), trial.held[0], published));
+        for (action, held) in trial.actions.iter().zip(trial.held.iter().skip(1)) {
+            if action == "timeout" {
+                cx.run_until_parked();
+                clock.advance_clock(Duration::from_millis(1501));
+                cx.run_until_parked();
+            }
+            cx.update(|_, app| view.update(app, |canvas, cx| {
+                match action.as_str() {
+                    "same" => canvas.set_document(doc.clone()),
+                    "accept" => canvas.reply_to_palette_drop(id, true, cx),
+                    "reject" => canvas.reply_to_palette_drop(id, false, cx),
+                    "switch" => canvas.switch_document(doc.clone(), cx),
+                    "publish" => {
+                        published = true;
+                        let mut changed = doc.clone();
+                        changed.strands.push(json!({
+                            "id": "inserted", "x": x, "y": y, "instructions": [trial.edit["instruction"]]
+                        }));
+                        canvas.set_document(changed);
+                    }
+                    "timeout" => {}
+                    _ => panic!("unknown action {action}"),
+                }
+                assert_state(canvas, *held, published);
+            }));
+        }
+    }
+}
+
+#[gpui::test]
+fn palette_lock_and_host_variable_fields_replay_qt(cx: &mut TestAppContext) {
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+        fields: HashMap<String, Vec<String>>,
+        spec: Value,
+        from: (f64, f64),
+        offset: (f64, f64),
+        origin: (f64, f64),
+        edits: Vec<Value>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/palette-drag/variable.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    let kind = trace.spec["instruction"]["type"].as_str().unwrap();
+    registry.register_rows(HashMap::from([(kind.into(), trace.row)]));
+    registry.register_variable_fields(trace.fields);
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document::default(),
+            (900.0, 560.0),
+            trace.origin,
+            cx,
+        )
+    });
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    cx.update(|_, app| {
+        let log = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = event {
+                log.borrow_mut().push(serde_json::to_value(edit).unwrap());
+            }
+        })
+        .detach();
+        view.update(app, |canvas, cx| {
+            canvas.set_palette_locked(true, cx);
+            assert!(!canvas.palette_begin(&trace.spec, trace.offset, "new", cx));
+            canvas.palette_activate(&trace.spec, "new", cx);
+            canvas.set_palette_locked(false, cx);
+            assert!(canvas.palette_begin(&trace.spec, trace.offset, "new", cx));
+            canvas.palette_move(trace.from, cx);
+            canvas.set_palette_locked(true, cx);
+            assert!(canvas.palette_ghost().is_none());
+            canvas.palette_end(trace.from, cx);
+            canvas.set_palette_locked(false, cx);
+            canvas.palette_activate(&trace.spec, "new", cx);
+            canvas.set_document(Document {
+                variables: vec!["my variable".into()],
+                ..Default::default()
+            });
+            canvas.palette_activate(&trace.spec, "new", cx);
+        });
+    });
+    assert_eq!(
+        seen.borrow().iter().map(norm).collect::<Vec<_>>(),
+        trace.edits.iter().map(norm).collect::<Vec<_>>()
     );
 }
 

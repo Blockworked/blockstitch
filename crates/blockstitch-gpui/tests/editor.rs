@@ -9,18 +9,146 @@ use std::rc::Rc;
 use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::editor::StitchEditor;
-use blockstitch_gpui::palette::StitchPalette;
+use blockstitch_gpui::palette::{PaletteEvent, StitchPalette};
+use blockstitch_view::layout::{Kind, Node};
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::palette::Config;
 use blockstitch_view::palette_drag::PaletteEdit;
 use blockstitch_view::palette_panel::Target;
 use blockstitch_view::rows::{Operator, Registry, Row};
+use blockstitch_view::value_drag::Location;
 use gpui::{AppContext, Modifiers, MouseButton, MouseDownEvent, TestAppContext, point, px, size};
 use serde::Deserialize;
 use serde_json::Value;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
+
+#[gpui::test]
+fn key_fields_replay_qt_capture_without_starting_a_drag(cx: &mut TestAppContext) {
+    #[derive(Deserialize)]
+    struct Gesture {
+        r#move: (f32, f32),
+        canvas: Vec<Location>,
+        palette: usize,
+    }
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+        instruction: Value,
+        gestures: Vec<Gesture>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/fields/key.json"
+    ))
+    .unwrap();
+    let kind = trace.instruction["type"].as_str().unwrap().to_owned();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([(kind.clone(), trace.row)]));
+    let registry = Rc::new(registry);
+    let config = Config {
+        instruction_types: vec![kind.clone()],
+        prefabs: HashMap::from([(kind.clone(), trace.instruction.clone())]),
+        ..Default::default()
+    };
+    let doc = Document {
+        strands: vec![serde_json::json!({
+            "id": "strand", "x": 140, "y": 140, "instructions": [trace.instruction]
+        })],
+        ..Default::default()
+    };
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        let palette =
+            cx.new(|cx| StitchPalette::new(kit.clone(), registry.clone(), config, window, cx));
+        let canvas = cx.new(|cx| {
+            StitchCanvas::new(kit.clone(), registry, doc, (600.0, 560.0), (0.0, 0.0), cx)
+        });
+        StitchEditor::new(kit, palette, canvas, cx)
+    });
+    cx.simulate_resize(size(px(1000.0), px(560.0)));
+    cx.run_until_parked();
+    let canvas_events = Rc::new(RefCell::new(vec![]));
+    let palette_events = Rc::new(RefCell::new(vec![]));
+    let (canvas_key, palette_key) = cx.update(|_, cx| {
+        let editor = editor.read(cx);
+        let canvas = editor.canvas.clone();
+        let palette = editor.palette.clone();
+        let canvas_log = canvas_events.clone();
+        cx.subscribe(&canvas, move |_, ev: &CanvasEvent, _| {
+            canvas_log.borrow_mut().push(ev.clone());
+        })
+        .detach();
+        let palette_log = palette_events.clone();
+        cx.subscribe(&palette, move |_, ev: &PaletteEvent, _| {
+            palette_log.borrow_mut().push(ev.clone());
+        })
+        .detach();
+
+        let key_at = |block: &Node, (x, y)| {
+            let mut key = None;
+            block.walk(x, y, &mut |node, x, y| {
+                if matches!(node.kind, Kind::Keycap) {
+                    key = Some(point(
+                        px((x + node.w / 2.0) as f32),
+                        px((y + node.h / 2.0) as f32),
+                    ));
+                }
+            });
+            key.unwrap_or_else(|| panic!("key field in {block:?}"))
+        };
+        let canvas = canvas.read(cx);
+        let (ox, oy) = canvas.to_view(point(px(0.0), px(0.0)));
+        let block = canvas
+            .layout()
+            .block(&canvas.document().strands[0]["instructions"][0])
+            .unwrap();
+        let canvas_key = key_at(&block, (140.0 - ox, 140.0 - oy));
+        let panel = palette.read(cx).panel();
+        let palette_key = panel
+            .hits
+            .iter()
+            .find_map(|hit| {
+                let Target::Entry { spec, node } = &hit.target else {
+                    return None;
+                };
+                (spec["instruction"]["type"] == kind).then(|| key_at(node, (hit.x, hit.y)))
+            })
+            .expect("palette key block");
+        (canvas_key, palette_key)
+    });
+
+    for gesture in trace.gestures {
+        let delta = point(px(gesture.r#move.0), px(gesture.r#move.1));
+        let none = Modifiers::none();
+        for from in [canvas_key, palette_key] {
+            cx.simulate_mouse_move(from, None, none);
+            cx.simulate_mouse_down(from, MouseButton::Left, none);
+            cx.simulate_mouse_move(from + delta, Some(MouseButton::Left), none);
+            cx.simulate_mouse_up(from + delta, MouseButton::Left, none);
+            cx.run_until_parked();
+        }
+        let expected: Vec<_> = gesture
+            .canvas
+            .into_iter()
+            .map(CanvasEvent::KeyCaptureRequested)
+            .collect();
+        assert_eq!(
+            *canvas_events.borrow(),
+            expected,
+            "move {:?}",
+            gesture.r#move
+        );
+        canvas_events.borrow_mut().clear();
+        let palette_events = std::mem::take(&mut *palette_events.borrow_mut());
+        assert_eq!(palette_events.len(), gesture.palette, "{palette_events:?}");
+        assert!(
+            palette_events
+                .iter()
+                .all(|event| matches!(event, PaletteEvent::KeyCaptureRequested))
+        );
+    }
+}
 
 #[derive(Deserialize)]
 struct PaletteDump {

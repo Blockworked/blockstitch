@@ -5,3 +5,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 log="$(QT_QUICK_CONTROLS_STYLE=Basic "$here/../qml/run.sh" "${1:-${QMLTESTRUNNER:-qmltestrunner}}" "$here/fields/tst_FieldTrace.qml")"
 printf '%s\n' "$log" | sed -n 's/.*PARITY-FIELDS //p' |
     python3 -m json.tool > "$here/fixtures/fields/trace.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-PALETTE-FIELDS //p' |
+    python3 -m json.tool > "$here/fixtures/fields/palette.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-KEY-FIELDS //p' |
+    python3 -m json.tool > "$here/fixtures/fields/key.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-FIELD-PAN //p' |
+    python3 -m json.tool > "$here/fixtures/fields/pan.json"

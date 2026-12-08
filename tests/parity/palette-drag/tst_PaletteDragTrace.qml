@@ -12,6 +12,8 @@ Item {
     width: 1000; height: 560
 
     property var edits: []
+    property var reply: null
+    property bool deferReply: false
 
     BlockCanvas {
         id: canvas
@@ -23,10 +25,15 @@ Item {
         anchors.fill: parent
         canvas: canvas
         holdLanding: false
+        document: canvas.strands
         variables: canvas.variables
         lists: canvas.lists
         blockDefinitions: canvas.blockDefinitions
-        submit: (edit, reply) => { root.edits.push(JSON.parse(JSON.stringify(edit))); reply(true); }
+        submit: (edit, reply) => {
+            root.edits.push(JSON.parse(JSON.stringify(edit)));
+            if (root.deferReply) root.reply = reply;
+            else reply(true);
+        }
     }
 
     TestCase {
@@ -114,6 +121,100 @@ Item {
                 }
             }
             console.log("PARITY-PALETTE-DRAG-DONE");
+        }
+
+        function test_host_variable_fields() {
+            const fields = { TestResponse: ["destination"] };
+            const row = { head: [{ kind: "label", text: "response" }] };
+            const authoredRow = JSON.parse(JSON.stringify(row));
+            BlockRegistry.registerVariableFields(fields);
+            BlockRegistry.registerRows({ TestResponse: row });
+            const spec = { kind: "instruction", instruction: { type: "TestResponse", destination: "my variable" } };
+            const from = [580, 360];
+            const offset = [6, 6];
+            root.edits = [];
+            controller.locked = true;
+            controller.begin(spec, ...from, ...offset);
+            verify(!controller.active);
+            verify(!controller.addAtView(spec));
+            controller.locked = false;
+            controller.begin(spec, ...from, ...offset);
+            verify(controller.active);
+            controller.locked = true;
+            verify(!controller.active);
+            controller.end(...from);
+            compare(root.edits.length, 0);
+            controller.locked = false;
+            const origin = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
+            verify(controller.addAtView(spec));
+            canvas.variables = ["my variable"];
+            verify(controller.addAtView(spec));
+            compare(root.edits[0].variableToCreate, "my variable");
+            compare(root.edits[1].variableToCreate, undefined);
+            for (const edit of root.edits) edit.instruction.id = "new";
+            console.log("PARITY-PALETTE-VARIABLE " + JSON.stringify({
+                row: authoredRow, fields: fields, spec: spec, from: from, offset: offset,
+                origin: [origin.x, origin.y], edits: root.edits
+            }));
+            canvas.variables = [];
+        }
+
+        function test_landing() {
+            Motion.durationScale = 0;
+            const doc = read(Qt.resolvedUrl("../docs/basic.json"));
+            BlockRegistry.registerRows(doc.rows || {});
+            canvas.strands = doc.strands;
+            controller.holdLanding = true;
+            controller.holdTimeout = 100;
+            root.deferReply = true;
+            const spec = specFor("Wait", doc);
+            const to = [780, 480];
+            const offset = [6, 6];
+            const trials = [
+                ["same", "accept", "publish"],
+                ["publish", "accept"],
+                ["reject"],
+                ["switch", "accept"],
+                ["timeout", "accept"]
+            ];
+            const traces = [];
+            waitForRendering(canvas);
+            const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
+            for (const actions of trials) {
+                canvas.strands = doc.strands;
+                controller.documentId = "original";
+                root.edits = [];
+                controller.begin(spec, ...to, ...offset);
+                controller.end(...to);
+                compare(root.edits.length, 1);
+                const edit = root.edits[0];
+                compare(edit.kind, "add_strand");
+                const held = [controller.holding];
+                for (const action of actions) {
+                    switch (action) {
+                    case "same": canvas.strands = JSON.parse(JSON.stringify(doc.strands)); break;
+                    case "accept": root.reply(true); break;
+                    case "reject": root.reply(false); break;
+                    case "publish":
+                        canvas.strands = doc.strands.concat([{
+                            id: "inserted", x: edit.x, y: edit.y, instructions: [edit.instruction]
+                        }]);
+                        break;
+                    case "switch": controller.documentId = "other"; break;
+                    case "timeout": tryVerify(() => !controller.holding, 1000); break;
+                    }
+                    held.push(controller.holding);
+                }
+                verify(!controller.holding);
+                edit.instruction.id = "new";
+                traces.push({ actions: actions, held: held, edit: edit });
+            }
+            root.deferReply = false;
+            controller.holdLanding = false;
+            controller.holdTimeout = 1500;
+            console.log("PARITY-PALETTE-LANDING " + JSON.stringify({
+                spec: spec, to: to, offset: offset, origin: [o.x, o.y], traces: traces
+            }));
         }
     }
 }
