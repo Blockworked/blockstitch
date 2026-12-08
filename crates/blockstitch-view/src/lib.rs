@@ -9,6 +9,7 @@ pub mod controls;
 pub mod definition;
 pub mod definition_panel;
 pub mod definition_popups;
+pub mod dialogs;
 pub mod drag;
 pub mod edit;
 pub mod icons;

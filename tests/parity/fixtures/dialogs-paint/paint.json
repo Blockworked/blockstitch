@@ -1,0 +1,5666 @@
+[
+{
+"state": {
+"dialog": "name",
+"noun": "variable"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 258,
+"y": 255,
+"w": 384,
+"h": 190,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 317,
+"w": 340,
+"h": 58
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 317,
+"w": 340,
+"h": 58
+},
+{
+"kind": "text",
+"x": 280,
+"y": 317,
+"w": 77.140625,
+"h": 16,
+"text": "Variable name",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 77.140625,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 280,
+"y": 341,
+"w": 340,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#006fc9",
+"borderWidth": 1.5,
+"opacity": 1
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 509.65625,
+"y": 389,
+"w": 42.46875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 521.65625,
+"y": 399,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 560.125,
+"y": 389,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 572.125,
+"y": 399,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 280,
+"y": 273,
+"w": 302,
+"h": 21,
+"text": "Make a Variable",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 120.09375,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 605,
+"y": 276,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 258,
+"y": 255,
+"w": 384,
+"h": 190,
+"implicitHeight": 190
+},
+"measures": [
+{
+"kind": "text",
+"text": "Variable name",
+"size": 12,
+"weight": 400,
+"w": 77.140625,
+"h": 16
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a Variable",
+"size": 16,
+"weight": 700,
+"w": 120.09375,
+"h": 21
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Make a Variable",
+"size": 16,
+"weight": 700,
+"w": 120.09375,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Make a Variable",
+"size": 16,
+"weight": 700,
+"w": 120.09375
+},
+{
+"kind": "text",
+"text": "Variable name",
+"size": 12,
+"weight": 400,
+"w": 77.140625,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Variable name",
+"size": 12,
+"weight": 400,
+"w": 76.140625
+},
+{
+"kind": "input",
+"text": "",
+"size": 13,
+"weight": 400,
+"w": 0
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a Variable",
+"size": 16,
+"weight": 700,
+"w": 120.09375,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Variable name",
+"size": 12,
+"weight": 400,
+"w": 77.140625,
+"h": 16
+}
+]
+},
+{
+"state": {
+"dialog": "name",
+"noun": "list",
+"rename": "scores",
+"mode": "dark"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 258,
+"y": 255,
+"w": 384,
+"h": 190,
+"color": "#242527",
+"radius": 12,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 317,
+"w": 340,
+"h": 58
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 317,
+"w": 340,
+"h": 58
+},
+{
+"kind": "text",
+"x": 280,
+"y": 317,
+"w": 52.84375,
+"h": 16,
+"text": "List name",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 52.84375,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 280,
+"y": 341,
+"w": 340,
+"h": 34,
+"color": "#292a2d",
+"radius": 5,
+"border": "#1597ff",
+"borderWidth": 1.5,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 280,
+"y": 341,
+"w": 340,
+"h": 34,
+"text": "scores",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 36.8125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 509.65625,
+"y": 389,
+"w": 42.46875,
+"h": 38,
+"color": "#1597ff",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 521.65625,
+"y": 399,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 560.125,
+"y": 389,
+"w": 63.875,
+"h": 38,
+"color": "#303134",
+"radius": 6,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 572.125,
+"y": 399,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 280,
+"y": 273,
+"w": 302,
+"h": 21,
+"text": "Rename List",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 92.765625,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 605,
+"y": 276,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#96979c",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 258,
+"y": 255,
+"w": 384,
+"h": 190,
+"implicitHeight": 190
+},
+"measures": [
+{
+"kind": "text",
+"text": "List name",
+"size": 12,
+"weight": 400,
+"w": 52.84375,
+"h": 16
+},
+{
+"kind": "input",
+"text": "scores",
+"size": 13,
+"weight": 400,
+"w": 36.8125
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Rename List",
+"size": 16,
+"weight": 700,
+"w": 92.765625,
+"h": 21
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Rename List",
+"size": 16,
+"weight": 700,
+"w": 92.765625,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Rename List",
+"size": 16,
+"weight": 700,
+"w": 92.765625
+},
+{
+"kind": "text",
+"text": "List name",
+"size": 12,
+"weight": 400,
+"w": 52.84375,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "List name",
+"size": 12,
+"weight": 400,
+"w": 51.84375
+},
+{
+"kind": "input",
+"text": "scores",
+"size": 13,
+"weight": 400,
+"w": 36.8125
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Rename List",
+"size": 16,
+"weight": 700,
+"w": 92.765625,
+"h": 21
+},
+{
+"kind": "text",
+"text": "List name",
+"size": 12,
+"weight": 400,
+"w": 52.84375,
+"h": 16
+}
+]
+},
+{
+"state": {
+"dialog": "name",
+"noun": "dict",
+"placeholder": "e.g. inventory",
+"error": "A dict called inventory is already here"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 258,
+"y": 243,
+"w": 384,
+"h": 214,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 305,
+"w": 340,
+"h": 82
+},
+{
+"kind": "clip",
+"x": 280,
+"y": 305,
+"w": 340,
+"h": 82
+},
+{
+"kind": "text",
+"x": 280,
+"y": 305,
+"w": 54.8125,
+"h": 16,
+"text": "Dict name",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 54.8125,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 280,
+"y": 329,
+"w": 340,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#006fc9",
+"borderWidth": 1.5,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 290,
+"y": 334,
+"w": 320,
+"h": 24,
+"text": "e.g. inventory",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 16.28125,
+"hAlign": 1,
+"contentWidth": 75.109375,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 280,
+"y": 371,
+"w": 340,
+"h": 16,
+"text": "A dict called inventory is already here",
+"color": "#c62828",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 197.8125,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 509.65625,
+"y": 401,
+"w": 42.46875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 521.65625,
+"y": 411,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 560.125,
+"y": 401,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 572.125,
+"y": 411,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 280,
+"y": 261,
+"w": 302,
+"h": 21,
+"text": "Make a Dict",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 88.984375,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 605,
+"y": 264,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 258,
+"y": 243,
+"w": 384,
+"h": 214,
+"implicitHeight": 214
+},
+"measures": [
+{
+"kind": "text",
+"text": "Dict name",
+"size": 12,
+"weight": 400,
+"w": 54.8125,
+"h": 16
+},
+{
+"kind": "text",
+"text": "e.g. inventory",
+"size": 13,
+"weight": 400,
+"w": 75.109375,
+"h": 17
+},
+{
+"kind": "text",
+"text": "A dict called inventory is already here",
+"size": 12,
+"weight": 400,
+"w": 197.8125,
+"h": 16
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a Dict",
+"size": 16,
+"weight": 700,
+"w": 88.984375,
+"h": 21
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Make a Dict",
+"size": 16,
+"weight": 700,
+"w": 88.984375,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Make a Dict",
+"size": 16,
+"weight": 700,
+"w": 88.984375
+},
+{
+"kind": "text",
+"text": "Dict name",
+"size": 12,
+"weight": 400,
+"w": 54.8125,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Dict name",
+"size": 12,
+"weight": 400,
+"w": 53.8125
+},
+{
+"kind": "input",
+"text": "",
+"size": 13,
+"weight": 400,
+"w": 0
+},
+{
+"kind": "text",
+"text": "A dict called inventory is already here",
+"size": 12,
+"weight": 400,
+"w": 197.8125,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "A dict called inventory is already here",
+"size": 12,
+"weight": 400,
+"w": 196.8125
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a Dict",
+"size": 16,
+"weight": 700,
+"w": 88.984375,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Dict name",
+"size": 12,
+"weight": 400,
+"w": 54.8125,
+"h": 16
+},
+{
+"kind": "text",
+"text": "e.g. inventory",
+"size": 13,
+"weight": 400,
+"w": 75.109375,
+"h": 17
+},
+{
+"kind": "text",
+"text": "A dict called inventory is already here",
+"size": 12,
+"weight": 400,
+"w": 197.8125,
+"h": 16
+}
+]
+},
+{
+"state": {
+"dialog": "name",
+"noun": "thing",
+"error": "A validation message which is long enough that it has to wrap onto a second line",
+"width": 420
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 420,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 18,
+"y": 235,
+"w": 384,
+"h": 230,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 40,
+"y": 297,
+"w": 340,
+"h": 98
+},
+{
+"kind": "clip",
+"x": 40,
+"y": 297,
+"w": 340,
+"h": 98
+},
+{
+"kind": "text",
+"x": 40,
+"y": 297,
+"w": 32.1875,
+"h": 16,
+"text": "Name",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 32.1875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 40,
+"y": 321,
+"w": 340,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#006fc9",
+"borderWidth": 1.5,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 40,
+"y": 363,
+"w": 340,
+"h": 32,
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"color": "#c62828",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 325.328125,
+"contentHeight": 32,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 16,
+"breaks": [
+62
+]
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 269.65625,
+"y": 409,
+"w": 42.46875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 281.65625,
+"y": 419,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 320.125,
+"y": 409,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 332.125,
+"y": 419,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 40,
+"y": 253,
+"w": 302,
+"h": 21,
+"text": "Make a thing",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 97.125,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 365,
+"y": 256,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 18,
+"y": 235,
+"w": 384,
+"h": 230,
+"implicitHeight": 230
+},
+"measures": [
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 32
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a thing",
+"size": 16,
+"weight": 700,
+"w": 97.125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Make a thing",
+"size": 16,
+"weight": 700,
+"w": 97.125,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Make a thing",
+"size": 16,
+"weight": 700,
+"w": 97.125
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 31.1875
+},
+{
+"kind": "input",
+"text": "",
+"size": 13,
+"weight": 400,
+"w": 0
+},
+{
+"kind": "text",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 426.296875,
+"h": 32
+},
+{
+"kind": "advance",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 425.296875
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Make a thing",
+"size": 16,
+"weight": 700,
+"w": 97.125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 426.296875,
+"h": 32
+},
+{
+"kind": "wrap",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 32,
+"breaks": [
+62
+]
+},
+{
+"kind": "wrap",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 32,
+"breaks": [
+62
+]
+},
+{
+"kind": "edit",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 2
+},
+{
+"kind": "wrap",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 32,
+"breaks": [
+62
+]
+},
+{
+"kind": "edit",
+"text": "A validation message which is long enough that it has to wrap onto a second line",
+"size": 12,
+"weight": 400,
+"w": 325.328125,
+"h": 2
+}
+]
+},
+{
+"state": {
+"dialog": "text",
+"text": "One line"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 152,
+"y": 264.5,
+"w": 596,
+"h": 140,
+"color": "#f0f2f5",
+"radius": 6,
+"border": "#006fc9",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "text",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138,
+"text": "One line",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.78125,
+"hAlign": 1,
+"contentWidth": 47.90625,
+"contentHeight": 17,
+"leftPadding": 13,
+"elide": false,
+"lineHeight": 17,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 152,
+"y": 412.5,
+"w": 167.890625,
+"h": 15,
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 11,
+"weight": 400,
+"italic": false,
+"baseline": 10.8125,
+"hAlign": 1,
+"contentWidth": 167.890625,
+"contentHeight": 15,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 626.203125,
+"y": 441.5,
+"w": 53.921875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 638.203125,
+"y": 451.5,
+"w": 29.921875,
+"h": 17,
+"text": "Done",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 29.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 688.125,
+"y": 441.5,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 700.125,
+"y": 451.5,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 152,
+"y": 220.5,
+"w": 558,
+"h": 21,
+"text": "Edit text",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 64.03125,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 733,
+"y": 223.5,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 11,
+"weight": 400,
+"ascent": 10.8125,
+"height": 14.28125,
+"descent": 3.46875
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"implicitHeight": 295
+},
+"measures": [
+{
+"kind": "input",
+"text": "One line",
+"size": 13,
+"weight": 400,
+"w": 47.90625
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "advance",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "edit",
+"text": "One line",
+"size": 13,
+"weight": 400,
+"w": 47.90625,
+"h": 1
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+}
+]
+},
+{
+"state": {
+"dialog": "text",
+"text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all",
+"mode": "dark"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"color": "#242527",
+"radius": 12,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 152,
+"y": 264.5,
+"w": 596,
+"h": 140,
+"color": "#292a2d",
+"radius": 6,
+"border": "#1597ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "text",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138,
+"text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 55.78125,
+"hAlign": 1,
+"contentWidth": 543.234375,
+"contentHeight": 51,
+"leftPadding": 13,
+"elide": false,
+"lineHeight": 17,
+"breaks": [
+9,
+18
+],
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 152,
+"y": 412.5,
+"w": 167.890625,
+"h": 15,
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"color": "#96979c",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 11,
+"weight": 400,
+"italic": false,
+"baseline": 10.8125,
+"hAlign": 1,
+"contentWidth": 167.890625,
+"contentHeight": 15,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 626.203125,
+"y": 441.5,
+"w": 53.921875,
+"h": 38,
+"color": "#1597ff",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 638.203125,
+"y": 451.5,
+"w": 29.921875,
+"h": 17,
+"text": "Done",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 29.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 688.125,
+"y": 441.5,
+"w": 63.875,
+"h": 38,
+"color": "#303134",
+"radius": 6,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 700.125,
+"y": 451.5,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 152,
+"y": 220.5,
+"w": 558,
+"h": 21,
+"text": "Edit text",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 64.03125,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 733,
+"y": 223.5,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#96979c",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 11,
+"weight": 400,
+"ascent": 10.8125,
+"height": 14.28125,
+"descent": 3.46875
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"implicitHeight": 295
+},
+"measures": [
+{
+"kind": "input",
+"text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all",
+"size": 13,
+"weight": 400,
+"w": 543.234375
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "advance",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "wrap",
+"text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all",
+"size": 13,
+"weight": 400,
+"w": 543.234375,
+"h": 51,
+"breaks": [
+9,
+18
+]
+},
+{
+"kind": "edit",
+"text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all",
+"size": 13,
+"weight": 400,
+"w": 543.234375,
+"h": 3
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+}
+]
+},
+{
+"state": {
+"dialog": "text",
+"text": "let x = 1;\nreturn x;",
+"monospace": true
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 152,
+"y": 264.5,
+"w": 596,
+"h": 140,
+"color": "#f0f2f5",
+"radius": 6,
+"border": "#006fc9",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138
+},
+{
+"kind": "text",
+"x": 153,
+"y": 265.5,
+"w": 594,
+"h": 138,
+"text": "let x = 1;\nreturn x;",
+"color": "#202631",
+"opacity": 1,
+"family": "monospace",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 37.0625,
+"hAlign": 1,
+"contentWidth": 78.125,
+"contentHeight": 32,
+"leftPadding": 13,
+"elide": false,
+"lineHeight": 16,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 152,
+"y": 412.5,
+"w": 167.890625,
+"h": 15,
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 11,
+"weight": 400,
+"italic": false,
+"baseline": 10.8125,
+"hAlign": 1,
+"contentWidth": 167.890625,
+"contentHeight": 15,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 626.203125,
+"y": 441.5,
+"w": 53.921875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 638.203125,
+"y": 451.5,
+"w": 29.921875,
+"h": 17,
+"text": "Done",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 29.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 688.125,
+"y": 441.5,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 700.125,
+"y": 451.5,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 152,
+"y": 220.5,
+"w": 558,
+"h": 21,
+"text": "Edit text",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 64.03125,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 733,
+"y": 223.5,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.0625,
+"height": 15.125,
+"descent": 3.0625,
+"family": "monospace"
+},
+{
+"size": 11,
+"weight": 400,
+"ascent": 10.8125,
+"height": 14.28125,
+"descent": 3.46875
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 130,
+"y": 202.5,
+"w": 640,
+"h": 295,
+"implicitHeight": 295
+},
+"measures": [
+{
+"kind": "input",
+"text": "let x = 1;\nreturn x;",
+"size": 13,
+"weight": 400,
+"w": 78.125
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+},
+{
+"kind": "advance",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625
+},
+{
+"kind": "text",
+"text": "Done",
+"size": 13,
+"weight": 400,
+"w": 29.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Edit text",
+"size": 16,
+"weight": 700,
+"w": 64.03125,
+"h": 21
+},
+{
+"kind": "edit",
+"text": "let x = 1;\nreturn x;",
+"size": 13,
+"weight": 400,
+"w": 78.125,
+"h": 2
+},
+{
+"kind": "text",
+"text": "Enter adds a line. Ctrl+Enter saves.",
+"size": 11,
+"weight": 400,
+"w": 167.890625,
+"h": 15
+}
+]
+},
+{
+"state": {
+"dialog": "text",
+"text": "Read only value",
+"readOnly": true
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 130,
+"y": 214,
+"w": 640,
+"h": 272,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 152,
+"y": 276,
+"w": 596,
+"h": 140,
+"color": "#f0f2f5",
+"radius": 6,
+"border": "#006fc9",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 277,
+"w": 594,
+"h": 138
+},
+{
+"kind": "clip",
+"x": 153,
+"y": 277,
+"w": 594,
+"h": 138
+},
+{
+"kind": "text",
+"x": 153,
+"y": 277,
+"w": 594,
+"h": 138,
+"text": "Read only value",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.78125,
+"hAlign": 1,
+"contentWidth": 89.3125,
+"contentHeight": 17,
+"leftPadding": 13,
+"elide": false,
+"lineHeight": 17,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 696.203125,
+"y": 430,
+"w": 55.796875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 708.203125,
+"y": 440,
+"w": 31.796875,
+"h": 17,
+"text": "Close",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 31.796875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 152,
+"y": 232,
+"w": 558,
+"h": 21,
+"text": "Inspect value",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 101.921875,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 733,
+"y": 235,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 130,
+"y": 214,
+"w": 640,
+"h": 272,
+"implicitHeight": 272
+},
+"measures": [
+{
+"kind": "input",
+"text": "Read only value",
+"size": 13,
+"weight": 400,
+"w": 89.3125
+},
+{
+"kind": "text",
+"text": "Close",
+"size": 13,
+"weight": 400,
+"w": 31.796875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Inspect value",
+"size": 16,
+"weight": 700,
+"w": 101.921875,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Close",
+"size": 13,
+"weight": 400,
+"w": 31.796875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Close",
+"size": 13,
+"weight": 400,
+"w": 31.796875
+},
+{
+"kind": "text",
+"text": "Inspect value",
+"size": 16,
+"weight": 700,
+"w": 101.921875,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Inspect value",
+"size": 16,
+"weight": 700,
+"w": 101.921875
+},
+{
+"kind": "text",
+"text": "Close",
+"size": 13,
+"weight": 400,
+"w": 31.796875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Inspect value",
+"size": 16,
+"weight": 700,
+"w": 101.921875,
+"h": 21
+},
+{
+"kind": "edit",
+"text": "Read only value",
+"size": 13,
+"weight": 400,
+"w": 89.3125,
+"h": 1
+}
+]
+},
+{
+"state": {
+"dialog": "settings",
+"fields": [
+{
+"id": "a",
+"label": "Enabled",
+"bool": true
+},
+{
+"id": "b",
+"label": "Mode",
+"choices": [
+{
+"label": "Fast",
+"value": "fast"
+},
+{
+"label": "Slow",
+"value": "slow"
+}
+]
+},
+{
+"id": "c",
+"label": "Name"
+},
+{
+"id": "d",
+"label": "Count"
+},
+{
+"id": "e",
+"label": "Notes",
+"multiline": true
+}
+],
+"values": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": []
+},
+"b": {
+"kind": "Text",
+"value": "slow"
+},
+"c": {
+"kind": "Text",
+"value": "hero"
+},
+"d": {
+"kind": "Number",
+"value": 3
+},
+"e": {
+"kind": "Text",
+"value": "First\nSecond"
+}
+}
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 180,
+"y": 50,
+"w": 540,
+"h": 600,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 202,
+"y": 54,
+"w": 496,
+"h": 524
+},
+{
+"kind": "clip",
+"x": 202,
+"y": 54,
+"w": 496,
+"h": 524
+},
+{
+"kind": "text",
+"x": 202,
+"y": 54,
+"w": 43,
+"h": 16,
+"text": "Enabled",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 42.796875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 208,
+"y": 81,
+"w": 17,
+"h": 17,
+"color": "#006fc9",
+"radius": 4,
+"border": "#005eae",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "icon",
+"x": 211,
+"y": 84,
+"w": 12,
+"h": 12,
+"name": "check",
+"color": "#ffffff",
+"strokeWidth": 2.6,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+},
+{
+"kind": "text",
+"x": 208,
+"y": 81,
+"w": 68,
+"h": 16,
+"text": "Enabled",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 42.796875,
+"contentHeight": 16,
+"leftPadding": 25,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 202,
+"y": 117,
+"w": 31,
+"h": 16,
+"text": "Mode",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 30.6875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 202,
+"y": 138,
+"w": 496,
+"h": 34,
+"color": "#e9ecf0",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "icon",
+"x": 674,
+"y": 147.5,
+"w": 15,
+"h": 15,
+"name": "chevron-down",
+"color": "#202631",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+},
+{
+"kind": "text",
+"x": 212,
+"y": 138,
+"w": 454,
+"h": 34,
+"text": "Slow",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 26.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 202,
+"y": 186,
+"w": 33,
+"h": 16,
+"text": "Name",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 32.1875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 202,
+"y": 207,
+"w": 496,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 202,
+"y": 207,
+"w": 496,
+"h": 34,
+"text": "hero",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 25.59375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "text",
+"x": 202,
+"y": 255,
+"w": 32,
+"h": 16,
+"text": "Count",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 31.09375,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 202,
+"y": 276,
+"w": 496,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 202,
+"y": 276,
+"w": 496,
+"h": 34,
+"text": "3",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 7.484375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "text",
+"x": 202,
+"y": 324,
+"w": 31,
+"h": 16,
+"text": "Notes",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 30.578125,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 202,
+"y": 345,
+"w": 496,
+"h": 110,
+"color": "#f0f2f5",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 202,
+"y": 345,
+"w": 496,
+"h": 110,
+"text": "First\nSecond",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 17.796875,
+"hAlign": 1,
+"contentWidth": 39.15625,
+"contentHeight": 32,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 16,
+"breaks": [
+6
+],
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 573,
+"y": 590,
+"w": 64,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 585,
+"y": 600,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 642,
+"y": 590,
+"w": 56,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 654,
+"y": 600,
+"w": 31.921875,
+"h": 17,
+"text": "Apply",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 31.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+}
+],
+"box": {
+"x": 180,
+"y": 50,
+"w": 540,
+"h": 600,
+"implicitHeight": 477
+},
+"measures": [
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Mode",
+"size": 12,
+"weight": 400,
+"w": 30.6875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Slow",
+"size": 13,
+"weight": 400,
+"w": 26.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "input",
+"text": "hero",
+"size": 13,
+"weight": 400,
+"w": 25.59375
+},
+{
+"kind": "text",
+"text": "Count",
+"size": 12,
+"weight": 400,
+"w": 31.09375,
+"h": 16
+},
+{
+"kind": "input",
+"text": "3",
+"size": 13,
+"weight": 400,
+"w": 7.484375
+},
+{
+"kind": "text",
+"text": "Notes",
+"size": 12,
+"weight": 400,
+"w": 30.578125,
+"h": 16
+},
+{
+"kind": "input",
+"text": "First\nSecond",
+"size": 12,
+"weight": 400,
+"w": 39.15625
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875
+},
+{
+"kind": "advance",
+"text": "Slow",
+"size": 13,
+"weight": 400,
+"w": 26.921875
+},
+{
+"kind": "input",
+"text": "hero",
+"size": 13,
+"weight": 400,
+"w": 25.59375
+},
+{
+"kind": "input",
+"text": "3",
+"size": 13,
+"weight": 400,
+"w": 7.484375
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Mode",
+"size": 12,
+"weight": 400,
+"w": 30.6875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Slow",
+"size": 13,
+"weight": 400,
+"w": 26.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Count",
+"size": 12,
+"weight": 400,
+"w": 31.09375,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Notes",
+"size": 12,
+"weight": 400,
+"w": 30.578125,
+"h": 16
+},
+{
+"kind": "wrap",
+"text": "First\nSecond",
+"size": 12,
+"weight": 400,
+"w": 39.15625,
+"h": 32,
+"breaks": [
+6
+]
+},
+{
+"kind": "edit",
+"text": "First\nSecond",
+"size": 12,
+"weight": 400,
+"w": 39.15625,
+"h": 2
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+}
+]
+},
+{
+"state": {
+"dialog": "settings",
+"mode": "dark",
+"fields": [
+{
+"id": "a",
+"label": "Enabled",
+"bool": true
+},
+{
+"id": "c",
+"label": "Name"
+}
+],
+"values": {
+"a": {
+"kind": "Op",
+"op": "False",
+"args": []
+},
+"c": {
+"kind": "Text",
+"value": ""
+}
+},
+"error": "Something went wrong"
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 180,
+"y": 50,
+"w": 540,
+"h": 600,
+"color": "#242527",
+"radius": 12,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 202,
+"y": 54,
+"w": 496,
+"h": 496
+},
+{
+"kind": "clip",
+"x": 202,
+"y": 54,
+"w": 496,
+"h": 496
+},
+{
+"kind": "text",
+"x": 202,
+"y": 54,
+"w": 43,
+"h": 16,
+"text": "Enabled",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 42.796875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 208,
+"y": 81,
+"w": 17,
+"h": 17,
+"color": "#292a2d",
+"radius": 4,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 208,
+"y": 81,
+"w": 68,
+"h": 16,
+"text": "Enabled",
+"color": "#96979c",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 42.796875,
+"contentHeight": 16,
+"leftPadding": 25,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 202,
+"y": 117,
+"w": 33,
+"h": 16,
+"text": "Name",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 32.1875,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 202,
+"y": 138,
+"w": 496,
+"h": 34,
+"color": "#292a2d",
+"radius": 5,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 202,
+"y": 562,
+"w": 496,
+"h": 16,
+"text": "Something went wrong",
+"color": "#ff4848",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 120.40625,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 573,
+"y": 590,
+"w": 64,
+"h": 38,
+"color": "#303134",
+"radius": 6,
+"border": "#4a4b50",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 585,
+"y": 600,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#dedee0",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 642,
+"y": 590,
+"w": 56,
+"h": 38,
+"color": "#1597ff",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 654,
+"y": 600,
+"w": 31.921875,
+"h": 17,
+"text": "Apply",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 31.921875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+}
+],
+"fonts": [
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+}
+],
+"box": {
+"x": 180,
+"y": 50,
+"w": 540,
+"h": 600,
+"implicitHeight": 222
+},
+"measures": [
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Something went wrong",
+"size": 12,
+"weight": 400,
+"w": 120.40625,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875
+},
+{
+"kind": "input",
+"text": "",
+"size": 13,
+"weight": 400,
+"w": 0
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Enabled",
+"size": 12,
+"weight": 400,
+"w": 42.796875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Name",
+"size": 12,
+"weight": 400,
+"w": 32.1875,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Something went wrong",
+"size": 12,
+"weight": 400,
+"w": 120.40625,
+"h": 16
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Apply",
+"size": 13,
+"weight": 400,
+"w": 31.921875,
+"h": 17
+}
+]
+},
+{
+"state": {
+"dialog": "screen",
+"title": "Settings",
+"description": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"fields": 3
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 700,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 170,
+"y": 213,
+"w": 560,
+"h": 274,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 192,
+"y": 291,
+"w": 516,
+"h": 126
+},
+{
+"kind": "clip",
+"x": 192,
+"y": 291,
+"w": 516,
+"h": 126
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 291,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 291,
+"w": 516,
+"h": 34,
+"text": "Field 1",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 37,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 337,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 337,
+"w": 516,
+"h": 34,
+"text": "Field 2",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 38.828125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 383,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 383,
+"w": 516,
+"h": 34,
+"text": "Field 3",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.203125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "text",
+"x": 192,
+"y": 275,
+"w": 516,
+"h": 16,
+"text": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"color": "#616b79",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 12,
+"weight": 400,
+"italic": false,
+"baseline": 11.796875,
+"hAlign": 1,
+"contentWidth": 479.640625,
+"contentHeight": 16,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 597.65625,
+"y": 431,
+"w": 42.46875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 609.65625,
+"y": 441,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 648.125,
+"y": 431,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 660.125,
+"y": 441,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 192,
+"y": 231,
+"w": 478,
+"h": 21,
+"text": "Settings",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 62.3125,
+"contentHeight": 21,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 0
+},
+{
+"kind": "icon",
+"x": 693,
+"y": 234,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 12,
+"weight": 400,
+"ascent": 11.796875,
+"height": 15.578125,
+"descent": 3.78125
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 170,
+"y": 213,
+"w": 560,
+"h": 274,
+"implicitHeight": 274
+},
+"measures": [
+{
+"kind": "input",
+"text": "Field 1",
+"size": 13,
+"weight": 400,
+"w": 37
+},
+{
+"kind": "input",
+"text": "Field 2",
+"size": 13,
+"weight": 400,
+"w": 38.828125
+},
+{
+"kind": "input",
+"text": "Field 3",
+"size": 13,
+"weight": 400,
+"w": 39.203125
+},
+{
+"kind": "text",
+"text": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"size": 12,
+"weight": 400,
+"w": 479.640625,
+"h": 16
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Settings",
+"size": 16,
+"weight": 700,
+"w": 62.3125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "Settings",
+"size": 16,
+"weight": 700,
+"w": 62.3125,
+"h": 21
+},
+{
+"kind": "advance",
+"text": "Settings",
+"size": 16,
+"weight": 700,
+"w": 62.3125
+},
+{
+"kind": "input",
+"text": "Field 1",
+"size": 13,
+"weight": 400,
+"w": 37
+},
+{
+"kind": "input",
+"text": "Field 2",
+"size": 13,
+"weight": 400,
+"w": 38.828125
+},
+{
+"kind": "input",
+"text": "Field 3",
+"size": 13,
+"weight": 400,
+"w": 39.203125
+},
+{
+"kind": "text",
+"text": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"size": 12,
+"weight": 400,
+"w": 479.640625,
+"h": 16
+},
+{
+"kind": "advance",
+"text": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"size": 12,
+"weight": 400,
+"w": 479.640625
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Settings",
+"size": 16,
+"weight": 700,
+"w": 62.3125,
+"h": 21
+},
+{
+"kind": "text",
+"text": "Pick how this behaves. The description wraps when it is long enough to need a second line.",
+"size": 12,
+"weight": 400,
+"w": 479.640625,
+"h": 16
+}
+]
+},
+{
+"state": {
+"dialog": "screen",
+"title": "A very long dialog title which should wrap within the available width",
+"fields": 14,
+"height": 500
+},
+"items": [
+{
+"kind": "rect",
+"x": 0,
+"y": 0,
+"w": 900,
+"h": 500,
+"color": "#a3101113",
+"radius": 0,
+"border": null,
+"borderWidth": 0,
+"opacity": 1
+},
+{
+"kind": "rect",
+"x": 170,
+"y": 16,
+"w": 560,
+"h": 468,
+"color": "#ffffff",
+"radius": 12,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "clip",
+"x": 192,
+"y": 90,
+"w": 516,
+"h": 324
+},
+{
+"kind": "clip",
+"x": 192,
+"y": 90,
+"w": 516,
+"h": 324
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 90,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 90,
+"w": 516,
+"h": 34,
+"text": "Field 1",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 37,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 136,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 136,
+"w": 516,
+"h": 34,
+"text": "Field 2",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 38.828125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 182,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 182,
+"w": 516,
+"h": 34,
+"text": "Field 3",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.203125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 228,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 228,
+"w": 516,
+"h": 34,
+"text": "Field 4",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.6875,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 274,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 274,
+"w": 516,
+"h": 34,
+"text": "Field 5",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.359375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 320,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 320,
+"w": 516,
+"h": 34,
+"text": "Field 6",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.484375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 366,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 366,
+"w": 516,
+"h": 34,
+"text": "Field 7",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 38.34375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 412,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 412,
+"w": 516,
+"h": 34,
+"text": "Field 8",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.703125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 458,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 458,
+"w": 516,
+"h": 34,
+"text": "Field 9",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 39.453125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 504,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 504,
+"w": 516,
+"h": 34,
+"text": "Field 10",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 45.421875,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 550,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 550,
+"w": 516,
+"h": 34,
+"text": "Field 11",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 42.28125,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 596,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 596,
+"w": 516,
+"h": 34,
+"text": "Field 12",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 44.109375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 642,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 642,
+"w": 516,
+"h": 34,
+"text": "Field 13",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 44.484375,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "rect",
+"x": 192,
+"y": 688,
+"w": 516,
+"h": 34,
+"color": "#f0f2f5",
+"radius": 5,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 192,
+"y": 688,
+"w": 516,
+"h": 34,
+"text": "Field 14",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 21.28125,
+"hAlign": 1,
+"contentWidth": 44.96875,
+"contentHeight": 17,
+"leftPadding": 10,
+"elide": false,
+"lineHeight": 0,
+"input": true
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "unclip"
+},
+{
+"kind": "rect",
+"x": 597.65625,
+"y": 428,
+"w": 42.46875,
+"h": 38,
+"color": "#006fc9",
+"radius": 6,
+"border": "#50b2ff",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 609.65625,
+"y": 438,
+"w": 18.46875,
+"h": 17,
+"text": "OK",
+"color": "#ffffff",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 18.46875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "rect",
+"x": 648.125,
+"y": 428,
+"w": 63.875,
+"h": 38,
+"color": "#e9ecf0",
+"radius": 6,
+"border": "#aeb5c0",
+"borderWidth": 1,
+"opacity": 1
+},
+{
+"kind": "text",
+"x": 660.125,
+"y": 438,
+"w": 39.875,
+"h": 17,
+"text": "Cancel",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 13,
+"weight": 400,
+"italic": false,
+"baseline": 12.78125,
+"hAlign": 1,
+"contentWidth": 39.875,
+"contentHeight": 17,
+"leftPadding": 0,
+"elide": true,
+"lineHeight": 0
+},
+{
+"kind": "text",
+"x": 192,
+"y": 30,
+"w": 478,
+"h": 42,
+"text": "A very long dialog title which should wrap within the available width",
+"color": "#202631",
+"opacity": 1,
+"family": "Sans Serif",
+"size": 16,
+"weight": 700,
+"italic": false,
+"baseline": 15.734375,
+"hAlign": 1,
+"contentWidth": 467.609375,
+"contentHeight": 42,
+"leftPadding": 0,
+"elide": false,
+"lineHeight": 21,
+"breaks": [
+64
+]
+},
+{
+"kind": "icon",
+"x": 693,
+"y": 43,
+"w": 16,
+"h": 16,
+"name": "x",
+"color": "#616b79",
+"strokeWidth": 2,
+"filled": false,
+"opacity": 1,
+"rotation": 0
+}
+],
+"fonts": [
+{
+"size": 13,
+"weight": 400,
+"ascent": 12.78125,
+"height": 16.875,
+"descent": 4.09375
+},
+{
+"size": 16,
+"weight": 700,
+"ascent": 15.734375,
+"height": 20.78125,
+"descent": 5.046875
+}
+],
+"box": {
+"x": 170,
+"y": 16,
+"w": 560,
+"h": 468,
+"implicitHeight": 776
+},
+"measures": [
+{
+"kind": "input",
+"text": "Field 1",
+"size": 13,
+"weight": 400,
+"w": 37
+},
+{
+"kind": "input",
+"text": "Field 2",
+"size": 13,
+"weight": 400,
+"w": 38.828125
+},
+{
+"kind": "input",
+"text": "Field 3",
+"size": 13,
+"weight": 400,
+"w": 39.203125
+},
+{
+"kind": "input",
+"text": "Field 4",
+"size": 13,
+"weight": 400,
+"w": 39.6875
+},
+{
+"kind": "input",
+"text": "Field 5",
+"size": 13,
+"weight": 400,
+"w": 39.359375
+},
+{
+"kind": "input",
+"text": "Field 6",
+"size": 13,
+"weight": 400,
+"w": 39.484375
+},
+{
+"kind": "input",
+"text": "Field 7",
+"size": 13,
+"weight": 400,
+"w": 38.34375
+},
+{
+"kind": "input",
+"text": "Field 8",
+"size": 13,
+"weight": 400,
+"w": 39.703125
+},
+{
+"kind": "input",
+"text": "Field 9",
+"size": 13,
+"weight": 400,
+"w": 39.453125
+},
+{
+"kind": "input",
+"text": "Field 10",
+"size": 13,
+"weight": 400,
+"w": 45.421875
+},
+{
+"kind": "input",
+"text": "Field 11",
+"size": 13,
+"weight": 400,
+"w": 42.28125
+},
+{
+"kind": "input",
+"text": "Field 12",
+"size": 13,
+"weight": 400,
+"w": 44.109375
+},
+{
+"kind": "input",
+"text": "Field 13",
+"size": 13,
+"weight": 400,
+"w": 44.484375
+},
+{
+"kind": "input",
+"text": "Field 14",
+"size": 13,
+"weight": 400,
+"w": 44.96875
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 42
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 17.46875
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "advance",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 38.875
+},
+{
+"kind": "text",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 513.828125,
+"h": 42
+},
+{
+"kind": "advance",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 513.828125
+},
+{
+"kind": "input",
+"text": "Field 1",
+"size": 13,
+"weight": 400,
+"w": 37
+},
+{
+"kind": "input",
+"text": "Field 2",
+"size": 13,
+"weight": 400,
+"w": 38.828125
+},
+{
+"kind": "input",
+"text": "Field 3",
+"size": 13,
+"weight": 400,
+"w": 39.203125
+},
+{
+"kind": "input",
+"text": "Field 4",
+"size": 13,
+"weight": 400,
+"w": 39.6875
+},
+{
+"kind": "input",
+"text": "Field 5",
+"size": 13,
+"weight": 400,
+"w": 39.359375
+},
+{
+"kind": "input",
+"text": "Field 6",
+"size": 13,
+"weight": 400,
+"w": 39.484375
+},
+{
+"kind": "input",
+"text": "Field 7",
+"size": 13,
+"weight": 400,
+"w": 38.34375
+},
+{
+"kind": "input",
+"text": "Field 8",
+"size": 13,
+"weight": 400,
+"w": 39.703125
+},
+{
+"kind": "input",
+"text": "Field 9",
+"size": 13,
+"weight": 400,
+"w": 39.453125
+},
+{
+"kind": "input",
+"text": "Field 10",
+"size": 13,
+"weight": 400,
+"w": 45.421875
+},
+{
+"kind": "input",
+"text": "Field 11",
+"size": 13,
+"weight": 400,
+"w": 42.28125
+},
+{
+"kind": "input",
+"text": "Field 12",
+"size": 13,
+"weight": 400,
+"w": 44.109375
+},
+{
+"kind": "input",
+"text": "Field 13",
+"size": 13,
+"weight": 400,
+"w": 44.484375
+},
+{
+"kind": "input",
+"text": "Field 14",
+"size": 13,
+"weight": 400,
+"w": 44.96875
+},
+{
+"kind": "text",
+"text": "OK",
+"size": 13,
+"weight": 400,
+"w": 18.46875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "Cancel",
+"size": 13,
+"weight": 400,
+"w": 39.875,
+"h": 17
+},
+{
+"kind": "text",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 513.828125,
+"h": 42
+},
+{
+"kind": "wrap",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 42,
+"breaks": [
+64
+]
+},
+{
+"kind": "wrap",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 42,
+"breaks": [
+64
+]
+},
+{
+"kind": "edit",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 2
+},
+{
+"kind": "wrap",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 42,
+"breaks": [
+64
+]
+},
+{
+"kind": "edit",
+"text": "A very long dialog title which should wrap within the available width",
+"size": 16,
+"weight": 700,
+"w": 467.609375,
+"h": 2
+}
+]
+}
+]
