@@ -303,3 +303,94 @@ fn dragging_an_entry_starts_its_drag(cx: &mut TestAppContext) {
     assert!(matches!(seen.last(), Some(PaletteEvent::DragEnded(_))));
     assert!(!cx.update(|_, cx| view.read(cx).state.dragging));
 }
+
+#[gpui::test]
+fn palette_component_edit_is_carried_by_the_drag(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use serde_json::json;
+
+    let row = serde_json::from_str::<Value>(include_str!(
+        "../../../tests/parity/fixtures/fields/trace.json"
+    ))
+    .unwrap()["row"]
+        .clone();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([(
+        "TestFields".into(),
+        serde_json::from_value(row).unwrap(),
+    )]));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        StitchPalette::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Config {
+                instruction_types: vec!["TestFields".into()],
+                ..Default::default()
+            },
+            window,
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(420.0), px(760.0)));
+    let seen = Rc::new(RefCell::new(None));
+    cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &PaletteEvent, _| {
+            if let PaletteEvent::DragStarted { spec, .. } = event {
+                *seen.borrow_mut() = Some(spec.clone());
+            }
+        })
+        .detach();
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    let entry = |cx: &mut VisualTestContext| {
+        cx.update(|_, app| {
+            let panel = view.read(app).panel();
+            panel.hits.into_iter().find(|hit| {
+                matches!(&hit.target, Target::Entry { spec, .. } if spec["instruction"]["type"] == "TestFields")
+            }).expect("palette entry")
+        })
+    };
+    frame(cx);
+    let hit = entry(cx);
+    let Target::Entry { node, .. } = &hit.target else {
+        unreachable!()
+    };
+    let mut add = None;
+    node.walk(hit.x, hit.y, &mut |node, x, y| {
+        if matches!(node.kind, Kind::AddComponent(_)) {
+            add = Some(point(
+                px((x + node.w / 2.0) as f32),
+                px((y + node.h / 2.0) as f32),
+            ));
+        }
+    });
+    let none = Modifiers::none();
+    cx.simulate_click(add.unwrap(), none);
+    frame(cx);
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    let hit = entry(cx);
+    let Target::Entry { spec, .. } = &hit.target else {
+        unreachable!()
+    };
+    assert_eq!(spec["instruction"]["pick"]["mode"], "Nth");
+    assert!(cx.update(|_, app| view.read(app).config.prefabs.is_empty()));
+    let label = point(px((hit.x + 10.0) as f32), px((hit.y + hit.h / 2.0) as f32));
+    let outside = point(px(390.0), px(400.0));
+    cx.simulate_mouse_down(label, MouseButton::Left, none);
+    cx.simulate_mouse_move(outside, Some(MouseButton::Left), none);
+    cx.simulate_mouse_up(outside, MouseButton::Left, none);
+    assert_eq!(
+        seen.borrow()
+            .as_ref()
+            .map(|spec| spec["instruction"]["pick"].clone()),
+        Some(json!({"mode":"Nth","index":{"kind":"Number","value":1}})),
+    );
+}

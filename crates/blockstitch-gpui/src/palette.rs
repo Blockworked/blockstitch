@@ -3,17 +3,23 @@
 //! scrolling, and blocks dragged out of it. The drag is only reported; the
 //! host carries it onto the canvas, as hosts of the QML panel do.
 
+use std::borrow::Cow;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use blockstitch_view::controls::{Control, Field};
+use blockstitch_view::drag::Board;
 use blockstitch_view::layout::{Context as Layout, Node};
 use blockstitch_view::paint::Painter;
 use blockstitch_view::palette::{Config, Palette};
 use blockstitch_view::palette_panel::{Panel, State, Target, Trash, View};
+use blockstitch_view::popups::MenuItem;
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scroll::{self, SmoothScroll};
+use blockstitch_view::snap::StrandRef;
+use blockstitch_view::value_drag::{RowControl, pick_row_control};
 use gpui::{
     Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, MouseButton, Pixels, Point,
     Render, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point, prelude::*,
@@ -22,7 +28,7 @@ use gpui::{
 use serde_json::Value;
 
 use crate::controls::{ControlEvent, Kit, StitchControl};
-use crate::popups::{Pointer, surface};
+use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 
 /// Pixels the pointer moves before a press becomes a drag (`BlockDragArea`).
 const DRAG_THRESHOLD: f64 = 5.0;
@@ -68,6 +74,8 @@ pub struct StitchPalette {
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     pub config: Config,
+    drafts: HashMap<String, Value>,
+    entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
     pub state: State,
     search: Entity<StitchControl>,
     scroll: SmoothScroll,
@@ -108,6 +116,8 @@ impl StitchPalette {
             kit,
             registry,
             config,
+            drafts: HashMap::new(),
+            entry_menu: None,
             state: State::default(),
             search,
             scroll: SmoothScroll::default(),
@@ -174,17 +184,7 @@ impl StitchPalette {
     pub fn panel(&self) -> Panel {
         let lists = names(&self.config.lists);
         let dicts = names(&self.config.dicts);
-        let cx = Layout {
-            registry: &self.registry,
-            measure: &self.kit.measure,
-            variables: &self.config.variables,
-            lists: &lists,
-            dicts: &dicts,
-            definitions: &self.config.block_definitions,
-            origin: Default::default(),
-            look: None,
-            trail: Default::default(),
-        };
+        let cx = self.layout(&lists, &dicts);
         let painter = Painter {
             dark: self.kit.dark,
             registry: Some(&self.registry),
@@ -192,8 +192,12 @@ impl StitchPalette {
             fonts: &self.kit.fonts,
             icons: &self.kit.icons,
         };
+        let mut config = Cow::Borrowed(&self.config);
+        if !self.drafts.is_empty() {
+            config.to_mut().prefabs.extend(self.drafts.clone());
+        }
         let palette = Palette {
-            config: &self.config,
+            config: &config,
             registry: &self.registry,
         };
         let view = View {
@@ -202,6 +206,122 @@ impl StitchPalette {
             painter: &painter,
         };
         view.paint(&self.state).unwrap_or_default()
+    }
+
+    fn layout<'a>(&'a self, lists: &'a [String], dicts: &'a [String]) -> Layout<'a> {
+        Layout {
+            registry: &self.registry,
+            measure: &self.kit.measure,
+            variables: &self.config.variables,
+            lists,
+            dicts,
+            definitions: &self.config.block_definitions,
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        }
+    }
+
+    fn press_entry_control(
+        &mut self,
+        hit: &blockstitch_view::palette_panel::Hit,
+        at: (f64, f64),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Target::Entry { spec, node } = &hit.target else {
+            return false;
+        };
+        let Some(instruction) = spec.get("instruction") else {
+            return false;
+        };
+        let Some(kind) = instruction["type"].as_str() else {
+            return false;
+        };
+        // Custom entries have separate definitions and prefabs.
+        if spec["kind"] == "custom" {
+            return false;
+        }
+        let strand = StrandRef {
+            id: "palette",
+            x: 0.0,
+            y: 0.0,
+            blocks: std::slice::from_ref(instruction),
+        };
+        let board = Board {
+            strands: &[strand],
+            nodes: std::slice::from_ref(node.as_ref()),
+            origin: (0.0, 0.0),
+        };
+        let lists = names(&self.config.lists);
+        let dicts = names(&self.config.dicts);
+        let Some(control) = pick_row_control(
+            &self.layout(&lists, &dicts),
+            &board,
+            at.0 - hit.x,
+            at.1 - hit.y,
+        ) else {
+            return false;
+        };
+        if let RowControl::RemoveComponent { mut at, component } = control.target {
+            component.set(&mut at.instruction, false);
+            self.drafts.insert(kind.to_owned(), at.instruction);
+            cx.notify();
+            return true;
+        }
+        if !matches!(
+            control.target,
+            RowControl::Components { .. } | RowControl::Instruction { .. }
+        ) || control.choices.is_empty()
+        {
+            return false;
+        }
+        let items = control
+            .choices
+            .iter()
+            .map(|choice| MenuItem {
+                text: choice.label.clone(),
+                enabled: true,
+                ..Default::default()
+            })
+            .collect();
+        let pos = self.window_origin.get()
+            + point(
+                px((hit.x + control.x) as f32),
+                px((hit.y + control.bottom) as f32),
+            );
+        let kit = self.kit.clone();
+        let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
+        let kind = kind.to_owned();
+        let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| {
+            match event {
+                MenuEvent::Triggered(selected) => {
+                    let changed = match &control.target {
+                        RowControl::Components { at, options } => {
+                            let mut at = at.clone();
+                            options[*selected].set(&mut at.instruction, true);
+                            at
+                        }
+                        RowControl::Instruction { at, key, index } => {
+                            let mut at = at.clone();
+                            at.set_text(
+                                key,
+                                index.as_ref(),
+                                control.choices[*selected].value.clone(),
+                            );
+                            at
+                        }
+                        _ => return,
+                    };
+                    this.drafts.insert(kind.clone(), changed.instruction);
+                }
+                MenuEvent::Closed => this.entry_menu = None,
+            }
+            cx.notify();
+        });
+        self.entry_menu = Some((entity, sub));
+        cx.notify();
+        true
     }
 
     fn rail_activated(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -285,6 +405,9 @@ impl StitchPalette {
     }
 
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_menu.is_some() {
+            return;
+        }
         let window_at =
             |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
         let origin = self.window_origin.get();
@@ -337,6 +460,9 @@ impl StitchPalette {
                 let Some(hit) = panel.hit(at.0, at.1) else {
                     return;
                 };
+                if self.press_entry_control(hit, at, window, cx) {
+                    return;
+                }
                 if count == 2
                     && let Target::Entry { spec, .. } = &hit.target
                 {
@@ -588,7 +714,10 @@ impl Render for StitchPalette {
                 );
             }
         }
-        root
+        div()
+            .relative()
+            .child(root)
+            .children(self.entry_menu.as_ref().map(|(menu, _)| menu.clone()))
     }
 }
 
