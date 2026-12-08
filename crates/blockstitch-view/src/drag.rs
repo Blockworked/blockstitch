@@ -83,12 +83,21 @@ pub struct Look {
     pub lit: Option<crate::layout::ChipAt>,
     /// A one-line field being typed into, and its text so far.
     pub editing: Option<Editing>,
+    pub instruction_editing: Option<InstructionEditing>,
 }
 
 /// A field with the keyboard (`TextLeaf` with active focus).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Editing {
     pub at: crate::layout::ChipAt,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstructionEditing {
+    pub block: String,
+    pub key: String,
+    pub index: Option<crate::rows::PieceIndex>,
     pub text: String,
 }
 
@@ -187,8 +196,8 @@ pub(crate) fn takes_press(kind: &Kind) -> bool {
             | Kind::Field
             | Kind::TextField { .. }
             | Kind::Button
-            | Kind::AddComponent
-            | Kind::RemoveComponent
+            | Kind::AddComponent(_)
+            | Kind::RemoveComponent(_)
             | Kind::EnumLeaf { .. }
             | Kind::Keycap
             | Kind::Pick

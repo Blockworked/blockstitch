@@ -32,6 +32,45 @@ pub enum Options {
     List(Vec<Choice>),
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum PieceIndex {
+    List(usize),
+    Field(String),
+}
+
+impl PieceIndex {
+    pub fn get<'a>(&self, value: &'a serde_json::Value) -> Option<&'a serde_json::Value> {
+        match self {
+            Self::List(index) => value.get(index),
+            Self::Field(key) => value.get(key),
+        }
+    }
+
+    pub fn set(&self, container: &mut serde_json::Value, value: serde_json::Value) {
+        use serde_json::Value;
+        match self {
+            Self::List(index) => {
+                let mut items = container
+                    .as_array_mut()
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                if items.len() <= *index {
+                    items.resize(index + 1, Value::String(String::new()));
+                }
+                items[*index] = value;
+                *container = Value::Array(items);
+            }
+            Self::Field(key) => {
+                if !container.is_object() {
+                    *container = Value::Object(Default::default());
+                }
+                container[key] = value;
+            }
+        }
+    }
+}
+
 /// A picker button inside a value slot (`pick` / `pickAction`).
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct Pick {
@@ -81,6 +120,8 @@ pub enum Piece {
     },
     Dropdown {
         key: String,
+        #[serde(default)]
+        index: Option<PieceIndex>,
         options: Options,
         #[serde(default)]
         placeholder: Option<String>,
@@ -88,6 +129,8 @@ pub enum Piece {
     #[serde(rename_all = "camelCase")]
     Text {
         key: String,
+        #[serde(default)]
+        index: Option<PieceIndex>,
         #[serde(default)]
         placeholder: Option<String>,
         #[serde(default)]
@@ -129,6 +172,37 @@ pub struct Component {
     /// A custom block's component: on while `args[index]` is true.
     #[serde(default)]
     pub index: Option<usize>,
+    #[serde(default = "empty_text")]
+    pub fresh: serde_json::Value,
+}
+
+fn empty_text() -> serde_json::Value {
+    serde_json::Value::String(String::new())
+}
+
+impl Component {
+    pub fn set(&self, instruction: &mut serde_json::Value, enabled: bool) {
+        if let Some(index) = self.index {
+            if let Some(arg) = instruction
+                .get_mut("args")
+                .and_then(|args| args.get_mut(index))
+            {
+                *arg = serde_json::json!({
+                    "kind": "Op", "op": if enabled { "True" } else { "False" },
+                    "args": [], "saved": {"kind": "Bool"}
+                });
+            }
+        } else if let Some(fields) = instruction.as_object_mut() {
+            if enabled {
+                for key in &self.conflicts {
+                    fields.remove(key);
+                }
+                fields.insert(self.key.clone(), self.fresh.clone());
+            } else {
+                fields.remove(&self.key);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -373,6 +447,7 @@ fn dropdown(options: &str) -> Piece {
     let placeholder = (options == "lists").then(|| "Choose list".to_string());
     Piece::Dropdown {
         key: "name".into(),
+        index: None,
         options: Options::Named(options.into()),
         placeholder,
     }

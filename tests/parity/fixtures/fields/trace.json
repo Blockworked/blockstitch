@@ -1,0 +1,119 @@
+{
+    "row": {
+        "head": [
+            {
+                "kind": "label",
+                "text": "find"
+            }
+        ],
+        "components": [
+            {
+                "key": "pick",
+                "label": "which match",
+                "icon": "list-ordered",
+                "fresh": {
+                    "mode": "Nth",
+                    "index": {
+                        "kind": "Number",
+                        "value": 1
+                    }
+                },
+                "pieces": [
+                    {
+                        "kind": "dropdown",
+                        "key": "pick",
+                        "index": "mode",
+                        "options": [
+                            {
+                                "value": "Nth",
+                                "label": "number"
+                            },
+                            {
+                                "value": "NearMouse",
+                                "label": "nearest mouse"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "text",
+                        "key": "pick",
+                        "index": "note",
+                        "placeholder": "Note"
+                    }
+                ]
+            }
+        ]
+    },
+    "edits": [
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "TestFields",
+                "pick": {
+                    "index": {
+                        "kind": "Number",
+                        "value": 1
+                    },
+                    "mode": "Nth"
+                }
+            }
+        },
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "TestFields",
+                "pick": {
+                    "index": {
+                        "kind": "Number",
+                        "value": 1
+                    },
+                    "mode": "NearMouse"
+                }
+            }
+        },
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "TestFields",
+                "pick": {
+                    "index": {
+                        "kind": "Number",
+                        "value": 1
+                    },
+                    "mode": "NearMouse",
+                    "note": "z"
+                }
+            }
+        },
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "TestFields"
+            }
+        }
+    ]
+}

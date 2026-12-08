@@ -11,6 +11,7 @@ description = "Experimental GPUI renderer for Blockstitch's block canvas"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+blockstitch-core = { path = "../blockstitch-core" }
 blockstitch-view = { path = "../blockstitch-view" }
 # One Zed commit for every GPUI crate; bump on purpose.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf" }
@@ -31,6 +32,4 @@ opt-level = 1
 opt-level = 3
 
 [dev-dependencies]
-# The toy host example and its test edit a real core document.
-blockstitch-core = { path = "../blockstitch-core" }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf", features = ["test-support"] }

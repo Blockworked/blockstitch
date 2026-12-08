@@ -116,7 +116,8 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                     CanvasEvent::Menu(_)
                     | CanvasEvent::Palette(_)
                     | CanvasEvent::Note(_)
-                    | CanvasEvent::Collection(_) => return,
+                    | CanvasEvent::Collection(_)
+                    | CanvasEvent::InstructionEdited(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -507,4 +508,363 @@ fn every_palette_drag_drops_what_qml_dropped(cx: &mut TestAppContext) {
         bad.len(),
         bad.iter().take(10).cloned().collect::<Vec<_>>().join("\n")
     );
+}
+
+// DropHandoff's release-to-document case with an asynchronous host.
+#[gpui::test]
+fn dropped_stack_stays_at_landing_until_confirmation_or_timeout(cx: &mut TestAppContext) {
+    let clock = cx.executor();
+    use blockstitch_view::scene::Item;
+    use serde_json::json;
+    use std::time::Duration;
+
+    let mut doc = Document {
+        strands: vec![json!({
+            "id": "source", "x": 40, "y": 40,
+            "instructions": [{"id": "moved", "type": "Wait", "duration": {"kind": "Number", "value": 100}}]
+        })],
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            doc.clone(),
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.update(|window, app| {
+        window.refresh();
+        window.draw(app).clear(app);
+    });
+    let position = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, app| {
+            view.read(app)
+                .items()
+                .into_iter()
+                .find_map(|item| match item {
+                    Item::Path {
+                        x,
+                        y,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .expect("stack outline")
+        })
+    };
+    assert_eq!(position(cx), (40.0, 40.0));
+    let drag = |cx: &mut gpui::VisualTestContext, from, to| {
+        let p = |(x, y)| point(px(x), px(y));
+        let none = Modifiers::none();
+        cx.simulate_mouse_down(p(from), MouseButton::Left, none);
+        cx.simulate_mouse_move(p(to), Some(MouseButton::Left), none);
+        cx.simulate_mouse_up(p(to), MouseButton::Left, none);
+        cx.run_until_parked();
+    };
+    drag(cx, (50.0, 50.0), (310.0, 110.0));
+    assert_eq!(position(cx), (300.0, 100.0));
+    cx.update(|_, app| view.update(app, |canvas, _| canvas.set_document(doc.clone())));
+    assert_eq!(
+        position(cx),
+        (300.0, 100.0),
+        "unchanged snapshots preserve the landing"
+    );
+    doc.strands[0]["x"] = 300.into();
+    doc.strands[0]["y"] = 100.into();
+    cx.update(|_, app| view.update(app, |canvas, _| canvas.set_document(doc.clone())));
+    assert_eq!(position(cx), (300.0, 100.0), "confirmation lands in place");
+    drag(cx, (310.0, 110.0), (510.0, 210.0));
+    assert_eq!(position(cx), (500.0, 200.0));
+    clock.advance_clock(Duration::from_millis(1501));
+    cx.run_until_parked();
+    assert_eq!(
+        position(cx),
+        (300.0, 100.0),
+        "timeout restores the last document"
+    );
+}
+
+#[gpui::test]
+fn selecting_a_canvas_dropdown_sends_its_wire_value(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use serde_json::json;
+
+    let row = serde_json::from_value(json!({
+        "head": [
+            {"kind": "dropdown", "key": "mode", "options": [
+                {"value": "a", "label": "First"}, {"value": "b", "label": "Second"}
+            ]},
+            {"kind": "value", "key": "argument", "field": "TestArg", "options": [
+                {"value": "10", "label": "Ten"}, {"value": "20", "label": "Twenty"}
+            ]}
+        ]
+    }))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("Choose".into(), row)]));
+    let instruction = json!({"id": "block", "type": "Choose", "mode": "a",
+        "argument": {"kind": "Text", "value": "10"}});
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![
+                    json!({"id": "strand", "x": 40, "y": 40, "instructions": [instruction]}),
+                ],
+                ..Default::default()
+            },
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    let seen = Rc::new(RefCell::new(vec![]));
+    cx.update(|window, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            seen.borrow_mut().push(event.clone());
+        })
+        .detach();
+        window.refresh();
+        window.draw(app).clear(app);
+    });
+    let picks = cx.update(|_, app| {
+        let mut picks = vec![];
+        let root = view.read(app).layout().block(&instruction).unwrap();
+        root.walk(40.0, 40.0, &mut |node, x, y| {
+            if matches!(node.kind, Kind::Combo { .. } | Kind::EnumLeaf { .. }) {
+                picks.push(point(px((x + 10.0) as f32), px((y + 10.0) as f32)));
+            }
+        });
+        picks
+    });
+    assert_eq!(picks.len(), 2);
+    for pick in picks {
+        cx.simulate_click(pick, Modifiers::none());
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.simulate_keystrokes("down down enter");
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        seen.borrow()[..],
+        [
+            CanvasEvent::InstructionEdited(blockstitch_view::value_drag::InstructionAt {
+                strand: "strand".into(),
+                path: vec![blockstitch_view::snap::Step {
+                    index: 0,
+                    slot: None
+                }],
+                instruction: json!({"id": "block", "type": "Choose", "mode": "b",
+                    "argument": {"kind": "Text", "value": "10"}}),
+            }),
+            CanvasEvent::Value(blockstitch_view::value_drag::ValueEdit::ValueEdited {
+                location: blockstitch_view::value_drag::Location::Field {
+                    strand_id: "strand".into(),
+                    index: vec![blockstitch_view::snap::Step {
+                        index: 0,
+                        slot: None
+                    }],
+                    field_id: "TestArg".into(),
+                    path: vec![],
+                },
+                text: "20".into(),
+            }),
+        ]
+    );
+}
+
+#[gpui::test]
+fn component_edits_replay_the_qt_instruction_log(cx: &mut TestAppContext) {
+    use blockstitch_view::{layout::Kind, value_drag::InstructionAt};
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+        edits: Vec<InstructionAt>,
+    }
+
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/fields/trace.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("TestFields".into(), trace.row)]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![json!({"id":"strand","x":40,"y":40,"instructions":[
+                    {"id":"field-block","type":"TestFields"}
+                ]})],
+                ..Default::default()
+            },
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let seen = Rc::new(RefCell::new(vec![]));
+    cx.update(|_, app| {
+        let log = seen.clone();
+        app.subscribe(&view, move |canvas, event: &CanvasEvent, app| {
+            let CanvasEvent::InstructionEdited(edit) = event else {
+                return;
+            };
+            log.borrow_mut().push(edit.clone());
+            canvas.update(app, |canvas, cx| {
+                let mut doc = canvas.document().clone();
+                doc.strands[0]["instructions"][0] = edit.instruction.clone();
+                canvas.set_document(doc);
+                cx.notify();
+            });
+        })
+        .detach();
+    });
+
+    let frame = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    let add = |kind: &Kind| matches!(kind, Kind::AddComponent(_));
+    let dropdown = |kind: &Kind| matches!(kind, Kind::Combo { .. });
+    let text = |kind: &Kind| matches!(kind, Kind::TextField { .. });
+    let remove = |kind: &Kind| matches!(kind, Kind::RemoveComponent(_));
+    let steps: [&dyn Fn(&Kind) -> bool; 4] = [&add, &dropdown, &text, &remove];
+    for (step, matches) in steps.into_iter().enumerate() {
+        frame(cx);
+        let hit = cx.update(|_, app| {
+            let canvas = view.read(app);
+            let instruction = &canvas.document().strands[0]["instructions"][0];
+            let block = canvas.layout().block(instruction).unwrap();
+            let mut hit = None;
+            block.walk(40.0, 40.0, &mut |node, x, y| {
+                if matches(&node.kind) {
+                    hit = Some(point(
+                        px((x + node.w / 2.0) as f32),
+                        px((y + node.h / 2.0) as f32),
+                    ));
+                }
+            });
+            hit.expect("field control in the row")
+        });
+        cx.simulate_click(hit, Modifiers::none());
+        frame(cx);
+        match step {
+            0 => cx.simulate_keystrokes("down enter"),
+            1 => cx.simulate_keystrokes("down down enter"),
+            2 => {
+                cx.simulate_input("z");
+                cx.simulate_click(point(px(800.0), px(440.0)), Modifiers::none());
+            }
+            _ => {}
+        }
+        frame(cx);
+    }
+    assert_eq!(*seen.borrow(), trace.edits);
+}
+
+#[gpui::test]
+fn reporter_drag_carries_the_typed_argument_before_the_document_refreshes(cx: &mut TestAppContext) {
+    use blockstitch_view::{layout::Kind, value_drag::ValueEdit};
+    use serde_json::json;
+
+    let instruction = json!({
+        "id":"block","type":"Wait","duration":{"kind":"Op","op":"Div","args":[
+            {"kind":"Number","value":0},{"kind":"Number","value":5}
+        ]}
+    });
+    let mut registry = Registry::default();
+    let row = serde_json::from_value(json!({"head":[
+        {"kind":"label","text":"wait"},
+        {"kind":"value","field":"WaitDuration","key":"duration"},
+    ]}))
+    .unwrap();
+    registry.register_rows(HashMap::from([("Wait".into(), row)]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![json!({"id":"strand","x":40,"y":40,"instructions":[instruction]})],
+                ..Default::default()
+            },
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let seen = Rc::new(RefCell::new(vec![]));
+    cx.update(|window, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Value(edit) = event {
+                seen.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+        window.refresh();
+        window.draw(app).clear(app);
+    });
+    let (leaf, edge) = cx.update(|_, app| {
+        let block = view.read(app).layout().block(&instruction).unwrap();
+        let mut leaf = None;
+        let mut edge = None;
+        block.walk(40.0, 40.0, &mut |node, x, y| {
+            if matches!(node.kind, Kind::Leaf { .. }) && leaf.is_none() {
+                leaf = Some(point(
+                    px((x + node.w / 2.0) as f32),
+                    px((y + node.h / 2.0) as f32),
+                ));
+            }
+            if matches!(
+                node.kind,
+                Kind::Chip {
+                    draggable: true,
+                    ..
+                }
+            ) && edge.is_none()
+            {
+                edge = Some(point(px((x + 2.0) as f32), px((y + node.h / 2.0) as f32)));
+            }
+        });
+        (leaf.unwrap(), edge.unwrap())
+    });
+    let none = Modifiers::none();
+    cx.simulate_click(leaf, none);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("200");
+    assert!(seen.borrow().is_empty());
+    let outside = point(px(930.0), px(110.0));
+    cx.simulate_mouse_down(edge, MouseButton::Left, none);
+    cx.simulate_mouse_move(outside, Some(MouseButton::Left), none);
+    cx.simulate_mouse_up(outside, MouseButton::Left, none);
+    cx.run_until_parked();
+
+    let events = seen.borrow();
+    let [
+        ValueEdit::ValueEdited { location, text },
+        ValueEdit::ValueDragOutside { value, .. },
+    ] = events.as_slice()
+    else {
+        panic!("unexpected edit log: {events:?}");
+    };
+    assert_eq!(text, "200");
+    assert_eq!(location.path(), [0]);
+    assert_eq!(value["args"][0]["value"].as_f64(), Some(200.0));
 }

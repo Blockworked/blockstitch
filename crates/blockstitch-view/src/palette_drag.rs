@@ -81,6 +81,25 @@ impl Entry {
         ins["id"] = id.into();
         Some(Entry::Instruction(ins))
     }
+
+    /// Put an activated entry on open canvas, as PaletteDragController.addAt.
+    pub fn add_at(self, x: f64, y: f64, variables: &[String]) -> PaletteEdit {
+        let (x, y) = (js_round(x), js_round(y));
+        match self {
+            Self::Instruction(instruction) => PaletteEdit::AddStrand {
+                variable_to_create: variable_to_create(&instruction, variables),
+                x,
+                y,
+                instruction,
+            },
+            Self::Value { value, origin } => PaletteEdit::CreateFloatingValue {
+                x,
+                y,
+                value,
+                origin_block_id: origin,
+            },
+        }
+    }
 }
 
 /// `BlockRegistry.variableToCreate`: the default variable a dropped block
@@ -198,37 +217,22 @@ impl PaletteDrag {
         if !inside {
             return None;
         }
-        let gx = js_round(x - self.doc_origin.0 - self.offset.0);
-        let gy = js_round(y - self.doc_origin.1 - self.offset.1);
-        match self.entry {
-            Entry::Value { value, origin } => Some(PaletteEdit::CreateFloatingValue {
-                x: gx,
-                y: gy,
-                value,
-                origin_block_id: origin,
+        let gx = x - self.doc_origin.0 - self.offset.0;
+        let gy = y - self.doc_origin.1 - self.offset.1;
+        match (
+            self.entry,
+            self.block
+                .and_then(|block| block.snap)
+                .filter(|snap| !snap.target.is_empty()),
+        ) {
+            (Entry::Instruction(instruction), Some(snap)) => Some(PaletteEdit::InsertInstruction {
+                variable_to_create: variable_to_create(&instruction, variables),
+                strand_id: snap.target,
+                path: snap.path,
+                instruction,
+                target_y: snap.target_y,
             }),
-            Entry::Instruction(instruction) => {
-                let variable_to_create = variable_to_create(&instruction, variables);
-                match self
-                    .block
-                    .and_then(|b| b.snap)
-                    .filter(|s| !s.target.is_empty())
-                {
-                    Some(s) => Some(PaletteEdit::InsertInstruction {
-                        strand_id: s.target,
-                        path: s.path,
-                        instruction,
-                        target_y: s.target_y,
-                        variable_to_create,
-                    }),
-                    None => Some(PaletteEdit::AddStrand {
-                        x: gx,
-                        y: gy,
-                        instruction,
-                        variable_to_create,
-                    }),
-                }
-            }
+            (entry, _) => Some(entry.add_at(gx, gy, variables)),
         }
     }
 }

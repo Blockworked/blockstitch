@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::drag::{Board, Look, paths, takes_press};
+use crate::drag::{Board, Look, list_for, paths, takes_press};
 use crate::layout::{
     ChipAt, ChipOptions, Context, FLOATING, Kind, Node, Out, Slot, js_round, str_of,
 };
@@ -114,6 +114,30 @@ pub struct SlotRect {
     /// A press on it picks its value up.
     pub draggable: bool,
     pub value: Value,
+}
+
+impl SlotRect {
+    /// Carry a field's committed text even while the host still has the old document.
+    pub fn carry_edit(&mut self, location: &Location, text: &str) {
+        use serde_json::json;
+        if !location.within(&self.location) {
+            return;
+        }
+        let suffix = &location.path()[self.location.path().len()..];
+        let Some(leaf) = suffix.iter().try_fold(&mut self.value, |value, &index| {
+            value.get_mut("args")?.get_mut(index)
+        }) else {
+            return;
+        };
+        let number = (leaf["kind"] == "Number")
+            .then(|| text.trim().parse::<f64>().ok())
+            .flatten()
+            .filter(|value| value.is_finite());
+        *leaf = match number {
+            Some(value) => json!({"kind": "Number", "value": value}),
+            None => json!({"kind": "Text", "value": text}),
+        };
+    }
 }
 
 /// Walks laid-out strands with the block and slot each node sits in.
@@ -287,6 +311,152 @@ pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
         });
     }
     top.flatten()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InstructionAt {
+    pub strand: String,
+    pub path: Vec<Step>,
+    pub instruction: Value,
+}
+
+impl InstructionAt {
+    pub fn set_text(&mut self, key: &str, index: Option<&crate::rows::PieceIndex>, text: String) {
+        if let Some(index) = index {
+            index.set(&mut self.instruction[key], text.into());
+        } else {
+            self.instruction[key] = text.into();
+        }
+    }
+}
+
+pub enum RowControl {
+    TextField {
+        at: InstructionAt,
+        key: String,
+        index: Option<crate::rows::PieceIndex>,
+        text: String,
+    },
+    Instruction {
+        at: InstructionAt,
+        key: String,
+        index: Option<crate::rows::PieceIndex>,
+    },
+    Value(Location),
+    Components {
+        at: InstructionAt,
+        options: Vec<crate::rows::Component>,
+    },
+    RemoveComponent {
+        at: InstructionAt,
+        component: crate::rows::Component,
+    },
+}
+
+pub struct RowControlAt {
+    pub target: RowControl,
+    pub choices: Vec<crate::rows::Choice>,
+    pub x: f64,
+    pub bottom: f64,
+}
+
+/// Finds the field or component button under a press in paint order.
+pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<RowControlAt> {
+    let mut hit = None;
+    for n in board.nodes {
+        let mut block = None;
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+            match &node.kind {
+                Kind::Block { surface, id, .. }
+                    if crate::drag::hit_test(surface, x - nx, y - ny) =>
+                {
+                    block = Some(id.as_str());
+                    hit = None;
+                }
+                Kind::Combo { .. }
+                | Kind::TextField { .. }
+                | Kind::EnumLeaf { .. }
+                | Kind::AddComponent(_)
+                | Kind::RemoveComponent(_)
+                    if over =>
+                {
+                    hit = Some((&node.kind, block, at, nx, ny + node.h));
+                }
+                Kind::Chip { .. } if over => hit = None,
+                kind if over && takes_press(kind) => hit = None,
+                _ => {}
+            }
+        });
+    }
+    let (kind, block, at, x, bottom) = hit?;
+    let ids = paths(cx, board.strands);
+    let instruction_at = || {
+        let (strand, path) = ids.get(block?)?;
+        let (last, base) = path.split_last()?;
+        let list = list_for(cx, board.strand(strand)?.blocks, base);
+        Some(InstructionAt {
+            strand: strand.clone(),
+            path: path.clone(),
+            instruction: list.get(last.index)?.clone(),
+        })
+    };
+    let (target, choices) = match kind {
+        Kind::TextField {
+            key, index, text, ..
+        } => (
+            RowControl::TextField {
+                at: instruction_at()?,
+                key: key.clone(),
+                index: index.clone(),
+                text: text.clone(),
+            },
+            vec![],
+        ),
+        Kind::AddComponent(options) => (
+            RowControl::Components {
+                at: instruction_at()?,
+                options: options.clone(),
+            },
+            options
+                .iter()
+                .map(|component| crate::rows::Choice {
+                    value: component.key.clone(),
+                    label: component.label.clone(),
+                })
+                .collect(),
+        ),
+        Kind::RemoveComponent(component) => (
+            RowControl::RemoveComponent {
+                at: instruction_at()?,
+                component: component.clone(),
+            },
+            vec![],
+        ),
+        Kind::Combo {
+            key: Some(key),
+            index,
+            choices,
+            ..
+        } => (
+            RowControl::Instruction {
+                at: instruction_at()?,
+                key: key.clone(),
+                index: index.clone(),
+            },
+            choices.clone(),
+        ),
+        Kind::Combo { choices, .. } | Kind::EnumLeaf { choices, .. } => {
+            (RowControl::Value(location(&ids, &at?)?), choices.clone())
+        }
+        _ => return None,
+    };
+    Some(RowControlAt {
+        target,
+        choices,
+        x,
+        bottom,
+    })
 }
 
 /// A one-line field (`TextLeaf`) on the canvas, typed into in place.
@@ -527,6 +697,16 @@ impl ValueDrag {
         // Back onto the source is a no-op that stays lit; into itself is none.
         if found.location == self.source.location || !found.location.within(&self.source.location) {
             self.target = Some(found.clone());
+        }
+    }
+
+    /// Keep the ghost over the landing slot while the edit is pending.
+    pub fn settle(&mut self) {
+        if let Some(target) = self.target.take() {
+            self.pointer = (
+                self.press.0 + target.x - self.source.x,
+                self.press.1 + target.y - self.source.y,
+            );
         }
     }
 

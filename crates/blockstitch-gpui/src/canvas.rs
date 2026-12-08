@@ -7,21 +7,21 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
 use blockstitch_view::dialogs::{Dialog, Signal};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
-use blockstitch_view::drag::{Editing, Look};
+use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
 use blockstitch_view::measure::NORMAL;
 use blockstitch_view::menus::{self, Menu, MenuSetup, Sent, Target};
 use blockstitch_view::motion::Behaviors;
 use blockstitch_view::paint::{grid, theme, zoom_button_at, zoom_buttons};
-use blockstitch_view::palette_drag::{PaletteDrag, PaletteEdit};
+use blockstitch_view::palette_drag::{Entry, PaletteDrag, PaletteEdit};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
@@ -65,6 +65,8 @@ pub struct Document {
 pub enum CanvasEvent {
     Edit(Edit),
     Value(ValueEdit),
+    /// A row control changed the instruction in place.
+    InstructionEdited(value_drag::InstructionAt),
     /// A right-click menu's row was chosen.
     Menu(Sent),
     /// A palette entry was dropped on the canvas.
@@ -114,6 +116,12 @@ type Rect = (f64, f64, f64, f64);
 /// What typing edits.
 enum Writes {
     Leaf(LeafAt),
+    Instruction {
+        at: value_drag::InstructionAt,
+        key: String,
+        index: Option<blockstitch_view::rows::PieceIndex>,
+        text: String,
+    },
     /// A comment's text, and what it held before.
     Comment {
         id: String,
@@ -125,6 +133,7 @@ impl Typing {
     fn multiline(&self) -> bool {
         match &self.target {
             Writes::Leaf(l) => l.multiline,
+            Writes::Instruction { .. } => false,
             Writes::Comment { .. } => true,
         }
     }
@@ -191,6 +200,7 @@ pub struct StitchCanvas {
     menu_setup: MenuSetup,
     commented: HashSet<String>,
     menu: Option<OpenMenu>,
+    choice_menu: Option<(Entity<StitchMenu>, Subscription)>,
     /// What a right press landed on, for the menus that open on release.
     right_press: Option<Target>,
     /// The canvas's top left in the window, as last painted.
@@ -200,6 +210,8 @@ pub struct StitchCanvas {
     _blur: Option<Subscription>,
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
+    settled_block: Option<BlockDrag>,
+    settle_timeout: Option<Task<()>>,
     /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
     motion: Motion,
     duration_scale: f64,
@@ -289,12 +301,15 @@ impl StitchCanvas {
             menu_setup: MenuSetup::default(),
             commented: HashSet::new(),
             menu: None,
+            choice_menu: None,
             right_press: None,
             window_origin: Rc::default(),
             focus: cx.focus_handle(),
             _blink: blink,
             _blur: None,
             frame: None,
+            settled_block: None,
+            settle_timeout: None,
             motion: Motion::default(),
             duration_scale: 1.0,
             born: Instant::now(),
@@ -305,9 +320,14 @@ impl StitchCanvas {
 
     /// The host's document after an edit (or anything else).
     pub fn set_document(&mut self, doc: Document) {
+        let confirms_drop = self.doc.strands != doc.strands || self.doc.floating != doc.floating;
         self.doc = doc;
+        if self.settle_timeout.is_some() && !confirms_drop {
+            self.lay_out();
+            return;
+        }
+        self.clear_settle();
         self.drag = None;
-        self.frame = None;
         self.held = None;
         self.held_value = None;
         self.value_drag = None;
@@ -319,6 +339,26 @@ impl StitchCanvas {
         // A new document lands where it is, without easing.
         self.motion = Motion::new(self.duration_scale);
         self.lay_out();
+    }
+
+    fn clear_settle(&mut self) {
+        self.settle_timeout = None;
+        self.settled_block = None;
+        self.frame = None;
+        self.value_items.clear();
+    }
+
+    fn arm_settle(&mut self, cx: &mut Context<Self>) {
+        self.settle_timeout = Some(cx.spawn(async |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(1500))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.clear_settle();
+                this.motion = Motion::new(this.duration_scale);
+                cx.notify();
+            });
+        }));
     }
 
     /// The host's menu entries and options (`BlockRegistry.blockMenu`,
@@ -486,7 +526,16 @@ impl StitchCanvas {
                     at: l.at.clone(),
                     text: t.field.display(),
                 }),
-                Writes::Comment { .. } => None,
+                _ => None,
+            }),
+            instruction_editing: self.typing.as_ref().and_then(|t| match &t.target {
+                Writes::Instruction { at, key, index, .. } => Some(InstructionEditing {
+                    block: at.instruction["id"].as_str()?.into(),
+                    key: key.clone(),
+                    index: index.clone(),
+                    text: t.field.display(),
+                }),
+                _ => None,
             }),
             ..Default::default()
         };
@@ -522,14 +571,15 @@ impl StitchCanvas {
         self.view.content_height = world.1;
         self.zoom.world = Some(world);
         if let Some(t) = &mut self.typing
-            && let Writes::Leaf(_) = t.target
+            && !matches!(t.target, Writes::Comment { .. })
         {
             t.rect = None;
             t.expand = false;
             for s in &strands {
                 s.node.walk(0.0, 0.0, &mut |n, x, y| {
-                    if let Kind::Leaf { focused: true, .. } | Kind::BoxLeaf { focused: true, .. } =
-                        n.kind
+                    if let Kind::Leaf { focused: true, .. }
+                    | Kind::BoxLeaf { focused: true, .. }
+                    | Kind::TextField { focused: true, .. } = n.kind
                     {
                         t.rect = Some((x, y, n.w, n.h));
                         t.expand = matches!(n.kind, Kind::Leaf { expand: true, .. });
@@ -553,7 +603,7 @@ impl StitchCanvas {
         // The comment being typed into sizes to its live text, which it draws itself.
         let writing = self.typing.as_ref().and_then(|t| match &t.target {
             Writes::Comment { id, .. } => Some((id.clone(), t.field.display())),
-            Writes::Leaf(_) => None,
+            _ => None,
         });
         let shown: Vec<Comment> = self
             .doc
@@ -757,6 +807,19 @@ impl StitchCanvas {
                     cx.emit(CanvasEvent::Value(edit));
                 }
             }
+            Writes::Instruction {
+                at,
+                key,
+                index,
+                text,
+            } => {
+                if typed != text
+                    && let Some(mut at) = self.current_instruction(&at)
+                {
+                    at.set_text(&key, index.as_ref(), typed);
+                    cx.emit(CanvasEvent::InstructionEdited(at));
+                }
+            }
             Writes::Comment { id, text } => {
                 if typed != text {
                     cx.emit(CanvasEvent::Note(NoteEdit::CommentEdited {
@@ -821,12 +884,27 @@ impl StitchCanvas {
         let same = |t: &Typing| match (&t.target, &target) {
             (Writes::Leaf(a), Writes::Leaf(b)) => a.at == b.at,
             (Writes::Comment { id: a, .. }, Writes::Comment { id: b, .. }) => a == b,
+            (
+                Writes::Instruction {
+                    at: a,
+                    key: ka,
+                    index: ia,
+                    ..
+                },
+                Writes::Instruction {
+                    at: b,
+                    key: kb,
+                    index: ib,
+                    ..
+                },
+            ) => a.instruction["id"] == b.instruction["id"] && ka == kb && ia == ib,
             _ => false,
         };
         if self.typing.as_ref().is_none_or(|t| !same(t)) {
             self.commit(cx);
             let (text, multiline) = match &target {
                 Writes::Leaf(l) => (l.text.clone(), l.multiline),
+                Writes::Instruction { text, .. } => (text.clone(), false),
                 Writes::Comment { text, .. } => (text.clone(), true),
             };
             self.typing = Some(Typing {
@@ -889,6 +967,134 @@ impl StitchCanvas {
             return;
         }
         cx.stop_propagation();
+    }
+
+    fn current_instruction(
+        &self,
+        original: &value_drag::InstructionAt,
+    ) -> Option<value_drag::InstructionAt> {
+        let strand = self.refs().into_iter().find(|s| s.id == original.strand)?;
+        let (last, base) = original.path.split_last()?;
+        let siblings = blockstitch_view::drag::list_for(&self.layout(), strand.blocks, base);
+        let instruction = siblings.get(last.index)?;
+        if original.instruction["id"] != instruction["id"] {
+            return None;
+        }
+        Some(value_drag::InstructionAt {
+            instruction: instruction.clone(),
+            strand: original.strand.clone(),
+            path: original.path.clone(),
+        })
+    }
+
+    fn press_row_control(
+        &mut self,
+        at: (f64, f64),
+        count: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        use blockstitch_view::popups::MenuItem;
+        use value_drag::RowControl;
+
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        let Some(choice) = value_drag::pick_row_control(&self.layout(), &board, x, y) else {
+            return false;
+        };
+        if let RowControl::TextField {
+            at: address,
+            key,
+            index,
+            text,
+        } = choice.target
+        {
+            self.press_leaf(
+                Writes::Instruction {
+                    at: address,
+                    key,
+                    index,
+                    text,
+                },
+                at,
+                count,
+                window,
+                cx,
+            );
+            return true;
+        }
+        self.commit(cx);
+        if let RowControl::RemoveComponent { mut at, component } = choice.target {
+            component.set(&mut at.instruction, false);
+            cx.emit(CanvasEvent::InstructionEdited(at));
+            return true;
+        }
+        if choice.choices.is_empty() {
+            return true;
+        }
+        let pos = self.window_origin.get()
+            + point(
+                px((choice.x * self.zoom.zoom - self.view.content_x) as f32),
+                px((choice.bottom * self.zoom.zoom - self.view.content_y) as f32),
+            );
+        let items = choice
+            .choices
+            .iter()
+            .map(|option| MenuItem {
+                text: option.label.clone(),
+                enabled: true,
+                ..MenuItem::default()
+            })
+            .collect();
+        let kit = self.kit.clone();
+        let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
+        let events = cx.subscribe_in(
+            &entity,
+            window,
+            move |this, _, ev: &MenuEvent, window, cx| match ev {
+                MenuEvent::Triggered(index) => {
+                    let value = choice.choices[*index].value.clone();
+                    let edit = match &choice.target {
+                        RowControl::Instruction { at, key, index } => {
+                            let Some(mut at) = this.current_instruction(at) else {
+                                return;
+                            };
+                            at.set_text(key, index.as_ref(), value);
+                            CanvasEvent::InstructionEdited(at)
+                        }
+                        RowControl::Components { at, options } => {
+                            let Some(mut at) = this.current_instruction(at) else {
+                                return;
+                            };
+                            options[*index].set(&mut at.instruction, true);
+                            CanvasEvent::InstructionEdited(at)
+                        }
+                        RowControl::RemoveComponent { .. } | RowControl::TextField { .. } => {
+                            return;
+                        }
+                        RowControl::Value(location) => CanvasEvent::Value(ValueEdit::ValueEdited {
+                            location: location.clone(),
+                            text: value,
+                        }),
+                    };
+                    cx.emit(edit);
+                }
+                MenuEvent::Closed => {
+                    this.choice_menu = None;
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                }
+            },
+        );
+        self.choice_menu = Some((entity, events));
+        cx.notify();
+        true
     }
 
     /// The value block a press at `at` would pick up.
@@ -981,7 +1187,7 @@ impl StitchCanvas {
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
         // The text editor is modal.
-        if self.text_editor.is_some() {
+        if self.text_editor.is_some() || self.choice_menu.is_some() {
             return;
         }
         // A press on the canvas takes the keyboard from a card's field.
@@ -989,6 +1195,11 @@ impl StitchCanvas {
             && !self.focus.is_focused(window)
         {
             window.focus(&self.focus, cx);
+        }
+        if matches!(p, Pointer::Down { inside: true, .. }) && self.settle_timeout.is_some() {
+            self.clear_settle();
+            self.motion = Motion::new(self.duration_scale);
+            cx.notify();
         }
         match *p {
             // A block's menu opens on the press (BlockDragArea), a chip's
@@ -1024,6 +1235,7 @@ impl StitchCanvas {
             }
             _ => {}
         }
+        let mut flushed = None;
         match *p {
             Pointer::Down {
                 at,
@@ -1092,6 +1304,9 @@ impl StitchCanvas {
                 count,
                 button: MouseButton::Left,
             } => {
+                if inside && self.press_row_control(at, count, window, cx) {
+                    return;
+                }
                 if let Some(leaf) = inside.then(|| self.pick_expand(at)).flatten() {
                     // The typed text, as the field holds it when it lets go.
                     let text = match &self.typing {
@@ -1111,6 +1326,14 @@ impl StitchCanvas {
                     return;
                 }
                 // A press anywhere else finishes typing, as losing focus does.
+                if let Some(Typing {
+                    target: Writes::Leaf(leaf),
+                    field,
+                    ..
+                }) = &self.typing
+                {
+                    flushed = leaf.commit(&field.display());
+                }
                 self.commit(cx);
             }
             Pointer::Move { at, .. } if self.typing.as_ref().is_some_and(|t| t.field.selecting) => {
@@ -1143,7 +1366,10 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } => {
-                if let Some(source) = self.pick_value(at) {
+                if let Some(mut source) = self.pick_value(at) {
+                    if let Some(ValueEdit::ValueEdited { location, text }) = flushed {
+                        source.carry_edit(&location, &text);
+                    }
                     self.held_value = Some(HeldValue {
                         source,
                         world: self.world(at),
@@ -1197,14 +1423,22 @@ impl StitchCanvas {
                 ..
             } if self.held_value.is_some() => {
                 self.held_value = None;
-                if let Some(d) = self.value_drag.take() {
+                if let Some(mut d) = self.value_drag.take() {
                     let (x, y) = self.world(at);
                     let inside = (0.0..self.view.width).contains(&at.0)
                         && (0.0..self.view.height).contains(&at.1);
                     let slots = self.value_slots(&d);
-                    let edit = d.end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
+                    d.move_to(&slots, x, y, inside);
+                    let edit = d.clone().end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
                     self.value_items.clear();
                     if let Some(edit) = edit {
+                        if inside {
+                            d.settle();
+                            self.value_drag = Some(d);
+                            self.refresh_value();
+                            self.value_drag = None;
+                            self.arm_settle(cx);
+                        }
                         cx.emit(CanvasEvent::Value(edit));
                     }
                     cx.notify();
@@ -1257,12 +1491,24 @@ impl StitchCanvas {
                 ..
             } => {
                 self.held = None;
-                if let Some(d) = self.drag.take() {
+                if let Some(mut d) = self.drag.take() {
                     let (x, y) = self.world(at);
                     let inside = (0.0..self.view.width).contains(&at.0)
                         && (0.0..self.view.height).contains(&at.1);
-                    let edit = d.end(x, y, inside);
-                    self.frame = None;
+                    let edit = d.clone().end(x, y, inside);
+                    if inside {
+                        d.move_to(x, y);
+                        if let Some(snap) = d.snap.as_ref().filter(|snap| !snap.target.is_empty()) {
+                            d.d = (snap.x - d.origin.0, snap.y - d.origin.1);
+                        } else {
+                            d.snap = None;
+                        }
+                        self.settled_block = Some(d);
+                        self.refresh_frame();
+                        self.arm_settle(cx);
+                    } else {
+                        self.frame = None;
+                    }
                     cx.emit(CanvasEvent::Edit(edit));
                     cx.notify();
                 }
@@ -1308,6 +1554,7 @@ impl StitchCanvas {
         self.drag
             .as_ref()
             .or_else(|| self.palette.as_ref()?.block.as_ref())
+            .or(self.settled_block.as_ref())
     }
 
     /// The rows and operators it lays blocks out with.
@@ -1343,6 +1590,20 @@ impl StitchCanvas {
         (0.0..self.view.width).contains(&at.0) && (0.0..self.view.height).contains(&at.1)
     }
 
+    /// Adds a palette entry near the top-left of the current viewport.
+    pub fn palette_activate(&mut self, spec: &Value, id: &str, cx: &mut Context<Self>) {
+        self.commit(cx);
+        let Some(entry) = Entry::of(spec, id) else {
+            return;
+        };
+        let (x, y) = self.world((80.0, 80.0));
+        cx.emit(CanvasEvent::Palette(entry.add_at(
+            x - WORLD_PAD,
+            y - WORLD_PAD,
+            &self.doc.variables,
+        )));
+    }
+
     /// `PaletteDragController.begin`: a palette entry held `offset` from its
     /// ghost's top left. False when the spec drops nothing.
     pub fn palette_begin(
@@ -1353,6 +1614,10 @@ impl StitchCanvas {
         cx: &mut Context<Self>,
     ) -> bool {
         self.commit(cx);
+        if self.settle_timeout.is_some() {
+            self.clear_settle();
+            self.motion = Motion::new(self.duration_scale);
+        }
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -1410,8 +1675,14 @@ impl StitchCanvas {
         };
         let inside = self.contains(at);
         let (x, y) = self.world(at);
-        let edit = d.end(x, y, inside, &self.doc.variables);
-        self.frame = None;
+        let edit = d.clone().end(x, y, inside, &self.doc.variables);
+        if matches!(edit, Some(PaletteEdit::InsertInstruction { .. })) {
+            self.settled_block = d.block;
+            self.refresh_frame();
+            self.arm_settle(cx);
+        } else {
+            self.frame = None;
+        }
         self.lay_out();
         if let Some(edit) = edit {
             cx.emit(CanvasEvent::Palette(edit));
@@ -1491,7 +1762,10 @@ impl StitchCanvas {
         let frame = d.frame_with(&layout, &board, &shown, &mut |id, t| {
             shifts.value(id, t, 0.0, now)
         });
-        let frame = frame.ok()?;
+        let mut frame = frame.ok()?;
+        if self.settled_block.is_some() {
+            frame.preview = None;
+        }
         let kit = self.kit.clone();
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
@@ -1609,7 +1883,7 @@ impl StitchCanvas {
             n.x - b < vx1 && n.x + n.w + b > vx0 && n.y - b < vy1 && n.y + n.h + b > vy0
         };
         let floating = |s: &&Strand| matches!(s.node.kind, Kind::Floating { .. });
-        if self.value_drag.is_some() {
+        if !self.value_items.is_empty() {
             items.extend(transform(&self.value_items, k, -x0, -y0));
         } else if let Some((_, drawn)) = &self.frame {
             items.extend(transform(drawn, k, -x0, -y0));
@@ -1621,7 +1895,7 @@ impl StitchCanvas {
             }
         }
         items.extend(transform(&self.card_items, k, -x0, -y0));
-        if self.value_drag.is_none() {
+        if self.value_items.is_empty() {
             for s in self.strands.iter().filter(floating) {
                 if shown(&s.node) {
                     items.extend(transform(&s.items, k, -x0, -y0));
@@ -1689,7 +1963,11 @@ impl Render for StitchCanvas {
         let (entity, focus) = (cx.entity(), self.focus.clone());
         let typing = self.typing.is_some();
         let origin = self.window_origin.clone();
-        let menu = self.menu.as_ref().map(|m| m.entity.clone());
+        let menu = self
+            .menu
+            .as_ref()
+            .map(|m| m.entity.clone())
+            .or_else(|| self.choice_menu.as_ref().map(|(entity, _)| entity.clone()));
         self.sync_collections(window, cx);
         div()
             .relative()
@@ -1773,6 +2051,7 @@ impl StitchCanvas {
         let text = t.field.display();
         let (size, inset, wrap) = match t.target {
             Writes::Leaf(_) => (BOX_TEXT, BOX_INSET, None),
+            Writes::Instruction { .. } => return None,
             Writes::Comment { .. } => (NOTE_TEXT, NOTE_INSET, Some(NOTE_WRAP)),
         };
         let breaks = wrap.map_or_else(Vec::new, |w| {
@@ -1853,6 +2132,7 @@ impl StitchCanvas {
         let focused = self.focus.is_focused(window);
         let clip = match t.target {
             Writes::Leaf(_) => (x + 1.0, y + 1.0, w - 25.0, h - 2.0),
+            Writes::Instruction { .. } => (x, y, w, h),
             Writes::Comment { .. } => (x, y, w, h),
         };
         let view = |(a, b): (f64, f64)| (a * k - self.view.content_x, b * k - self.view.content_y);
