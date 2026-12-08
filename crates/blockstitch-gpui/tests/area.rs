@@ -44,6 +44,9 @@ struct State {
     end: usize,
     text: String,
     focus: bool,
+    /// A text box's Flickable `contentY`.
+    #[serde(default)]
+    scroll: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +256,16 @@ fn text_areas_edit_as_qt_edits(cx: &mut TestAppContext) {
             });
         }
         let state = cx.update(|_, cx| view.read(cx).typing_state());
+        let scroll = cx.update(|_, cx| view.read(cx).box_scroll());
+        if s.state.focus
+            && let Some(want) = s.state.scroll
+            && scroll.is_none_or(|v| (v - want).abs() > 1e-6)
+        {
+            bad.push(format!(
+                "{} {:?} {:?}: scroll qt {want} gpui {scroll:?}",
+                g.target, g.at, g.keys
+            ));
+        }
         if s.state.focus {
             let theirs = (
                 s.state.cursor,
