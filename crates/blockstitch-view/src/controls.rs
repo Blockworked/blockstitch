@@ -214,6 +214,10 @@ pub struct Field {
     pub mono: bool,
     /// `font.pixelSize`, when not the 13 px default.
     pub font_size: Option<f64>,
+    /// `maximumLength`, when it has one.
+    pub max_length: Option<usize>,
+    /// A Basic TextArea on a field box (4 px corners), wrapping its lines.
+    pub multiline: bool,
     #[serde(flatten)]
     pub state: State,
 }

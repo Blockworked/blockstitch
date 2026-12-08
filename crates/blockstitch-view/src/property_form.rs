@@ -143,6 +143,8 @@ pub struct FormLook {
     pub states: HashMap<usize, State>,
     /// Controls the host draws itself (a live text field), by index.
     pub bare: HashSet<usize>,
+    /// Leave every control out.
+    pub all_bare: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1048,7 +1050,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         } else {
                             js_string(value)
                         };
-                        self.widget(field_ctl(text), 30.0, t(What::Text))
+                        let mut ctl = field_ctl(text);
+                        if let Widget::Control(Control::Field(f)) = &mut ctl {
+                            f.max_length =
+                                as_f64(field.get("max_len")).map(|m| m.max(0.0) as usize);
+                        }
+                        self.widget(ctl, 30.0, t(What::Text))
                     }
                 }
             };
@@ -1269,28 +1276,10 @@ fn paint_leaf(node: &Node, (x, y, w, h): Rect, p: &Painter, look: &FormLook, out
                     Control::Check(c) => c.state = st,
                 }
             }
-            let bare = look.bare.contains(&index);
+            let bare = look.all_bare || look.bare.contains(&index);
             match &widget {
-                Widget::Control(c) => {
-                    if !bare {
-                        p.paint_control(c, x, y, w, h, &mut out.items);
-                    } else if let Control::Field(f) = c {
-                        // The live field draws its text; the box stays.
-                        let mut items = vec![];
-                        p.paint_control(
-                            &Control::Field(Field {
-                                text: String::new(),
-                                ..f.clone()
-                            }),
-                            x,
-                            y,
-                            w,
-                            h,
-                            &mut items,
-                        );
-                        out.items.extend(items);
-                    }
-                }
+                _ if bare => {}
+                Widget::Control(c) => p.paint_control(c, x, y, w, h, &mut out.items),
                 Widget::Area(text) => {
                     out.items.push(Item::Rect {
                         x,
@@ -1303,7 +1292,7 @@ fn paint_leaf(node: &Node, (x, y, w, h): Rect, p: &Painter, look: &FormLook, out
                         border_width: 1.0,
                         opacity: 1.0,
                     });
-                    if !text.is_empty() && !bare {
+                    if !text.is_empty() {
                         out.items.push(Item::Text(Text {
                             x,
                             y,

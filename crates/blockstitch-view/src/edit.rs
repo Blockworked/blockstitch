@@ -56,6 +56,8 @@ pub struct LineEdit {
     undo_state: usize,
     separator: bool,
     pub read_only: bool,
+    /// `maximumLength` in UTF-16 units: typing past it is cut off.
+    pub max_length: Option<usize>,
 }
 
 /// QTextEngine's word separators, which Ctrl+arrows stop at.
@@ -373,7 +375,10 @@ impl LineEdit {
         if self.separate_selection() {
             self.remove_selected();
         }
-        let units: Vec<u16> = s.encode_utf16().collect();
+        let mut units: Vec<u16> = s.encode_utf16().collect();
+        if let Some(m) = self.max_length {
+            units.truncate(m.saturating_sub(self.text.len()));
+        }
         self.internal_insert(&units);
     }
 

@@ -42,7 +42,8 @@ rasterizing and text, not layout.
 | `definition-gestures/`, `definition-gestures.sh`, `fixtures/definition-gestures/` | G4: 95 clicks and keystrokes through Make a Block and its popups (pieces, branches, shapes, appearance, inputs, details); `blockstitch-gpui`'s `tests/definition.rs` replays them on `StitchDefinition` and must reach the same state after each |
 | `definition-gpui.sh` | G4: `blockstitch-gpui`'s Make a Block (`bin/definition`) screenshotted against `Definition.qml` with each popup open |
 | `property-paint/`, `property-paint.sh`, `fixtures/property-paint/` | G4: `PropertyForm` over two schemas (`fields.json`: every field type, conditions, groups, nesting, enums, lists) in 12 states; `tests/property_paint.rs` must paint the same list, layouts included |
-| `property-gestures/`, `property-gestures.sh`, `fixtures/property-gestures/` | G4: 62 typings, toggles, picks, slides, clicks and headings through `PropertyForm`, with the record each reports (a focused field commits again when it loses focus) and the rows and texts after; `tests/property_gestures.rs` must match |
+| `property-gestures/`, `property-gestures.sh`, `fixtures/property-gestures/` | G4: 62 typings, toggles, picks, slides, clicks and headings through `PropertyForm`, with the record each reports (a focused field commits again when it loses focus) and the rows and texts after; `tests/property_gestures.rs` must match, and `blockstitch-gpui`'s `tests/property_form.rs` replays them as pointer and key events |
+| `property-gpui.sh` | G4: `blockstitch-gpui`'s property form (`bin/property`) screenshotted against `Property.qml` in property-paint states |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:
