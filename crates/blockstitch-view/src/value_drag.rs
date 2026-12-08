@@ -362,6 +362,64 @@ pub fn pick_leaf(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> 
     top.flatten()
 }
 
+/// The text a click at `(x, y)` opens in the bigger editor
+/// (`ValueChip.openTextEditor`): a typed text slot's expand button, a text
+/// box's, or a multi-line summary.
+pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> {
+    let ids = paths(cx, board.strands);
+    let mut top: Option<Option<LeafAt>> = None;
+    let inside =
+        |(bx, by, bw, bh): (f64, f64, f64, f64)| x >= bx && y >= by && x < bx + bw && y < by + bh;
+    for n in board.nodes {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let over = inside((nx, ny, node.w, node.h));
+            let (text, button) = match &node.kind {
+                Kind::Block { surface, .. } if crate::drag::hit_test(surface, x - nx, y - ny) => {
+                    top = Some(None);
+                    return;
+                }
+                Kind::Leaf {
+                    text, expand: true, ..
+                } => (
+                    text,
+                    Some((
+                        nx + node.w - 24.0,
+                        ny + crate::layout::centred(node.h, 21.0).round(),
+                    )),
+                ),
+                Kind::BoxLeaf { text, .. } => (text, Some((nx + node.w - 24.0, ny + 3.0))),
+                Kind::Summary { text } => (text, None),
+                k if over && takes_press(k) => {
+                    top = Some(None);
+                    return;
+                }
+                _ => return,
+            };
+            let hit = match button {
+                Some((bx, by)) => inside((bx, by, 21.0, 21.0)),
+                None => over,
+            };
+            if hit {
+                top = Some(at.and_then(|at| {
+                    Some(LeafAt {
+                        location: location(&ids, &at)?,
+                        at,
+                        text: text.clone(),
+                        x: nx,
+                        y: ny,
+                        w: node.w,
+                        h: node.h,
+                        multiline: true,
+                    })
+                }));
+            } else if over {
+                top = Some(None);
+            }
+        });
+    }
+    top.flatten()
+}
+
 fn gap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> f64 {
     let dx = (b.0 - (a.0 + a.2)).max(a.0 - (b.0 + b.2)).max(0.0);
     let dy = (b.1 - (a.1 + a.3)).max(a.1 - (b.1 + b.3)).max(0.0);

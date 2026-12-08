@@ -1,0 +1,14 @@
+{
+ "at": [-400, -250],
+ "summary": "dog\nbark\nwoof",
+ "gestures": [
+  [ { "click": "leaf" }, { "click": "expand" }, { "type": "!" }, { "click": "done" } ],
+  [ { "click": "leaf" }, { "key": "End" }, { "type": "x" }, { "key": "ShiftReturn" }, { "type": "y" }, { "key": "CtrlReturn" } ],
+  [ { "click": "leaf" }, { "key": "End" }, { "type": "x" }, { "click": "expand" }, { "click": "cancel" } ],
+  [ { "click": "box" }, { "key": "Escape" } ],
+  [ { "click": "box" }, { "type": "z" }, { "click": "done" } ],
+  [ { "click": "summary" }, { "click": "cancel" } ],
+  [ { "click": "summary" }, { "type": "!" }, { "key": "CtrlReturn" } ],
+  [ { "click": "summary" }, { "click": "outside" } ]
+ ]
+}

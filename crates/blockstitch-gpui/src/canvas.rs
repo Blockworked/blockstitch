@@ -12,6 +12,7 @@ use std::time::Instant;
 use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
+use blockstitch_view::dialogs::{Dialog, Signal};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::drag::{Editing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
@@ -36,6 +37,7 @@ use serde_json::Value;
 
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
+use crate::dialog::{DialogEvent, StitchDialog};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 
@@ -100,6 +102,10 @@ struct Typing {
     rect: Option<(f64, f64, f64, f64)>,
     /// Up and Down's remembered x, in a text box or a comment.
     area: Area,
+    /// A text slot, which shows the expand button and takes Shift+Enter.
+    expand: bool,
+    /// How far a text box's Flickable is scrolled (`contentY`).
+    scroll: f64,
 }
 
 /// A box in view or world pixels.
@@ -179,6 +185,8 @@ pub struct StitchCanvas {
     /// The pointer is over a field it can type into.
     over_leaf: bool,
     typing: Option<Typing>,
+    /// The bigger text editor (`TextEditorDialog`), open on a slot.
+    text_editor: Option<(Entity<StitchDialog>, Subscription)>,
     /// What the menus offer, and which blocks have a comment.
     menu_setup: MenuSetup,
     commented: HashSet<String>,
@@ -277,6 +285,7 @@ impl StitchCanvas {
             _collection_events: vec![],
             over_leaf: false,
             typing: None,
+            text_editor: None,
             menu_setup: MenuSetup::default(),
             commented: HashSet::new(),
             menu: None,
@@ -516,12 +525,14 @@ impl StitchCanvas {
             && let Writes::Leaf(_) = t.target
         {
             t.rect = None;
+            t.expand = false;
             for s in &strands {
                 s.node.walk(0.0, 0.0, &mut |n, x, y| {
                     if let Kind::Leaf { focused: true, .. } | Kind::BoxLeaf { focused: true, .. } =
                         n.kind
                     {
                         t.rect = Some((x, y, n.w, n.h));
+                        t.expand = matches!(n.kind, Kind::Leaf { expand: true, .. });
                     }
                 });
             }
@@ -645,6 +656,59 @@ impl StitchCanvas {
         value_drag::pick_leaf(&self.layout(), &board, x, y)
     }
 
+    fn pick_expand(&self, at: (f64, f64)) -> Option<LeafAt> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        value_drag::pick_expand(&self.layout(), &board, x, y)
+    }
+
+    /// Opens `text` in the bigger editor over the canvas; Done edits `leaf`.
+    pub fn open_text_editor(
+        &mut self,
+        leaf: LeafAt,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let kit = self.kit.clone();
+        let size = (self.view.width, self.view.height);
+        let dialog =
+            cx.new(|cx| StitchDialog::new(kit, Dialog::text(&text, false, false), size, cx));
+        let sub = cx.subscribe_in(
+            &dialog,
+            window,
+            move |this: &mut Self, _, ev: &DialogEvent, window, cx| {
+                let DialogEvent::Signal(s) = ev;
+                match s {
+                    Signal::TextAccepted(text) => {
+                        if let Some(edit) = leaf.commit(text) {
+                            cx.emit(CanvasEvent::Value(edit));
+                        }
+                    }
+                    Signal::Accepted | Signal::Rejected => {
+                        this.text_editor = None;
+                        window.focus(&this.focus, cx);
+                        cx.notify();
+                    }
+                    _ => {}
+                }
+            },
+        );
+        self.text_editor = Some((dialog, sub));
+        cx.notify();
+    }
+
+    /// The open text editor, if any.
+    pub fn text_editor(&self) -> Option<Entity<StitchDialog>> {
+        self.text_editor.as_ref().map(|e| e.0.clone())
+    }
+
     /// The text position nearest view point `at` in the field being typed into.
     fn leaf_position(&self, at: (f64, f64), window: &mut Window) -> usize {
         if let Some((lines, origin, size)) = self.area_lines() {
@@ -699,7 +763,37 @@ impl StitchCanvas {
             t.field.shown = Some(Instant::now());
         }
         self.lay_out();
+        self.follow_cursor();
         cx.notify();
+    }
+
+    /// Scrolls a text box to keep the cursor's line in view, as BoxLeaf's
+    /// `onCursorRectangleChanged` moves its Flickable.
+    fn follow_cursor(&mut self) {
+        let line = self
+            .area_lines()
+            .zip(self.typing.as_ref())
+            .map(|((l, _, _), t)| l.line_of(t.field.caret()));
+        let lh = self.kit.painter().line(BOX_TEXT, NORMAL);
+        let Some(t) = &mut self.typing else { return };
+        let (Some(line), Writes::Leaf(_), Some((_, _, _, h))) = (line, &t.target, t.rect) else {
+            return;
+        };
+        let top = line as f64 * lh;
+        let view = h - 2.0;
+        if top < t.scroll {
+            t.scroll = top;
+        } else if top + lh + 12.0 > t.scroll + view {
+            t.scroll = top + lh + 12.0 - view;
+        }
+    }
+
+    /// How far the text box being typed into is scrolled.
+    pub fn box_scroll(&self) -> Option<f64> {
+        let t = self.typing.as_ref()?;
+        matches!(t.target, Writes::Leaf(_))
+            .then_some(t.scroll)
+            .filter(|_| t.multiline())
     }
 
     /// A press on a field: focus it, then place the caret or select.
@@ -731,6 +825,8 @@ impl StitchCanvas {
                 target,
                 rect: None,
                 area: Area::default(),
+                expand: false,
+                scroll: 0.0,
             });
             self.hovered = None;
             self.hovered_chip = None;
@@ -752,7 +848,7 @@ impl StitchCanvas {
         self.typed(cx);
     }
 
-    fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.typing.as_ref().is_some_and(Typing::multiline) {
             if self.area_key(ev, cx) {
                 cx.stop_propagation();
@@ -760,7 +856,19 @@ impl StitchCanvas {
             return;
         }
         let Some(t) = &mut self.typing else { return };
-        if ev.keystroke.key == "enter" && t.field.preedit.is_none() {
+        if ev.keystroke.key == "enter"
+            && ev.keystroke.modifiers.shift
+            && t.expand
+            && t.field.preedit.is_none()
+            && let Writes::Leaf(leaf) = &t.target
+        {
+            // Shift+Enter starts a second line, in the bigger editor.
+            let leaf = leaf.clone();
+            let mut lines = t.field.edit.clone();
+            lines.insert("\n");
+            self.commit(cx);
+            self.open_text_editor(leaf, lines.text(), window, cx);
+        } else if ev.keystroke.key == "enter" && t.field.preedit.is_none() {
             self.commit(cx);
         } else if t.field.key(ev, cx) {
             self.typed(cx);
@@ -859,6 +967,10 @@ impl StitchCanvas {
 
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        // The text editor is modal.
+        if self.text_editor.is_some() {
+            return;
+        }
         // A press on the canvas takes the keyboard from a card's field.
         if let Pointer::Down { inside: true, .. } = p
             && !self.focus.is_focused(window)
@@ -967,6 +1079,20 @@ impl StitchCanvas {
                 count,
                 button: MouseButton::Left,
             } => {
+                if let Some(leaf) = inside.then(|| self.pick_expand(at)).flatten() {
+                    // The typed text, as the field holds it when it lets go.
+                    let text = match &self.typing {
+                        Some(Typing {
+                            target: Writes::Leaf(l),
+                            field,
+                            ..
+                        }) if l.at == leaf.at => field.edit.text(),
+                        _ => leaf.text.clone(),
+                    };
+                    self.commit(cx);
+                    self.open_text_editor(leaf, text, window, cx);
+                    return;
+                }
                 if let Some(leaf) = inside.then(|| self.pick_leaf(at)).flatten() {
                     self.press_leaf(Writes::Leaf(leaf), at, count, window, cx);
                     return;
@@ -1614,6 +1740,14 @@ impl Render for StitchCanvas {
             )
             .children(self.collections.clone())
             .children(menu)
+            .children(self.text_editor.as_ref().map(|e| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .child(e.0.clone())
+            }))
     }
 }
 
@@ -1631,7 +1765,16 @@ impl StitchCanvas {
         let breaks = wrap.map_or_else(Vec::new, |w| {
             self.kit.painter().measure.wrap(&text, size, NORMAL, w)
         });
-        Some((Lines::new(&text, &breaks), (x + inset.0, y + inset.1), size))
+        let scroll = if matches!(t.target, Writes::Leaf(_)) {
+            t.scroll
+        } else {
+            0.0
+        };
+        Some((
+            Lines::new(&text, &breaks),
+            (x + inset.0, y + inset.1 - scroll),
+            size,
+        ))
     }
 
     /// A key in a text box or a comment. False if it isn't one they take.

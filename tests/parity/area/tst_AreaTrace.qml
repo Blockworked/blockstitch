@@ -87,6 +87,8 @@ Item {
                 wait(20);
                 const state = { cursor: area.cursorPosition, start: area.selectionStart, end: area.selectionEnd,
                     text: area.text, focus: area.activeFocus };
+                // A text box's Flickable follows the cursor.
+                if (g.target !== "comment") state.scroll = area.parent.parent.contentY;
                 if (g.away) {
                     mouseClick(root, 450, 540, Qt.LeftButton);
                     wait(20);

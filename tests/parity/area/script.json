@@ -586,6 +586,77 @@
    ],
    "keys": [],
    "away": true
+  },
+  {
+   "target": "box",
+   "at": [
+    30,
+    8
+   ],
+   "keys": [
+    "CtrlEnd",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "t:x"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    30,
+    8
+   ],
+   "keys": [
+    "CtrlEnd",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "CtrlHome"
+   ],
+   "away": false
+  },
+  {
+   "target": "box",
+   "at": [
+    30,
+    8
+   ],
+   "keys": [
+    "CtrlEnd",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Up",
+    "Up",
+    "Up",
+    "Up"
+   ],
+   "away": false
   }
  ]
 }

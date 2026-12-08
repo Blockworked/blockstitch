@@ -96,8 +96,11 @@ pub enum Kind {
     Keycap,
     /// A value slot the host fills from a picker.
     Pick,
-    /// The first line of a multi-line text, with a "+N lines" badge.
-    Summary,
+    /// The first line of a multi-line text, with a "+N lines" badge; a
+    /// click opens the whole text in the bigger editor.
+    Summary {
+        text: String,
+    },
     Badge,
     /// Every line of a multi-line text, typed in place.
     BoxLeaf {
@@ -1780,7 +1783,7 @@ impl Context<'_> {
             let (w, h) = (inner.w + 16.0, 27.0);
             inner.x = centred(w, inner.w);
             inner.y = centred(h, inner.h);
-            return Ok(Node::new(Kind::Summary, w, h).with(vec![inner]));
+            return Ok(Node::new(Kind::Summary { text }, w, h).with(vec![inner]));
         }
         let here = self.here();
         let editing = self

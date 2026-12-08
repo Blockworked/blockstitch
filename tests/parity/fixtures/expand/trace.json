@@ -1,0 +1,294 @@
+[
+ {
+  "actions": [
+   {
+    "click": "leaf",
+    "at": [
+     134,
+     155
+    ]
+   },
+   {
+    "click": "expand",
+    "at": [
+     158,
+     155
+    ]
+   },
+   {
+    "type": "!"
+   },
+   {
+    "click": "done",
+    "at": [
+     653,
+     391
+    ]
+   }
+  ],
+  "opened": "cat",
+  "open": false,
+  "log": [
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 2
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "cat!"
+   }
+  ]
+ },
+ {
+  "actions": [
+   {
+    "click": "leaf",
+    "at": [
+     134,
+     155
+    ]
+   },
+   {
+    "key": "End"
+   },
+   {
+    "type": "x"
+   },
+   {
+    "key": "ShiftReturn"
+   },
+   {
+    "type": "y"
+   },
+   {
+    "key": "CtrlReturn"
+   }
+  ],
+  "opened": "catx\n",
+  "open": false,
+  "log": [
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 2
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "catx"
+   },
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 2
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "catx\ny"
+   }
+  ]
+ },
+ {
+  "actions": [
+   {
+    "click": "leaf",
+    "at": [
+     134,
+     155
+    ]
+   },
+   {
+    "key": "End"
+   },
+   {
+    "type": "x"
+   },
+   {
+    "click": "expand",
+    "at": [
+     165,
+     155
+    ]
+   },
+   {
+    "click": "cancel",
+    "at": [
+     720,
+     391
+    ]
+   }
+  ],
+  "opened": "catx",
+  "open": false,
+  "log": [
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 2
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "catx"
+   }
+  ]
+ },
+ {
+  "actions": [
+   {
+    "click": "box",
+    "at": [
+     389,
+     290
+    ]
+   },
+   {
+    "key": "Escape"
+   }
+  ],
+  "opened": "a\nb",
+  "open": false,
+  "log": []
+ },
+ {
+  "actions": [
+   {
+    "click": "box",
+    "at": [
+     389,
+     290
+    ]
+   },
+   {
+    "type": "z"
+   },
+   {
+    "click": "done",
+    "at": [
+     653,
+     391
+    ]
+   }
+  ],
+  "opened": "a\nb",
+  "open": false,
+  "log": [
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 4
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "a\nbz"
+   }
+  ]
+ },
+ {
+  "actions": [
+   {
+    "click": "summary",
+    "at": [
+     160,
+     205
+    ]
+   },
+   {
+    "click": "cancel",
+    "at": [
+     720,
+     391
+    ]
+   }
+  ],
+  "opened": "dog\nbark\nwoof",
+  "open": false,
+  "log": []
+ },
+ {
+  "actions": [
+   {
+    "click": "summary",
+    "at": [
+     160,
+     205
+    ]
+   },
+   {
+    "type": "!"
+   },
+   {
+    "key": "CtrlReturn"
+   }
+  ],
+  "opened": "dog\nbark\nwoof",
+  "open": false,
+  "log": [
+   {
+    "kind": "valueEdited",
+    "location": {
+     "kind": "Field",
+     "strand_id": "a",
+     "index": [
+      {
+       "index": 3
+      }
+     ],
+     "field_id": "CallArg:0",
+     "path": []
+    },
+    "text": "dog\nbark\nwoof!"
+   }
+  ]
+ },
+ {
+  "actions": [
+   {
+    "click": "summary",
+    "at": [
+     160,
+     205
+    ]
+   },
+   {
+    "click": "outside",
+    "at": [
+     5,
+     5
+    ]
+   }
+  ],
+  "opened": "dog\nbark\nwoof",
+  "open": false,
+  "log": []
+ }
+]
