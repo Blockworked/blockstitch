@@ -129,6 +129,11 @@ Item {
 }
 ```
 
+The same host on the experimental GPUI frontend is
+`crates/blockstitch-gpui/examples/toy_host/`: `host.rs` maps each
+`CanvasEvent` onto `EditCommand` or a `BlockGraph` edit and sends
+`to_frontend` back through `StitchCanvas::set_document`.
+
 The palette groups blocks by category. Give it `sections` to order them
 within one: `[{category, title, action, items}]`, where `items` names
 instruction types and ops plus `@variables`, `@lists` or `@dicts`, and

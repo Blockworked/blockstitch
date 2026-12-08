@@ -643,8 +643,21 @@ impl StitchCanvas {
         ((x + self.view.content_x) / k, (y + self.view.content_y) / k)
     }
 
+    /// The block a press at `at` (view pixels) would pick up.
+    pub fn pick_block(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Picked> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        board.pick(&self.layout(), x, y)
+    }
+
     /// The one-line field a click at `at` lands in.
-    fn pick_leaf(&self, at: (f64, f64)) -> Option<LeafAt> {
+    pub fn pick_leaf(&self, at: (f64, f64)) -> Option<LeafAt> {
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
