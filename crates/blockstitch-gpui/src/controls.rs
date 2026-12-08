@@ -42,9 +42,18 @@ fn font(weight: u16) -> Font {
 }
 
 pub(crate) fn run(len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
+    run_in(false, len, weight, color)
+}
+
+/// A run in the monospace family with `mono`.
+pub(crate) fn run_in(mono: bool, len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
+    let mut font = font(weight);
+    if mono {
+        font.family = "monospace".into();
+    }
     TextRun {
         len,
-        font: font(weight),
+        font,
         color,
         background_color: None,
         underline: None,
@@ -348,6 +357,7 @@ impl StitchControl {
             Control::Field(f) => {
                 let mut edit = LineEdit::new(&f.text);
                 edit.max_length = f.max_length;
+                edit.read_only = f.read_only;
                 Some(FieldState {
                     edit,
                     ..FieldState::default()
@@ -414,6 +424,14 @@ impl StitchControl {
             if let Control::Field(c) = &mut self.control {
                 c.text = text.into();
             }
+            cx.notify();
+        }
+    }
+
+    /// Puts a field's cursor at its start.
+    pub fn home(&mut self, cx: &mut Context<Self>) {
+        if let Some(f) = &mut self.field {
+            f.edit.move_cursor(0, false);
             cx.notify();
         }
     }
@@ -556,25 +574,52 @@ impl StitchControl {
         }
     }
 
+    /// A TextArea's padding: its sides, then top and bottom.
+    fn area_pad(&self) -> (f64, f64) {
+        let p = self.spec().and_then(|f| f.padding).unwrap_or(6.0);
+        (p + 4.0, p)
+    }
+
+    fn mono(&self) -> bool {
+        self.spec().is_some_and(|f| f.mono)
+    }
+
     /// A multi-line field's visual lines at its width (TextArea padding off).
     fn lines(&self) -> Option<Lines> {
         let f = self.field.as_ref().filter(|_| self.multiline())?;
         let (size, weight) = self.text_font();
         let text = f.display();
-        let w = self.box_size().0 - 20.0;
-        let breaks = self.kit.painter().measure.wrap(&text, size, weight, w);
+        let w = self.box_size().0 - 2.0 * self.area_pad().0;
+        let breaks = if self.spec().is_some_and(|f| f.no_wrap) {
+            text.char_indices()
+                .filter(|(_, c)| *c == '\n')
+                .map(|(i, _)| text[..i].encode_utf16().count() + 1)
+                .collect()
+        } else {
+            self.kit.painter().measure.wrap(&text, size, weight, w)
+        };
         Some(Lines::new(&text, &breaks))
+    }
+
+    /// One line's height in the field's family.
+    fn line_of(&self, size: f64, weight: u16) -> f64 {
+        self.kit
+            .painter()
+            .font_in(self.mono(), size, weight)
+            .height
+            .ceil()
     }
 
     /// The position nearest a point in a multi-line field.
     fn area_position(&self, (x, y): (f64, f64)) -> Option<usize> {
         let lines = self.lines()?;
         let (size, weight) = self.text_font();
-        let line_h = self.kit.painter().line(size, weight);
-        let line = ((y - 6.0) / line_h).floor().max(0.0) as usize;
+        let line_h = self.line_of(size, weight);
+        let (px_, py) = self.area_pad();
+        let line = ((y - py) / line_h).floor().max(0.0) as usize;
         let painter = self.kit.painter();
         let width = |s: &str| painter.measure.advance(s, size, weight);
-        Some(lines.at_x(line.min(lines.count() - 1), x - 10.0, &width))
+        Some(lines.at_x(line.min(lines.count() - 1), x - px_, &width))
     }
 
     /// The UTF-16 position nearest `x` (in control coordinates) in a field.
@@ -817,6 +862,10 @@ impl StitchControl {
                 "end" => Some(AreaKey::Line(Key::End)),
                 "left" if mac && m.platform => Some(AreaKey::Line(Key::Home)),
                 "right" if mac && m.platform => Some(AreaKey::Line(Key::End)),
+                "enter" if cmd && self.spec().is_some_and(|f| f.ctrl_enter_accepts) => {
+                    cx.emit(ControlEvent::Accepted);
+                    return true;
+                }
                 "enter" => Some(AreaKey::Newline),
                 // A TextArea leaves the page keys alone.
                 "pageup" | "pagedown" => return true,
@@ -953,7 +1002,7 @@ impl Render for StitchControl {
         let bare = self.bare.clone();
         let (text_size, weight) = self.text_font();
         let lines = self.lines();
-        if lines.is_some() {
+        if lines.is_some() && bare.is_none() {
             items.push(Item::Rect {
                 x: 0.0,
                 y: 0.0,
@@ -972,15 +1021,17 @@ impl Render for StitchControl {
         // A multi-line field's lines, selection and caret.
         let area = lines.and_then(|lines| {
             let f = self.field.as_ref()?;
-            let fm = kit.font(text_size, weight);
+            let mono = self.mono();
+            let fm = kit.painter().font_in(mono, text_size, weight);
             let blink_on = f
                 .shown
                 .is_none_or(|t| (t.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2));
             Some(AreaPaint {
                 size: text_size,
+                mono,
                 text: f.display(),
                 starts: (0..lines.count()).map(|i| lines.start(i)).collect(),
-                line_height: kit.painter().line(text_size, weight),
+                line_height: fm.height.ceil(),
                 ascent: fm.ascent,
                 selection: if f.preedit.is_some() {
                     0..0
@@ -988,11 +1039,13 @@ impl Render for StitchControl {
                     f.edit.selection()
                 },
                 preedit: f.preedit_range(),
-                caret: (focused && enabled(&self.control) && blink_on).then(|| f.caret()),
+                caret: (focused && enabled(&self.control) && !f.edit.read_only && blink_on)
+                    .then(|| f.caret()),
                 color: kit.c("text"),
                 selection_color: kit.c("accent"),
             })
         });
+        let pad = self.area_pad();
         let on = enabled(&self.control);
 
         // A field's own text is drawn here, with its selection and caret.
@@ -1013,6 +1066,7 @@ impl Render for StitchControl {
             let editable = on && !f.edit.read_only;
             let sel = f.edit.selection();
             Some(FieldPaint {
+                mono: self.spec().is_some_and(|f| f.mono),
                 size,
                 weight,
                 text,
@@ -1111,7 +1165,7 @@ impl Render for StitchControl {
                             f.paint(bounds.origin, window, cx);
                         }
                         if let Some(a) = &area {
-                            let at = bounds.origin + point(px(10.0), px(6.0));
+                            let at = bounds.origin + point(px(pad.0 as f32), px(pad.1 as f32));
                             window
                                 .with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
                                     a.paint(at, window, cx)

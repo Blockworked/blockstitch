@@ -12,7 +12,7 @@ use gpui::{
     TextRun, UnderlineStyle, Window, fill, point, px, size,
 };
 
-use crate::controls::run;
+use crate::controls::run_in;
 
 /// An input method's uncommitted text, shown at the cursor.
 pub(crate) struct Preedit {
@@ -173,6 +173,8 @@ impl FieldState {
 
 /// What a field draws over its paint list: selection, text, preedit, caret.
 pub(crate) struct FieldPaint {
+    /// In the monospace family.
+    pub(crate) mono: bool,
     /// The font size, in pixels.
     pub(crate) size: f64,
     pub(crate) weight: u16,
@@ -211,7 +213,8 @@ impl FieldPaint {
             .filter(|w| w[1] > w[0])
             .map(|w| {
                 let selected = w[0] >= sel.start && w[1] <= sel.end && sel.end > sel.start;
-                let mut r = run(
+                let mut r = run_in(
+                    self.mono,
                     w[1] - w[0],
                     self.weight,
                     if selected { gpui::white() } else { self.color },
@@ -269,6 +272,7 @@ impl FieldPaint {
 /// the preedit and the caret.
 pub(crate) struct AreaPaint {
     pub(crate) size: f64,
+    pub(crate) mono: bool,
     pub(crate) text: String,
     /// Where each visual line starts, in UTF-16 units of `text`.
     pub(crate) starts: Vec<usize>,
@@ -301,6 +305,7 @@ impl AreaPaint {
                 (a - start)..(b - start)
             };
             let paint = FieldPaint {
+                mono: self.mono,
                 size: self.size,
                 weight: NORMAL,
                 text: line,

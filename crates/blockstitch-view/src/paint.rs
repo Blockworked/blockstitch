@@ -62,7 +62,7 @@ impl Painter<'_> {
         self.font_in(false, size, weight)
     }
     /// The monospace family's metrics with `mono`.
-    pub(crate) fn font_in(&self, mono: bool, size: f64, weight: u16) -> FontMetrics {
+    pub fn font_in(&self, mono: bool, size: f64, weight: u16) -> FontMetrics {
         self.fonts
             .iter()
             .find(|f| f.mono == mono && f.size == size && f.weight == weight)
