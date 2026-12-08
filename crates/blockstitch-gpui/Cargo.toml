@@ -31,4 +31,6 @@ opt-level = 1
 opt-level = 3
 
 [dev-dependencies]
+# The toy host example and its test edit a real core document.
+blockstitch-core = { path = "../blockstitch-core" }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf", features = ["test-support"] }

@@ -12,3 +12,7 @@ and test from this folder: `cargo build`, `cargo test`.
 - `src/scene.rs`, `src/lib.rs`: paint a scene dumped from the QML canvas
   (see `tests/parity/`).
 - `spike <scene.json>`: a window that paints one dump, for pixel comparison.
+- `examples/toy_host/`: `docs/hosting.md`'s toy host on GPUI. A palette and
+  a canvas over a real `blockstitch-core` document; every canvas event becomes
+  a core edit, one undo step each (Ctrl+Z, Ctrl+Shift+Z). `cargo run --example
+  toy_host`. `tests/toy_host.rs` drives it with pointer and key events.
