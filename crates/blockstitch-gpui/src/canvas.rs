@@ -35,6 +35,7 @@ use gpui::{
 };
 use serde_json::Value;
 
+use crate::KeyPress;
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
 use crate::dialog::{DialogEvent, StitchDialog};
@@ -67,6 +68,8 @@ pub enum CanvasEvent {
     Value(ValueEdit),
     /// A row control changed the instruction in place.
     InstructionEdited(value_drag::InstructionAt),
+    /// A key field asks the host to start recording a shortcut.
+    KeyCaptureRequested(value_drag::Location),
     /// A right-click menu's row was chosen.
     Menu(Sent),
     /// A palette entry was dropped on the canvas.
@@ -94,6 +97,26 @@ struct Strand {
 struct Held {
     press: Press,
     at: (f64, f64),
+}
+
+struct PanPress {
+    start: (f64, f64),
+    content: (f64, f64),
+    moving: bool,
+}
+
+struct PaletteLanding {
+    id: u64,
+    accepted: bool,
+    strands: Vec<Value>,
+    floating: Vec<Floating>,
+    items: Vec<Item>,
+}
+
+impl PaletteLanding {
+    fn confirmed(&self, doc: &Document) -> bool {
+        self.accepted && (self.strands != doc.strands || self.floating != doc.floating)
+    }
 }
 
 /// A value field or a comment's text being typed into.
@@ -172,13 +195,16 @@ pub struct StitchCanvas {
     last_frame: Option<Instant>,
     hovered: Option<String>,
     held: Option<Held>,
+    pan_press: Option<PanPress>,
     drag: Option<BlockDrag>,
     /// The value chip under the pointer, outlined as QML hovers it.
     hovered_chip: Option<blockstitch_view::layout::ChipAt>,
     held_value: Option<HeldValue>,
+    key_press: Option<KeyPress>,
     value_drag: Option<ValueDrag>,
     /// A palette entry dragged over the canvas.
     palette: Option<PaletteDrag>,
+    palette_locked: bool,
     /// Comment cards as laid out, their paint, and their lines to blocks.
     cards: Vec<Card>,
     card_items: Vec<Item>,
@@ -211,6 +237,8 @@ pub struct StitchCanvas {
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
     settled_block: Option<BlockDrag>,
+    palette_landing: Option<PaletteLanding>,
+    next_landing_id: u64,
     settle_timeout: Option<Task<()>>,
     /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
     motion: Motion,
@@ -282,11 +310,14 @@ impl StitchCanvas {
             last_frame: None,
             hovered: None,
             held: None,
+            pan_press: None,
             drag: None,
             hovered_chip: None,
             held_value: None,
+            key_press: None,
             value_drag: None,
             palette: None,
+            palette_locked: false,
             cards: vec![],
             card_items: vec![],
             connector_items: vec![],
@@ -309,6 +340,8 @@ impl StitchCanvas {
             _blur: None,
             frame: None,
             settled_block: None,
+            palette_landing: None,
+            next_landing_id: 0,
             settle_timeout: None,
             motion: Motion::default(),
             duration_scale: 1.0,
@@ -320,7 +353,10 @@ impl StitchCanvas {
 
     /// The host's document after an edit (or anything else).
     pub fn set_document(&mut self, doc: Document) {
-        let confirms_drop = self.doc.strands != doc.strands || self.doc.floating != doc.floating;
+        let confirms_drop = match &self.palette_landing {
+            Some(landing) => landing.confirmed(&doc),
+            None => self.doc.strands != doc.strands || self.doc.floating != doc.floating,
+        };
         self.doc = doc;
         if self.settle_timeout.is_some() && !confirms_drop {
             self.lay_out();
@@ -329,7 +365,9 @@ impl StitchCanvas {
         self.clear_settle();
         self.drag = None;
         self.held = None;
+        self.pan_press = None;
         self.held_value = None;
+        self.key_press = None;
         self.value_drag = None;
         self.palette = None;
         self.comment_drag = None;
@@ -341,9 +379,17 @@ impl StitchCanvas {
         self.lay_out();
     }
 
+    /// Opens another document and cancels gestures and outstanding drops in this one.
+    pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
+        self.clear_settle();
+        self.set_document(doc);
+        cx.notify();
+    }
+
     fn clear_settle(&mut self) {
         self.settle_timeout = None;
         self.settled_block = None;
+        self.palette_landing = None;
         self.frame = None;
         self.value_items.clear();
     }
@@ -544,7 +590,7 @@ impl StitchCanvas {
             ..self.layout()
         };
         let mut strands = vec![];
-        let mut far = (0.0_f64, 0.0_f64);
+        let mut far = (WORLD_PAD, WORLD_PAD);
         for s in self.refs() {
             // A strand layout can't draw yet is left out rather than drawn wrong.
             let Ok(node) = layout.strand(s.id, s.x + WORLD_PAD, s.y + WORLD_PAD, s.blocks) else {
@@ -1013,6 +1059,7 @@ impl StitchCanvas {
             key,
             index,
             text,
+            ..
         } = choice.target
         {
             self.press_leaf(
@@ -1030,6 +1077,10 @@ impl StitchCanvas {
             return true;
         }
         self.commit(cx);
+        if let RowControl::KeyCapture(location) = choice.target {
+            self.key_press = Some(KeyPress::new(at, location));
+            return true;
+        }
         if let RowControl::RemoveComponent { mut at, component } = choice.target {
             component.set(&mut at.instruction, false);
             cx.emit(CanvasEvent::InstructionEdited(at));
@@ -1075,7 +1126,9 @@ impl StitchCanvas {
                             options[*index].set(&mut at.instruction, true);
                             CanvasEvent::InstructionEdited(at)
                         }
-                        RowControl::RemoveComponent { .. } | RowControl::TextField { .. } => {
+                        RowControl::RemoveComponent { .. }
+                        | RowControl::TextField { .. }
+                        | RowControl::KeyCapture(_) => {
                             return;
                         }
                         RowControl::Value(location) => CanvasEvent::Value(ValueEdit::ValueEdited {
@@ -1189,6 +1242,27 @@ impl StitchCanvas {
         // The text editor is modal.
         if self.text_editor.is_some() || self.choice_menu.is_some() {
             return;
+        }
+        match *p {
+            Pointer::Move { at, .. } if let Some(press) = &mut self.key_press => {
+                press.moved(at);
+                return;
+            }
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Left,
+            } if let Some(press) = self.key_press.take() => {
+                if let Some(location) = press.release(at, inside) {
+                    cx.emit(CanvasEvent::KeyCaptureRequested(location));
+                }
+                return;
+            }
+            Pointer::Down {
+                button: MouseButton::Left,
+                ..
+            } => self.key_press = None,
+            _ => {}
         }
         // A press on the canvas takes the keyboard from a card's field.
         if let Pointer::Down { inside: true, .. } = p
@@ -1381,6 +1455,32 @@ impl StitchCanvas {
                         press: Press { picked, x, y },
                         at,
                     });
+                } else {
+                    self.pan_press = Some(PanPress {
+                        start: at,
+                        content: (self.view.content_x, self.view.content_y),
+                        moving: false,
+                    });
+                }
+            }
+            Pointer::Move { at, .. } if let Some(pan) = &mut self.pan_press => {
+                let (dx, dy) = (at.0 - pan.start.0, at.1 - pan.start.1);
+                if pan.moving || dx.hypot(dy) >= 10.0 {
+                    if !pan.moving {
+                        pan.moving = true;
+                        pan.content = (self.view.content_x, self.view.content_y);
+                        self.scroll.stop();
+                        self.zoom.glide = None;
+                    }
+                    self.scroll.scroll_to(
+                        &mut self.view,
+                        pan.content.0 - dx,
+                        pan.content.1 - dy,
+                        false,
+                        0.0,
+                        0.0,
+                    );
+                    cx.notify();
                 }
             }
             Pointer::Move { at, inside } if self.held_value.is_some() => {
@@ -1490,6 +1590,9 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } => {
+                if self.pan_press.take().is_some_and(|pan| pan.moving) {
+                    cx.notify();
+                }
                 self.held = None;
                 if let Some(mut d) = self.drag.take() {
                     let (x, y) = self.world(at);
@@ -1590,18 +1693,31 @@ impl StitchCanvas {
         (0.0..self.view.width).contains(&at.0) && (0.0..self.view.height).contains(&at.1)
     }
 
+    /// Refuses new palette drags and cancels any palette drag in progress.
+    pub fn set_palette_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
+        self.palette_locked = locked;
+        if locked && self.palette.is_some() {
+            self.palette_cancel(cx);
+        }
+    }
+
     /// Adds a palette entry near the top-left of the current viewport.
     pub fn palette_activate(&mut self, spec: &Value, id: &str, cx: &mut Context<Self>) {
+        if self.palette_locked {
+            return;
+        }
         self.commit(cx);
+        if self.palette_landing.is_some() {
+            self.clear_settle();
+            cx.notify();
+        }
         let Some(entry) = Entry::of(spec, id) else {
             return;
         };
         let (x, y) = self.world((80.0, 80.0));
-        cx.emit(CanvasEvent::Palette(entry.add_at(
-            x - WORLD_PAD,
-            y - WORLD_PAD,
-            &self.doc.variables,
-        )));
+        let mut edit = entry.add_at(x - WORLD_PAD, y - WORLD_PAD, &self.doc.variables);
+        edit.resolve_variable_fields(&self.registry, &self.doc.variables);
+        cx.emit(CanvasEvent::Palette(edit));
     }
 
     /// `PaletteDragController.begin`: a palette entry held `offset` from its
@@ -1613,6 +1729,9 @@ impl StitchCanvas {
         id: &str,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.palette_locked {
+            return false;
+        }
         self.commit(cx);
         if self.settle_timeout.is_some() {
             self.clear_settle();
@@ -1676,24 +1795,89 @@ impl StitchCanvas {
         let inside = self.contains(at);
         let (x, y) = self.world(at);
         let edit = d.clone().end(x, y, inside, &self.doc.variables);
-        if matches!(edit, Some(PaletteEdit::InsertInstruction { .. })) {
-            self.settled_block = d.block;
-            self.refresh_frame();
+        let landing = edit.as_ref().map(|edit| match edit {
+            PaletteEdit::InsertInstruction { .. } => d
+                .block
+                .as_ref()
+                .and_then(|block| block.snap.as_ref())
+                .map_or(d.at, |snap| (snap.x, snap.y)),
+            PaletteEdit::PutValue { location, .. } => {
+                let refs = self.refs();
+                let nodes = self.board_nodes();
+                let board = Board {
+                    strands: &refs,
+                    nodes: &nodes,
+                    origin: (WORLD_PAD, WORLD_PAD),
+                };
+                value_drag::slots(&self.layout(), &board)
+                    .into_iter()
+                    .find(|slot| &slot.location == location)
+                    .map_or(d.at, |slot| (slot.x, slot.y))
+            }
+            PaletteEdit::AddStrand { x, y, .. } | PaletteEdit::CreateFloatingValue { x, y, .. } => {
+                (x + WORLD_PAD, y + WORLD_PAD)
+            }
+        });
+        self.lay_out();
+        if let Some((mut edit, (x, y))) = edit.zip(landing) {
+            edit.resolve_variable_fields(&self.registry, &self.doc.variables);
+            let painter = blockstitch_view::paint::Painter {
+                registry: Some(&self.registry),
+                ..self.kit.painter()
+            };
+            let mut items = vec![];
+            painter.paint(&d.ghost, x, y, &mut items);
+            for item in &mut items {
+                item.fade(0.92);
+            }
+            if matches!(edit, PaletteEdit::InsertInstruction { .. }) {
+                self.settled_block = d.block;
+                self.refresh_frame();
+            } else {
+                self.frame = None;
+            }
+            self.next_landing_id += 1;
+            self.palette_landing = Some(PaletteLanding {
+                id: self.next_landing_id,
+                accepted: false,
+                strands: self.doc.strands.clone(),
+                floating: self.doc.floating.clone(),
+                items,
+            });
             self.arm_settle(cx);
+            cx.emit(CanvasEvent::Palette(edit));
         } else {
             self.frame = None;
-        }
-        self.lay_out();
-        if let Some(edit) = edit {
-            cx.emit(CanvasEvent::Palette(edit));
         }
         cx.notify();
     }
 
+    /// The pending drop's ID, available when the host receives its palette edit.
+    pub fn pending_palette_drop(&self) -> Option<u64> {
+        self.palette_landing.as_ref().map(|landing| landing.id)
+    }
+
+    /// Accepts or rejects that drop. A reply to an older drop is ignored.
+    pub fn reply_to_palette_drop(&mut self, id: u64, accepted: bool, cx: &mut Context<Self>) {
+        let Some(landing) = self
+            .palette_landing
+            .as_mut()
+            .filter(|landing| landing.id == id)
+        else {
+            return;
+        };
+        landing.accepted = accepted;
+        if !accepted || landing.confirmed(&self.doc) {
+            self.clear_settle();
+            self.motion = Motion::new(self.duration_scale);
+            cx.notify();
+        }
+    }
+
     /// Drops the palette drag without an edit.
     pub fn palette_cancel(&mut self, cx: &mut Context<Self>) {
-        if self.palette.take().is_some() {
-            self.frame = None;
+        if self.palette.take().is_some() || self.palette_landing.is_some() {
+            self.clear_settle();
             self.lay_out();
             cx.notify();
         }
@@ -1902,6 +2086,9 @@ impl StitchCanvas {
                 }
             }
         }
+        if let Some(landing) = &self.palette_landing {
+            items.extend(transform(&landing.items, k, -x0, -y0));
+        }
         items.extend(zoom_buttons(
             self.view.width,
             self.view.height,
@@ -1946,9 +2133,18 @@ impl Render for StitchCanvas {
             window.request_animation_frame();
         }
         if self._blur.is_none() {
-            self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| this.commit(cx)));
+            self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {
+                this.pan_press = None;
+                this.key_press = None;
+                this.commit(cx);
+                cx.notify();
+            }));
         }
-        let cursor = if self.drag.is_some() || self.value_drag.is_some() || self.palette.is_some() {
+        let cursor = if self.drag.is_some()
+            || self.value_drag.is_some()
+            || self.palette.is_some()
+            || self.pan_press.as_ref().is_some_and(|pan| pan.moving)
+        {
             CursorStyle::ClosedHand
         } else if self.over_leaf {
             CursorStyle::IBeam

@@ -19,7 +19,8 @@ use blockstitch_view::popups::MenuItem;
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scroll::{self, SmoothScroll};
 use blockstitch_view::snap::StrandRef;
-use blockstitch_view::value_drag::{RowControl, pick_row_control};
+use blockstitch_view::tokens::BLOCK_TEXT;
+use blockstitch_view::value_drag::{InstructionAt, RowControl, pick_row_control};
 use gpui::{
     Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, MouseButton, Pixels, Point,
     Render, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point, prelude::*,
@@ -27,6 +28,7 @@ use gpui::{
 };
 use serde_json::Value;
 
+use crate::KeyPress;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 
@@ -51,6 +53,8 @@ pub enum PaletteEvent {
     DragCanceled,
     /// A double click on an entry (`blockActivated`, `valueActivated`, ...).
     Activated(Value),
+    /// The palette asks the host to record a standalone shortcut.
+    KeyCaptureRequested,
     /// A section's button (`makeVariable`, `makeList`, `makeDict` or the
     /// host's), `makeBlock` or `browseBlocks`.
     Action(String),
@@ -70,12 +74,25 @@ struct Pressed {
     dragging: bool,
 }
 
+struct EntryField {
+    control: Entity<StitchControl>,
+    _subscription: Subscription,
+    rect: (f64, f64, f64, f64),
+    kind: String,
+    at: InstructionAt,
+    key: String,
+    index: Option<blockstitch_view::rows::PieceIndex>,
+    original: String,
+}
+
 pub struct StitchPalette {
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     pub config: Config,
     drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
+    entry_field: Option<EntryField>,
+    key_press: Option<KeyPress>,
     pub state: State,
     search: Entity<StitchControl>,
     scroll: SmoothScroll,
@@ -108,6 +125,7 @@ impl StitchPalette {
         let search = cx.new(|cx| StitchControl::new(field, kit.clone(), window, cx));
         let sub = cx.subscribe(&search, |this: &mut Self, _, ev: &ControlEvent, cx| {
             if let ControlEvent::Edited(text) = ev {
+                this.finish_entry_field(cx);
                 this.state.search = text.clone();
                 cx.notify();
             }
@@ -118,6 +136,8 @@ impl StitchPalette {
             config,
             drafts: HashMap::new(),
             entry_menu: None,
+            entry_field: None,
+            key_press: None,
             state: State::default(),
             search,
             scroll: SmoothScroll::default(),
@@ -145,6 +165,7 @@ impl StitchPalette {
     }
 
     pub fn set_search(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.finish_entry_field(cx);
         self.state.search = text.into();
         self.search.update(cx, |s, cx| s.set_text(text, cx));
         cx.notify();
@@ -153,6 +174,7 @@ impl StitchPalette {
     /// Back at the top whenever the category changes.
     pub fn set_category(&mut self, category: &str, cx: &mut Context<Self>) {
         if self.state.category != category {
+            self.finish_entry_field(cx);
             self.state.category = category.into();
             self.scroll.stop();
             self.view.content_y = 0.0;
@@ -162,6 +184,7 @@ impl StitchPalette {
     }
 
     pub fn set_trash(&mut self, trash: Trash, cx: &mut Context<Self>) {
+        self.finish_entry_field(cx);
         self.state.trash = trash;
         cx.notify();
     }
@@ -226,6 +249,7 @@ impl StitchPalette {
         &mut self,
         hit: &blockstitch_view::palette_panel::Hit,
         at: (f64, f64),
+        count: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -263,6 +287,57 @@ impl StitchPalette {
         ) else {
             return false;
         };
+        if let RowControl::KeyCapture(location) = control.target {
+            self.key_press = Some(KeyPress::new(at, location));
+            return true;
+        }
+        if let RowControl::TextField {
+            at: address,
+            key,
+            index,
+            text,
+            placeholder,
+        } = control.target
+        {
+            let x = hit.x + control.x;
+            let y = hit.y + control.y;
+            let w = control.width;
+            let h = control.bottom - control.y;
+            let field = Control::Field(Field {
+                text: text.clone(),
+                placeholder_text: placeholder,
+                enabled: true,
+                font_size: Some(BLOCK_TEXT),
+                left_padding: Some(7.0),
+                right_padding: Some(7.0),
+                ..Default::default()
+            });
+            let editor = cx.new(|cx| StitchControl::new(field, self.kit.clone(), window, cx));
+            editor.update(cx, |editor, cx| {
+                editor.size = Some((w, h));
+                editor.press_inline((at.0 - x, at.1 - y), count, window, cx);
+            });
+            let sub = cx.subscribe(&editor, |this, _, event: &ControlEvent, cx| {
+                if matches!(
+                    event,
+                    ControlEvent::Accepted | ControlEvent::EditingFinished
+                ) {
+                    this.finish_entry_field(cx);
+                }
+            });
+            self.entry_field = Some(EntryField {
+                control: editor,
+                _subscription: sub,
+                rect: (x, y, w, h),
+                kind: kind.to_owned(),
+                at: address,
+                key,
+                index,
+                original: text,
+            });
+            cx.notify();
+            return true;
+        }
         if let RowControl::RemoveComponent { mut at, component } = control.target {
             component.set(&mut at.instruction, false);
             self.drafts.insert(kind.to_owned(), at.instruction);
@@ -322,6 +397,18 @@ impl StitchPalette {
         self.entry_menu = Some((entity, sub));
         cx.notify();
         true
+    }
+
+    fn finish_entry_field(&mut self, cx: &mut Context<Self>) {
+        let Some(mut field) = self.entry_field.take() else {
+            return;
+        };
+        let text = field.control.update(cx, |editor, _| editor.finish_inline());
+        if text != field.original {
+            field.at.set_text(&field.key, field.index.as_ref(), text);
+            self.drafts.insert(field.kind, field.at.instruction);
+        }
+        cx.notify();
     }
 
     fn rail_activated(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -408,6 +495,30 @@ impl StitchPalette {
         if self.entry_menu.is_some() {
             return;
         }
+        match *p {
+            Pointer::Move { at, .. } if let Some(press) = &mut self.key_press => {
+                press.moved(at);
+                return;
+            }
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Left,
+            } if let Some(press) = self.key_press.take() => {
+                if press.release(at, inside).is_some() {
+                    cx.emit(PaletteEvent::KeyCaptureRequested);
+                }
+                return;
+            }
+            Pointer::Down {
+                button: MouseButton::Left,
+                ..
+            } => self.key_press = None,
+            _ => {}
+        }
+        if matches!(p, Pointer::Down { .. }) {
+            self.finish_entry_field(cx);
+        }
         let window_at =
             |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
         let origin = self.window_origin.get();
@@ -460,7 +571,7 @@ impl StitchPalette {
                 let Some(hit) = panel.hit(at.0, at.1) else {
                     return;
                 };
-                if self.press_entry_control(hit, at, window, cx) {
+                if self.press_entry_control(hit, at, count, window, cx) {
                     return;
                 }
                 if count == 2
@@ -517,6 +628,7 @@ impl StitchPalette {
 
     /// Cancels a drag in progress (Escape, a lost grab).
     pub fn cancel_drag(&mut self, cx: &mut Context<Self>) {
+        self.key_press = None;
         if self.pressed.take().is_some_and(|p| p.dragging) {
             self.state.dragging = false;
             cx.emit(PaletteEvent::DragCanceled);
@@ -525,6 +637,7 @@ impl StitchPalette {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        self.finish_entry_field(cx);
         let (angle, pixel, touchpad) = match ev.delta {
             ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
             ScrollDelta::Pixels(d) => (f64::from(d.y) * 12.0, f64::from(d.y), true),
@@ -713,6 +826,16 @@ impl Render for StitchPalette {
                         )),
                 );
             }
+        }
+        if let Some(field) = &self.entry_field {
+            let (x, y, _, _) = field.rect;
+            root = root.child(
+                div()
+                    .absolute()
+                    .left(px(x as f32))
+                    .top(px(y as f32))
+                    .child(field.control.clone()),
+            );
         }
         div()
             .relative()

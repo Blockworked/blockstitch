@@ -1,0 +1,46 @@
+{
+    "row": {
+        "head": [
+            {
+                "kind": "label",
+                "text": "text"
+            },
+            {
+                "kind": "text",
+                "key": "text",
+                "placeholder": "Selection"
+            }
+        ]
+    },
+    "instruction": {
+        "id": "field-block",
+        "type": "TestSelection",
+        "text": "hello there world"
+    },
+    "selection": {
+        "start": [
+            10,
+            14
+        ],
+        "step": [
+            4,
+            8
+        ],
+        "count": 10,
+        "selected": true,
+        "panned": false
+    },
+    "pan": {
+        "start": [
+            600,
+            480
+        ],
+        "step": [
+            0,
+            -10
+        ],
+        "count": 10,
+        "direction": 1
+    },
+    "edits": []
+}

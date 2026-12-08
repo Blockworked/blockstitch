@@ -649,24 +649,46 @@ impl StitchControl {
             Control::Switch(_) => {
                 self.on_track = inside(track, ev.position);
             }
-            Control::Field(_) => {
-                let pos = self
-                    .area_position(at)
-                    .unwrap_or_else(|| self.field_position(at.0));
-                self.area.forget();
-                let f = self.field.as_mut().expect("a field has state");
-                f.commit_preedit();
-                match ev.click_count {
-                    2 => f.edit.select_word_at(pos),
-                    n if n >= 3 => f.edit.key(Key::SelectAll, false),
-                    _ => f.edit.move_cursor(pos, ev.modifiers.shift),
-                }
-                f.selecting = true;
-                self.edited(cx);
-            }
+            Control::Field(_) => self.select_at(at, ev.click_count, ev.modifiers.shift, cx),
             _ => {}
         }
         cx.notify();
+    }
+
+    fn select_at(&mut self, at: (f64, f64), count: usize, extend: bool, cx: &mut Context<Self>) {
+        let pos = self
+            .area_position(at)
+            .unwrap_or_else(|| self.field_position(at.0));
+        self.area.forget();
+        let f = self.field.as_mut().expect("a field has state");
+        f.commit_preedit();
+        match count {
+            2 => f.edit.select_word_at(pos),
+            n if n >= 3 => f.edit.key(Key::SelectAll, false),
+            _ => f.edit.move_cursor(pos, extend),
+        }
+        f.selecting = true;
+        self.edited(cx);
+    }
+
+    /// Start the press that opened an inline field before its first frame.
+    pub(crate) fn press_inline(
+        &mut self,
+        at: (f64, f64),
+        count: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.layout_field(self.box_size().0, window);
+        self.take_focus(window, cx);
+        self.pressed = true;
+        self.select_at(at, count, window.modifiers().shift, cx);
+    }
+
+    pub(crate) fn finish_inline(&mut self) -> String {
+        let f = self.field.as_mut().expect("an inline field has state");
+        f.commit_preedit();
+        f.edit.text()
     }
 
     fn drag(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
@@ -949,12 +971,19 @@ impl StitchControl {
     fn layout_field(&mut self, w: f64, window: &mut Window) {
         let (size, weight) = self.text_font();
         let multiline = self.multiline();
+        let left = self.bare.as_ref().map_or_else(
+            || self.spec().and_then(|f| f.left_padding).unwrap_or(10.0),
+            |b| b.pad,
+        );
+        let right = self.bare.as_ref().map_or_else(
+            || self.spec().and_then(|f| f.right_padding).unwrap_or(10.0),
+            |b| b.pad,
+        );
         let Some(f) = &mut self.field else { return };
         if multiline {
             f.layout = None;
             return;
         }
-        let pad = self.bare.as_ref().map_or(10.0, |b| b.pad);
         let text = f.display();
         let runs = [run(text.len(), weight, gpui::black())];
         let layout = window
@@ -968,7 +997,7 @@ impl StitchControl {
             f.layout = Some((text, layout, start));
             return;
         }
-        let room = (w - 2.0 * pad).max(0.0);
+        let room = (w - left - right).max(0.0);
         let caret = byte_of(&text, f.caret());
         let cix = f64::from(layout.x_for_index(caret));
         let used = f64::from(layout.width).max(cix);
@@ -986,7 +1015,7 @@ impl StitchControl {
         }
         // Qt keeps hscroll in whole pixels.
         f.hscroll = hs.trunc();
-        f.layout = Some((text, layout, pad - f.hscroll));
+        f.layout = Some((text, layout, left - f.hscroll));
     }
 }
 
@@ -1162,7 +1191,12 @@ impl Render for StitchControl {
                         let track = track.map_or(bounds, |t| t.0);
                         paint_list(&items, bounds.origin, window, cx);
                         if let Some(f) = &field {
-                            f.paint(bounds.origin, window, cx);
+                            window.with_content_mask(
+                                Some(gpui::ContentMask { bounds }),
+                                |window| {
+                                    f.paint(bounds.origin, window, cx);
+                                },
+                            );
                         }
                         if let Some(a) = &area {
                             let at = bounds.origin + point(px(pad.0 as f32), px(pad.1 as f32));

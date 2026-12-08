@@ -55,6 +55,32 @@ pub enum PaletteEdit {
     },
 }
 
+impl PaletteEdit {
+    /// Uses the host's registered variable fields when it overrides the defaults.
+    pub fn resolve_variable_fields(
+        &mut self,
+        registry: &crate::rows::Registry,
+        variables: &[String],
+    ) {
+        let (instruction, name) = match self {
+            Self::InsertInstruction {
+                instruction,
+                variable_to_create,
+                ..
+            }
+            | Self::AddStrand {
+                instruction,
+                variable_to_create,
+                ..
+            } => (instruction, variable_to_create),
+            _ => return,
+        };
+        if let Some(fields) = registry.variable_fields.get(str_of(instruction, "type")) {
+            *name = default_variable_for(instruction, fields.iter().map(String::as_str), variables);
+        }
+    }
+}
+
 /// What a palette spec drops (`entryFor`).
 #[derive(Debug, Clone)]
 pub enum Entry {
@@ -109,9 +135,15 @@ pub fn variable_to_create(instruction: &Value, variables: &[String]) -> Option<S
         "SetVariable" | "ChangeVariable" => &["name"],
         _ => &[],
     };
-    (fields
-        .iter()
-        .any(|k| str_of(instruction, k) == DEFAULT_VARIABLE)
+    default_variable_for(instruction, fields.iter().copied(), variables)
+}
+
+fn default_variable_for<'a>(
+    instruction: &Value,
+    mut fields: impl Iterator<Item = &'a str>,
+    variables: &[String],
+) -> Option<String> {
+    (fields.any(|k| str_of(instruction, k) == DEFAULT_VARIABLE)
         && !variables.iter().any(|v| v == DEFAULT_VARIABLE))
     .then(|| DEFAULT_VARIABLE.to_string())
 }

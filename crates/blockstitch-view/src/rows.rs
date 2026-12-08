@@ -332,6 +332,7 @@ pub struct Registry {
     pub builtin_rows: HashMap<String, Row>,
     pub operators: HashMap<String, Operator>,
     pub icons: HashMap<String, String>,
+    pub variable_fields: HashMap<String, Vec<String>>,
 }
 
 impl Default for Registry {
@@ -341,6 +342,7 @@ impl Default for Registry {
             builtin_rows: builtin_rows(),
             operators: builtin_operators(),
             icons: HashMap::new(),
+            variable_fields: HashMap::new(),
         }
     }
 }
@@ -352,6 +354,11 @@ impl Registry {
     }
     pub fn register_operators(&mut self, ops: HashMap<String, Operator>) {
         self.operators.extend(ops);
+    }
+
+    /// Fields that refer to a variable, for the palette's insertion policy.
+    pub fn register_variable_fields(&mut self, fields: HashMap<String, Vec<String>>) {
+        self.variable_fields.extend(fields);
     }
 
     pub fn row(&self, ty: &str) -> Option<&Row> {

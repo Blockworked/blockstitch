@@ -492,3 +492,33 @@ fn paint_image(
         }
     }
 }
+struct KeyPress {
+    start: (f64, f64),
+    location: Option<blockstitch_view::value_drag::Location>,
+}
+
+impl KeyPress {
+    fn new(start: (f64, f64), location: blockstitch_view::value_drag::Location) -> Self {
+        Self {
+            start,
+            location: Some(location),
+        }
+    }
+
+    fn moved(&mut self, at: (f64, f64)) {
+        if (at.0 - self.start.0).hypot(at.1 - self.start.1)
+            >= blockstitch_view::drag::DRAG_THRESHOLD
+        {
+            self.location = None;
+        }
+    }
+
+    fn release(
+        mut self,
+        at: (f64, f64),
+        inside: bool,
+    ) -> Option<blockstitch_view::value_drag::Location> {
+        self.moved(at);
+        self.location.filter(|_| inside)
+    }
+}

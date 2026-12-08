@@ -336,6 +336,7 @@ pub enum RowControl {
         key: String,
         index: Option<crate::rows::PieceIndex>,
         text: String,
+        placeholder: String,
     },
     Instruction {
         at: InstructionAt,
@@ -343,6 +344,7 @@ pub enum RowControl {
         index: Option<crate::rows::PieceIndex>,
     },
     Value(Location),
+    KeyCapture(Location),
     Components {
         at: InstructionAt,
         options: Vec<crate::rows::Component>,
@@ -357,6 +359,8 @@ pub struct RowControlAt {
     pub target: RowControl,
     pub choices: Vec<crate::rows::Choice>,
     pub x: f64,
+    pub y: f64,
+    pub width: f64,
     pub bottom: f64,
 }
 
@@ -377,11 +381,12 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
                 Kind::Combo { .. }
                 | Kind::TextField { .. }
                 | Kind::EnumLeaf { .. }
+                | Kind::Keycap
                 | Kind::AddComponent(_)
                 | Kind::RemoveComponent(_)
                     if over =>
                 {
-                    hit = Some((&node.kind, block, at, nx, ny + node.h));
+                    hit = Some((&node.kind, block, at, nx, ny, node.w, ny + node.h));
                 }
                 Kind::Chip { .. } if over => hit = None,
                 kind if over && takes_press(kind) => hit = None,
@@ -389,7 +394,7 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
             }
         });
     }
-    let (kind, block, at, x, bottom) = hit?;
+    let (kind, block, at, x, y, width, bottom) = hit?;
     let ids = paths(cx, board.strands);
     let instruction_at = || {
         let (strand, path) = ids.get(block?)?;
@@ -403,13 +408,18 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
     };
     let (target, choices) = match kind {
         Kind::TextField {
-            key, index, text, ..
+            key,
+            index,
+            text,
+            placeholder,
+            ..
         } => (
             RowControl::TextField {
                 at: instruction_at()?,
                 key: key.clone(),
                 index: index.clone(),
                 text: text.clone(),
+                placeholder: placeholder.clone(),
             },
             vec![],
         ),
@@ -449,12 +459,15 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         Kind::Combo { choices, .. } | Kind::EnumLeaf { choices, .. } => {
             (RowControl::Value(location(&ids, &at?)?), choices.clone())
         }
+        Kind::Keycap => (RowControl::KeyCapture(location(&ids, &at?)?), vec![]),
         _ => return None,
     };
     Some(RowControlAt {
         target,
         choices,
         x,
+        y,
+        width,
         bottom,
     })
 }

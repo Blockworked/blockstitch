@@ -235,7 +235,7 @@ impl Host {
                 graph.replace_instruction(&edit.strand, &path(&edit.path), instruction);
                 Ok(())
             }),
-            CanvasEvent::Collection(_) => Ok(false),
+            CanvasEvent::Collection(_) | CanvasEvent::KeyCaptureRequested(_) => Ok(false),
         }
     }
 
@@ -481,7 +481,16 @@ impl ToyHost {
         });
         let editor = cx.new(|cx| StitchEditor::new(kit, palette, canvas, cx));
         let events = cx.subscribe(&editor, |this, _, ev: &CanvasEvent, cx| {
-            match this.host.apply(ev) {
+            let result = this.host.apply(ev);
+            if matches!(ev, CanvasEvent::Palette(_)) {
+                let canvas = this.editor.read(cx).canvas.clone();
+                canvas.update(cx, |canvas, cx| {
+                    if let Some(id) = canvas.pending_palette_drop() {
+                        canvas.reply_to_palette_drop(id, matches!(result, Ok(true)), cx);
+                    }
+                });
+            }
+            match result {
                 Ok(true) => this.publish(cx),
                 Ok(false) => {}
                 // The canvas already settled back; say why in the log.
