@@ -1423,6 +1423,7 @@ impl StitchCanvas {
         let baseline = 2.0 + (h - 4.0 - fm.height.ceil()) / 2.0 + fm.ascent;
         Some((
             FieldPaint {
+                mono: false,
                 size: LEAF_TEXT * k,
                 weight: NORMAL,
                 text: t.field.display(),
@@ -1702,6 +1703,7 @@ impl StitchCanvas {
         let (cx0, cy0) = view((clip.0, clip.1));
         Some((
             AreaPaint {
+                mono: false,
                 size: size * k,
                 text: t.field.display(),
                 starts: (0..lines.count()).map(|i| lines.start(i)).collect(),

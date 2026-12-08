@@ -1,0 +1,403 @@
+//! blockstitch's dialogs as a GPUI view: `Dialog` painted from the shared
+//! view crate (dim, box, buttons, checkboxes, combo boxes) with live text
+//! fields and areas laid over it. What the model emits is re-emitted.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use blockstitch_view::controls::{Control, Field};
+use blockstitch_view::dialogs::{AreaStyle, Dialog, DialogLook, DialogPanel, Kind, Part, Signal};
+use blockstitch_view::measure::NORMAL;
+use gpui::{
+    Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Render,
+    ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
+};
+use serde_json::Value;
+
+use crate::controls::{Bare, ControlEvent, EditAction, Kit, StitchControl};
+use crate::popups::{Pointer, surface};
+
+/// A Flickable's wheel step, a notch.
+const WHEEL: f64 = 72.0;
+
+#[derive(Debug, Clone)]
+pub enum DialogEvent {
+    Signal(Signal),
+}
+
+struct Overlay {
+    control: Entity<StitchControl>,
+    _subs: Vec<Subscription>,
+}
+
+pub struct StitchDialog {
+    kit: Rc<Kit>,
+    pub dialog: Dialog,
+    /// The window it is centred in.
+    pub size: (f64, f64),
+    overlays: HashMap<Part, Overlay>,
+    focus: FocusHandle,
+    /// The painted part with the keyboard: a button or checkbox.
+    focus_part: Option<Part>,
+    hovered: Option<Part>,
+    down: Option<Part>,
+    /// How far the form is scrolled.
+    scroll: f64,
+    opened: bool,
+}
+
+impl EventEmitter<DialogEvent> for StitchDialog {}
+
+impl Focusable for StitchDialog {
+    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+/// The text a field or area opens with.
+fn opening_text(d: &Dialog, part: Part) -> String {
+    let shown = |v: Option<&Value>| match v.and_then(|v| v.get("value")) {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Number(n)) => {
+            blockstitch_view::property_form::js_number_string(n.as_f64().unwrap_or(0.0))
+        }
+        _ => String::new(),
+    };
+    match (&d.kind, part) {
+        (Kind::Name { text, .. }, _) => text.clone(),
+        (Kind::Text { draft, .. }, _) => draft.clone(),
+        (Kind::Screen { fields, .. }, Part::Field(i)) => fields.get(i).cloned().unwrap_or_default(),
+        (Kind::Settings { fields, values, .. }, Part::Field(i)) => {
+            shown(fields.get(i).and_then(|f| values.get(&f.id)))
+        }
+        (Kind::Settings { fields, .. }, Part::Area(i)) => {
+            shown(fields.get(i).and_then(|f| d.current(&f.id)))
+        }
+        _ => String::new(),
+    }
+}
+
+impl StitchDialog {
+    pub fn new(kit: Rc<Kit>, dialog: Dialog, size: (f64, f64), cx: &mut Context<Self>) -> Self {
+        StitchDialog {
+            kit,
+            dialog,
+            size,
+            overlays: HashMap::new(),
+            focus: cx.focus_handle(),
+            focus_part: None,
+            hovered: None,
+            down: None,
+            scroll: 0.0,
+            opened: false,
+        }
+    }
+
+    pub fn kit(&self) -> &Kit {
+        &self.kit
+    }
+
+    /// What it paints now, with the text fields and areas left to overlays.
+    pub fn paint(&self, window: &Window, cx: &gpui::App) -> DialogPanel {
+        let p = self.kit.painter();
+        let focused = self.focus.is_focused(window);
+        let look = DialogLook {
+            hovered: self.hovered,
+            down: self.down,
+            focus: if focused { self.focus_part } else { None }.or_else(|| {
+                self.overlays
+                    .iter()
+                    .find(|(_, o)| o.control.focus_handle(cx).is_focused(window))
+                    .map(|(p, _)| *p)
+            }),
+            scroll: self.scroll,
+            bare: true,
+        };
+        self.dialog.paint(&p, self.size.0, self.size.1, &look)
+    }
+
+    /// The live text field or area for `part`.
+    pub fn control(&self, part: Part) -> Option<Entity<StitchControl>> {
+        self.overlays.get(&part).map(|o| o.control.clone())
+    }
+
+    fn send(&mut self, signals: Vec<Signal>, cx: &mut Context<Self>) {
+        for s in signals {
+            cx.emit(DialogEvent::Signal(s));
+        }
+        cx.notify();
+    }
+
+    fn pointer(
+        &mut self,
+        p: &Pointer,
+        panel: &DialogPanel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Fields and areas take their own presses.
+        let painted = |part: Part| !matches!(part, Part::Field(_) | Part::Area(_) | Part::Scroll);
+        match *p {
+            Pointer::Move { at, .. } => {
+                let hit = Some(panel.hit(at.0, at.1)).filter(|p| painted(*p));
+                if hit != self.hovered {
+                    self.hovered = hit;
+                    cx.notify();
+                }
+            }
+            Pointer::Down {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let hit = panel.hit(at.0, at.1);
+                if !painted(hit) {
+                    return;
+                }
+                if hit == Part::Outside {
+                    // A modal popup closes (or not) on the press itself.
+                    let s = self.dialog.click(Part::Outside);
+                    self.send(s, cx);
+                    return;
+                }
+                if self.dialog.takes_focus(hit) {
+                    self.focus_part = Some(hit);
+                    window.focus(&self.focus, cx);
+                }
+                self.down = Some(hit);
+                cx.notify();
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let Some(down) = self.down.take() else {
+                    return;
+                };
+                cx.notify();
+                if panel.hit(at.0, at.1) == down {
+                    let s = self.dialog.click(down);
+                    self.send(s, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_scroll(&mut self, ev: &ScrollEvent, window: &Window, cx: &mut Context<Self>) {
+        let dy = match ev.delta {
+            ScrollDelta::Lines(d) => f64::from(d.y) * WHEEL,
+            ScrollDelta::Pixels(d) => f64::from(d.y),
+        };
+        let panel = self.paint(window, cx);
+        let (x, y) = (f64::from(ev.position.x), f64::from(ev.position.y));
+        if panel
+            .scroll_view
+            .is_some_and(|v| x >= v.0 && y >= v.1 && x < v.0 + v.2 && y < v.1 + v.3)
+        {
+            self.scroll = (self.scroll - dy).clamp(0.0, panel.max_scroll());
+            cx.notify();
+        }
+    }
+
+    fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if ev.keystroke.key == "escape" && self.dialog.visible {
+            let s = self.dialog.escape();
+            self.send(s, cx);
+            cx.stop_propagation();
+        }
+    }
+
+    fn control_event(&mut self, part: Part, ev: &ControlEvent, cx: &mut Context<Self>) {
+        match ev {
+            ControlEvent::Edited(text) => {
+                self.dialog.edited(part, text);
+                cx.notify();
+            }
+            ControlEvent::Accepted => {
+                let s = self.dialog.enter(part);
+                self.send(s, cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn spec(
+        &self,
+        part: Part,
+        control: Option<&Control>,
+        area: Option<&AreaStyle>,
+    ) -> (Control, Option<Bare>) {
+        let text = opening_text(&self.dialog, part);
+        if let Some(a) = area {
+            let text_dialog = matches!(self.dialog.kind, Kind::Text { .. });
+            let field = Field {
+                text,
+                enabled: true,
+                multiline: true,
+                font_size: Some(a.size),
+                padding: Some(a.padding),
+                no_wrap: !a.wrap,
+                mono: a.mono,
+                read_only: a.read_only,
+                ctrl_enter_accepts: text_dialog,
+                ..Default::default()
+            };
+            let bare = Bare {
+                size: a.size,
+                weight: NORMAL,
+                color: self.kit.painter().c("text"),
+                centred: false,
+                pad: a.padding + 4.0,
+            };
+            return (Control::Field(field), Some(bare));
+        }
+        let mut c = control.cloned().expect("a field");
+        if let Control::Field(f) = &mut c {
+            f.text = text;
+        }
+        (c, None)
+    }
+
+    fn sync(
+        &mut self,
+        part: Part,
+        size: (f64, f64),
+        control: Option<&Control>,
+        area: Option<&AreaStyle>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<StitchControl> {
+        if !self.overlays.contains_key(&part) {
+            let (spec, bare) = self.spec(part, control, area);
+            let kit = self.kit.clone();
+            let c = cx.new(|cx| {
+                let mut c = StitchControl::new(spec, kit, window, cx);
+                c.bare = bare;
+                c
+            });
+            let subs = vec![cx.subscribe_in(
+                &c,
+                window,
+                move |this: &mut Self, _, ev: &ControlEvent, _, cx| {
+                    this.control_event(part, ev, cx)
+                },
+            )];
+            self.overlays.insert(
+                part,
+                Overlay {
+                    control: c,
+                    _subs: subs,
+                },
+            );
+        }
+        let c = self.overlays[&part].control.clone();
+        c.update(cx, |c, _| c.size = Some(size));
+        c
+    }
+
+    /// Gives the opening field the keyboard, as the QML's `onOpened` does.
+    fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.opened = true;
+        window.focus(&self.focus, cx);
+        let Some(part) = self.dialog.opening_focus() else {
+            return;
+        };
+        let Some(c) = self.control(part) else { return };
+        let rename = matches!(&self.dialog.kind, Kind::Name { rename, .. } if !rename.is_empty());
+        let read_only = matches!(
+            self.dialog.kind,
+            Kind::Text {
+                read_only: true,
+                ..
+            }
+        );
+        c.update(cx, |c, cx| {
+            window.focus(&c.focus_handle(cx), cx);
+            if rename {
+                c.edit(EditAction::SelectAll, cx);
+            } else if read_only {
+                c.home(cx);
+            }
+        });
+    }
+}
+
+fn place(x: f64, y: f64, w: f64, h: f64) -> gpui::Div {
+    div()
+        .absolute()
+        .left(px(x as f32))
+        .top(px(y as f32))
+        .w(px(w as f32))
+        .h(px(h as f32))
+}
+
+impl Render for StitchDialog {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (ww, wh) = self.size;
+        if !self.dialog.visible {
+            self.overlays.clear();
+            return div().w(px(ww as f32)).h(px(wh as f32));
+        }
+        let panel = self.paint(window, cx);
+        // Overlays in the scrolling form are clipped to it.
+        let clipped = |part: Part| panel.hits.iter().any(|h| h.1 == part && h.2.is_some());
+        let view = panel.scroll_view.unwrap_or_default();
+        let (mut kids, mut inner) = (vec![], vec![]);
+        let mut used = vec![];
+        for ((x, y, w, h), part, c) in &panel.controls {
+            if !matches!(c, Control::Field(_)) {
+                continue;
+            }
+            let e = self.sync(*part, (*w, *h), Some(c), None, window, cx);
+            used.push(*part);
+            if clipped(*part) {
+                inner.push(place(x - view.0, y - view.1, *w, *h).child(e));
+            } else {
+                kids.push(place(*x, *y, *w, *h).child(e));
+            }
+        }
+        for ((x, y, w, h), part, style) in &panel.areas {
+            let e = self.sync(*part, (*w, *h), None, Some(style), window, cx);
+            used.push(*part);
+            if clipped(*part) {
+                inner.push(place(x - view.0, y - view.1, *w, *h).child(e));
+            } else {
+                kids.push(place(*x, *y, *w, *h).child(e));
+            }
+        }
+        if !inner.is_empty() {
+            kids.push(
+                place(view.0, view.1, view.2, view.3)
+                    .overflow_hidden()
+                    .children(inner),
+            );
+        }
+        self.overlays.retain(|k, _| used.contains(k));
+        if !self.opened {
+            let entity = cx.entity();
+            window.defer(cx, move |window, cx| {
+                entity.update(cx, |this, cx| this.open(window, cx));
+            });
+        }
+        let items = panel.items.clone();
+        div()
+            .relative()
+            .w(px(ww as f32))
+            .h(px(wh as f32))
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .on_scroll(
+                cx.listener(|this, ev: &ScrollEvent, window, cx| this.on_scroll(ev, window, cx)),
+            )
+            .child(place(0.0, 0.0, ww, wh).child(surface(
+                items,
+                cx.entity(),
+                true,
+                None,
+                move |this: &mut Self, p, window, cx| this.pointer(p, &panel, window, cx),
+            )))
+            .children(kids)
+    }
+}

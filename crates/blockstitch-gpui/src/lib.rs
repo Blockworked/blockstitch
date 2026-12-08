@@ -8,6 +8,7 @@ pub mod canvas;
 pub mod collections;
 pub mod controls;
 pub mod definition;
+pub mod dialog;
 pub mod editor;
 pub mod palette;
 pub mod popups;

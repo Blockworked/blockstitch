@@ -218,6 +218,13 @@ pub struct Field {
     pub max_length: Option<usize>,
     /// A Basic TextArea on a field box (4 px corners), wrapping its lines.
     pub multiline: bool,
+    /// A TextArea's `padding` when not 6 (its sides take 4 more).
+    pub padding: Option<f64>,
+    /// A TextArea that only breaks at newlines.
+    pub no_wrap: bool,
+    pub read_only: bool,
+    /// Ctrl+Enter in a TextArea finishes it (`Accepted`) instead of adding a line.
+    pub ctrl_enter_accepts: bool,
     #[serde(flatten)]
     pub state: State,
 }

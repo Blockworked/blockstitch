@@ -44,6 +44,9 @@ rasterizing and text, not layout.
 | `property-paint/`, `property-paint.sh`, `fixtures/property-paint/` | G4: `PropertyForm` over two schemas (`fields.json`: every field type, conditions, groups, nesting, enums, lists) in 12 states; `tests/property_paint.rs` must paint the same list, layouts included |
 | `property-gestures/`, `property-gestures.sh`, `fixtures/property-gestures/` | G4: 62 typings, toggles, picks, slides, clicks and headings through `PropertyForm`, with the record each reports (a focused field commits again when it loses focus) and the rows and texts after; `tests/property_gestures.rs` must match, and `blockstitch-gpui`'s `tests/property_form.rs` replays them as pointer and key events |
 | `property-gpui.sh` | G4: `blockstitch-gpui`'s property form (`bin/property`) screenshotted against `Property.qml` in property-paint states |
+| `dialogs-paint/`, `dialogs-paint.sh`, `fixtures/dialogs-paint/` | G4: NameDialog, TextEditorDialog, BlockSettingsDialog and a StitchScreenDialog in 12 states; `tests/dialogs.rs` must paint the same list |
+| `dialogs-gestures/`, `dialogs-gestures.sh`, `fixtures/dialogs-gestures/` | G4: 53 steps of typing, keys, buttons, the checkbox and presses outside, with the signals each dialog emits and its texts and changes after; `tests/dialog_gestures.rs` must match, and `blockstitch-gpui`'s `tests/dialog.rs` replays them as events |
+| `dialogs-gpui.sh` | G4: `blockstitch-gpui`'s dialogs (`bin/dialog`) screenshotted against `Dialogs.qml` in dialogs-paint states |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),
 Python 3 with numpy and Pillow, and a Vulkan driver for GPUI (lavapipe works:

@@ -139,7 +139,8 @@ pub struct DialogPanel {
     pub content_height: f64,
     /// The fields and combo boxes, as each would be built.
     pub controls: Vec<(Rect, Part, Control)>,
-    /// The text areas, with their font size, padding, wrap and monospace.
+    /// Where each text area's text goes, with its font size, padding, wrap
+    /// and monospace.
     pub areas: Vec<(Rect, Part, AreaStyle)>,
 }
 
@@ -654,7 +655,7 @@ impl Draw<'_, '_> {
         at_end: bool,
         clip: Option<Rect>,
     ) {
-        self.out.areas.push(((x, y, w, h), part, style));
+        self.out.areas.push((text_box, part, style));
         self.out.hits.push(((x, y, w, h), part, clip));
         if self.look.bare || text.is_empty() {
             return;
@@ -978,9 +979,7 @@ impl Draw<'_, '_> {
                         at += 34.0;
                     } else if f.multiline {
                         let r = (x, at, w, 110.0);
-                        if !self.look.bare {
-                            self.rect(r, p.c("field"), 6.0, Some(p.c("border")));
-                        }
+                        self.rect(r, p.c("field"), 6.0, Some(p.c("border")));
                         let style = AreaStyle {
                             size: SMALL,
                             padding: 6.0,
