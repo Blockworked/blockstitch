@@ -1,0 +1,24 @@
+[
+ { "dialog": "name", "noun": "variable" },
+ { "dialog": "name", "noun": "list", "rename": "scores", "mode": "dark" },
+ { "dialog": "name", "noun": "dict", "placeholder": "e.g. inventory", "error": "A dict called inventory is already here" },
+ { "dialog": "name", "noun": "thing", "error": "A validation message which is long enough that it has to wrap onto a second line", "width": 420 },
+ { "dialog": "text", "text": "One line" },
+ { "dialog": "text", "text": "Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at all", "mode": "dark" },
+ { "dialog": "text", "text": "let x = 1;\nreturn x;", "monospace": true },
+ { "dialog": "text", "text": "Read only value", "readOnly": true },
+ { "dialog": "settings", "fields": [
+    { "id": "a", "label": "Enabled", "bool": true },
+    { "id": "b", "label": "Mode", "choices": [{ "label": "Fast", "value": "fast" }, { "label": "Slow", "value": "slow" }] },
+    { "id": "c", "label": "Name" },
+    { "id": "d", "label": "Count" },
+    { "id": "e", "label": "Notes", "multiline": true } ],
+   "values": { "a": { "kind": "Op", "op": "True", "args": [] }, "b": { "kind": "Text", "value": "slow" }, "c": { "kind": "Text", "value": "hero" },
+               "d": { "kind": "Number", "value": 3 }, "e": { "kind": "Text", "value": "First\nSecond" } } },
+ { "dialog": "settings", "mode": "dark", "fields": [
+    { "id": "a", "label": "Enabled", "bool": true },
+    { "id": "c", "label": "Name" } ],
+   "values": { "a": { "kind": "Op", "op": "False", "args": [] }, "c": { "kind": "Text", "value": "" } }, "error": "Something went wrong" },
+ { "dialog": "screen", "title": "Settings", "description": "Pick how this behaves. The description wraps when it is long enough to need a second line.", "fields": 3 },
+ { "dialog": "screen", "title": "A very long dialog title which should wrap within the available width", "fields": 14, "height": 500 }
+]
