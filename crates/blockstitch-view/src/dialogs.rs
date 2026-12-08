@@ -3,7 +3,9 @@
 //! TextEditorDialog, BlockSettingsDialog and a StitchScreenDialog of text
 //! fields. Held to the QML by `tests/parity/dialogs-paint.sh`.
 
-use serde_json::Value;
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
 
 use crate::controls::{Button, Check, Combo, Control, Field, State};
 use crate::layout::centred;
@@ -71,18 +73,20 @@ pub enum Kind {
     },
     Text {
         text: String,
+        /// The area's text as edited.
+        draft: String,
         monospace: bool,
         read_only: bool,
     },
     Settings {
         fields: Vec<SettingsField>,
-        /// Each field's current value (`changes` over `values`).
-        values: serde_json::Map<String, Value>,
-        /// What the text fields were opened with (`values`).
-        initial: serde_json::Map<String, Value>,
+        /// What the dialog was opened with.
+        values: Map<String, Value>,
+        /// The fields changed from `values`, as Apply hands them over.
+        changes: Map<String, Value>,
         error: String,
-        /// A number field holds something that isn't one.
-        invalid: bool,
+        /// Number fields holding something that isn't one.
+        invalid: BTreeMap<String, bool>,
     },
     /// A StitchScreenDialog over a column of text fields.
     Screen {
@@ -229,13 +233,257 @@ fn shown(v: Option<&Value>) -> String {
     }
 }
 
+/// What a dialog emits, in the order its QML signals fire.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Signal {
+    Accepted,
+    Rejected,
+    /// NameDialog's trimmed name, and the name being renamed.
+    Submitted(String, String),
+    TextAccepted(String),
+    ApplyRequested(Value),
+}
+
 pub struct Dialog {
     pub kind: Kind,
+    pub visible: bool,
 }
 
 impl Dialog {
     pub fn new(kind: Kind) -> Self {
-        Dialog { kind }
+        Dialog {
+            kind,
+            visible: true,
+        }
+    }
+
+    pub fn name(noun: &str, rename: &str, placeholder: &str) -> Self {
+        Dialog::new(Kind::Name {
+            noun: noun.into(),
+            rename: rename.into(),
+            placeholder: placeholder.into(),
+            text: rename.into(),
+            error: String::new(),
+        })
+    }
+
+    pub fn text(text: &str, monospace: bool, read_only: bool) -> Self {
+        Dialog::new(Kind::Text {
+            text: text.into(),
+            draft: text.into(),
+            monospace,
+            read_only,
+        })
+    }
+
+    pub fn settings(fields: Vec<SettingsField>, values: Map<String, Value>) -> Self {
+        Dialog::new(Kind::Settings {
+            fields,
+            values,
+            changes: Map::new(),
+            error: String::new(),
+            invalid: BTreeMap::new(),
+        })
+    }
+
+    /// A settings field's value: its change, else what it opened with.
+    pub fn current(&self, id: &str) -> Option<&Value> {
+        match &self.kind {
+            Kind::Settings {
+                values, changes, ..
+            } => changes.get(id).or_else(|| values.get(id)),
+            _ => None,
+        }
+    }
+
+    /// No settings field holds a number that isn't one.
+    pub fn valid(&self) -> bool {
+        match &self.kind {
+            Kind::Settings { invalid, .. } => !invalid.values().any(|v| *v),
+            _ => true,
+        }
+    }
+
+    /// NameDialog's `fail`: shows `message` and stays open.
+    pub fn fail(&mut self, message: &str) {
+        if let Kind::Name { error, .. } = &mut self.kind {
+            *error = message.into();
+        }
+        self.visible = true;
+    }
+
+    fn set_value(&mut self, id: &str, value: Value) {
+        if let Kind::Settings {
+            values,
+            changes,
+            error,
+            ..
+        } = &mut self.kind
+        {
+            if values.get(id) == Some(&value) {
+                changes.remove(id);
+            } else {
+                changes.insert(id.into(), value);
+            }
+            error.clear();
+        }
+    }
+
+    /// The user changed the text of a field or area to `text`.
+    pub fn edited(&mut self, part: Part, text: &str) {
+        let id = match (&mut self.kind, part) {
+            (Kind::Name { text: t, error, .. }, Part::Field(0)) => {
+                *t = text.into();
+                error.clear();
+                return;
+            }
+            (
+                Kind::Text {
+                    draft,
+                    read_only: false,
+                    ..
+                },
+                Part::Area(0),
+            ) => {
+                *draft = text.into();
+                return;
+            }
+            (Kind::Screen { fields, .. }, Part::Field(i)) => {
+                if let Some(f) = fields.get_mut(i) {
+                    *f = text.into();
+                }
+                return;
+            }
+            (Kind::Settings { fields, .. }, Part::Field(i) | Part::Area(i)) => {
+                match fields.get(i) {
+                    Some(f) => f.id.clone(),
+                    None => return,
+                }
+            }
+            _ => return,
+        };
+        if let Part::Area(_) = part {
+            self.set_value(&id, serde_json::json!({ "kind": "Text", "value": text }));
+            return;
+        }
+        let numeric = self
+            .current(&id)
+            .and_then(|v| v.get("kind"))
+            .and_then(Value::as_str)
+            == Some("Number");
+        let n = crate::collections::js_number(text).filter(|n| n.is_finite());
+        let bad = numeric && (text.trim().is_empty() || n.is_none());
+        if let Kind::Settings { invalid, .. } = &mut self.kind {
+            invalid.insert(id.clone(), bad);
+        }
+        if bad {
+            return;
+        }
+        let value = if numeric {
+            serde_json::json!({ "kind": "Number", "value": crate::property_form::num(n.unwrap_or(0.0)) })
+        } else {
+            serde_json::json!({ "kind": "Text", "value": text })
+        };
+        self.set_value(&id, value);
+    }
+
+    /// A press on `part`.
+    pub fn click(&mut self, part: Part) -> Vec<Signal> {
+        match (&self.kind, part) {
+            (Kind::Name { .. }, Part::Outside) => vec![],
+            (_, Part::Outside | Part::Close) => self.reject(),
+            (Kind::Settings { .. }, Part::Button(0)) => self.reject(),
+            (Kind::Settings { changes, .. }, Part::Button(1)) => {
+                if self.valid() {
+                    vec![Signal::ApplyRequested(Value::Object(changes.clone()))]
+                } else {
+                    vec![]
+                }
+            }
+            (Kind::Settings { fields, .. }, Part::Check(i)) => {
+                let Some(id) = fields.get(i).map(|f| f.id.clone()) else {
+                    return vec![];
+                };
+                let on = !enabled(self.current(&id));
+                self.set_value(&id, component_value(on));
+                vec![]
+            }
+            (Kind::Settings { .. }, _) => vec![],
+            (
+                Kind::Text {
+                    read_only: true, ..
+                },
+                Part::Button(0),
+            ) => self.reject(),
+            (_, Part::Button(0)) => self.accept(),
+            (_, Part::Button(1)) => self.reject(),
+            _ => vec![],
+        }
+    }
+
+    /// Whether a press on `part` takes the keyboard: not outside, and not on
+    /// a disabled Apply.
+    pub fn takes_focus(&self, part: Part) -> bool {
+        match (&self.kind, part) {
+            (_, Part::Outside | Part::Dialog | Part::Scroll) => false,
+            (Kind::Settings { .. }, Part::Button(1)) => self.valid(),
+            _ => true,
+        }
+    }
+
+    /// Return in a field, or Ctrl+Return in the text editor.
+    pub fn enter(&mut self, part: Part) -> Vec<Signal> {
+        match (&self.kind, part) {
+            (Kind::Name { .. }, Part::Field(0)) => self.accept(),
+            (
+                Kind::Text {
+                    read_only: false, ..
+                },
+                Part::Area(0),
+            ) => self.accept(),
+            _ => vec![],
+        }
+    }
+
+    pub fn escape(&mut self) -> Vec<Signal> {
+        self.reject()
+    }
+
+    fn reject(&mut self) -> Vec<Signal> {
+        self.visible = false;
+        vec![Signal::Rejected]
+    }
+
+    fn accept(&mut self) -> Vec<Signal> {
+        let mut out = vec![];
+        match &self.kind {
+            Kind::Name {
+                noun, rename, text, ..
+            } => {
+                let name = text.trim();
+                if name.is_empty() {
+                    // It reopens with the error.
+                    let empty = match noun.as_str() {
+                        "variable" => "Variable name can't be empty",
+                        "list" => "List name can't be empty",
+                        "dict" => "Dict name can't be empty",
+                        _ => "The name can't be empty",
+                    };
+                    self.fail(empty);
+                    return vec![Signal::Accepted];
+                }
+                out.push(Signal::Submitted(name.into(), rename.clone()));
+            }
+            Kind::Text {
+                draft,
+                read_only: false,
+                ..
+            } => out.push(Signal::TextAccepted(draft.clone())),
+            _ => {}
+        }
+        self.visible = false;
+        out.push(Signal::Accepted);
+        out
     }
 
     /// What has focus as the dialog opens.
@@ -537,7 +785,7 @@ impl Draw<'_, '_> {
                 h
             }
             Kind::Text {
-                text,
+                draft: text,
                 monospace,
                 read_only,
                 ..
@@ -615,9 +863,10 @@ impl Draw<'_, '_> {
                 self.scrolls(clip, self.content_height(d, w));
             }
             Kind::Text {
-                text,
+                draft: text,
                 monospace,
                 read_only,
+                ..
             } => {
                 let bh = self.text_box_height(text, *monospace, w);
                 let focus = self.look.focus == Some(Part::Area(0));
@@ -661,11 +910,11 @@ impl Draw<'_, '_> {
             }
             Kind::Settings {
                 fields,
-                values,
-                initial,
+                values: initial,
                 error,
-                invalid,
+                ..
             } => {
+                let invalid = &!d.valid();
                 let message = if *invalid {
                     "Enter a finite number".to_string()
                 } else {
@@ -684,7 +933,7 @@ impl Draw<'_, '_> {
                     if i > 0 {
                         at += 14.0;
                     }
-                    let value = values.get(&f.id);
+                    let value = d.current(&f.id);
                     let lw = p.measure.text(&f.label, SMALL, NORMAL).0.ceil();
                     self.label(&f.label, (x, at, lw), p.c("text"));
                     at += lh + 5.0;

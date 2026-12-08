@@ -28,11 +28,12 @@ StitchScreenDialog {
 
     function openForCreate() { renameTarget = ""; nameField.text = ""; error = ""; open(); nameField.forceActiveFocus(); }
     function openForRename(name) { renameTarget = name; nameField.text = name; error = ""; open(); nameField.forceActiveFocus(); nameField.selectAll(); }
-    function fail(message) { error = message; if (!visible) open(); nameField.forceActiveFocus(); }
+    function fail(message) { error = message; open(); nameField.forceActiveFocus(); }
 
     onAccepted: {
         const name = nameField.text.trim();
-        if (!name.length) { fail(phrase.empty); return; }
+        // accepted comes before the dialog closes, so reopen once it has.
+        if (!name.length) { Qt.callLater(fail, phrase.empty); return; }
         submitted(name, renameTarget);
     }
 

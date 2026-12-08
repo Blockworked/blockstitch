@@ -1,0 +1,32 @@
+[
+ { "case": "name-empty", "state": 0, "steps": [
+   { "key": "Return" }, { "type": "ab" }, { "key": "Escape" } ] },
+ { "case": "name-ok", "state": 0, "steps": [
+   { "type": "  x  " }, { "click": "ok" } ] },
+ { "case": "name-rename", "state": 1, "steps": [
+   { "type": "best" }, { "key": "Return" } ] },
+ { "case": "name-x", "state": 2, "steps": [ { "click": "outside" }, { "click": "x" } ] },
+ { "case": "name-cancel", "state": 3, "steps": [ { "type": "q" }, { "click": "cancel" } ] },
+ { "case": "text-keys", "state": 4, "steps": [
+   { "type": "!" }, { "key": "Return" }, { "type": "two" }, { "key": "Ctrl+Return" } ] },
+ { "case": "text-done", "state": 6, "steps": [ { "type": "\n}" }, { "click": "ok" } ] },
+ { "case": "text-cancel", "state": 5, "steps": [ { "type": "x" }, { "click": "cancel" } ] },
+ { "case": "text-outside", "state": 4, "steps": [ { "type": "x" }, { "click": "outside" } ] },
+ { "case": "text-escape", "state": 4, "steps": [ { "key": "Escape" } ] },
+ { "case": "text-readonly", "state": 7, "steps": [ { "type": "x" }, { "key": "Ctrl+Return" }, { "click": "ok" } ] },
+ { "case": "settings", "state": 8, "steps": [
+   { "click": "check", "index": 0 }, { "click": "check", "index": 0 },
+   { "click": "field", "index": 3 }, { "key": "Ctrl+A" }, { "type": "x" },
+   { "click": "apply" },
+   { "key": "Ctrl+A" }, { "type": "12" },
+   { "click": "field", "index": 2 }, { "type": "!" },
+   { "click": "area", "index": 4 }, { "key": "Ctrl+End" }, { "type": "\nThird" },
+   { "click": "apply" }, { "click": "cancel" } ] },
+ { "case": "settings-text", "state": 8, "steps": [
+   { "click": "field", "index": 2 }, { "key": "Ctrl+A" }, { "key": "Backspace" }, { "type": "hero" },
+   { "click": "field", "index": 3 }, { "key": "Ctrl+A" }, { "type": " 0x10 " }, { "key": "Ctrl+A" }, { "type": " " },
+   { "click": "outside" } ] },
+ { "case": "settings-escape", "state": 9, "steps": [ { "click": "check", "index": 0 }, { "key": "Escape" } ] },
+ { "case": "screen", "state": 10, "steps": [ { "click": "field", "index": 1 }, { "type": "!" }, { "click": "ok" } ] },
+ { "case": "screen-x", "state": 10, "steps": [ { "click": "x" } ] }
+]

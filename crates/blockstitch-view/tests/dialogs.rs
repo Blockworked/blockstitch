@@ -2,7 +2,7 @@
 //! opens each dialog in a state and records what the overlay paints; Rust
 //! must give the same list.
 
-use blockstitch_view::dialogs::{Dialog, DialogLook, Kind, SettingsField};
+use blockstitch_view::dialogs::DialogLook;
 use blockstitch_view::icons::Icons;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::{FontMetrics, Painter};
@@ -56,47 +56,9 @@ fn short(v: &Value) -> String {
     v.to_string()
 }
 
-fn dialog(st: &Value) -> Dialog {
-    let s = |k: &str| st.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let b = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
-    let kind = match s("dialog").as_str() {
-        "name" => Kind::Name {
-            noun: s("noun"),
-            rename: s("rename"),
-            placeholder: s("placeholder"),
-            text: s("rename"),
-            error: s("error"),
-        },
-        "text" => Kind::Text {
-            text: s("text"),
-            monospace: b("monospace"),
-            read_only: b("readOnly"),
-        },
-        "settings" => {
-            let values = st["values"].as_object().unwrap().clone();
-            Kind::Settings {
-                fields: st["fields"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(SettingsField::from_json)
-                    .collect(),
-                initial: values.clone(),
-                values,
-                error: s("error"),
-                invalid: false,
-            }
-        }
-        _ => Kind::Screen {
-            title: s("title"),
-            description: s("description"),
-            fields: (1..=st["fields"].as_u64().unwrap_or(0))
-                .map(|i| format!("Field {i}"))
-                .collect(),
-        },
-    };
-    Dialog::new(kind)
-}
+#[path = "support/dialog_state.rs"]
+mod dialog_state;
+use dialog_state::dialog;
 
 #[test]
 fn every_dialog_paints_like_qml() {

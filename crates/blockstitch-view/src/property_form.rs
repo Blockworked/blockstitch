@@ -164,7 +164,7 @@ fn present(v: Option<&Value>) -> bool {
     !matches!(v, None | Some(Value::Null))
 }
 
-fn num(f: f64) -> Value {
+pub fn num(f: f64) -> Value {
     let f = if f == 0.0 { 0.0 } else { f };
     if f.fract() == 0.0 && f.abs() < 9e15 {
         Value::from(f as i64)

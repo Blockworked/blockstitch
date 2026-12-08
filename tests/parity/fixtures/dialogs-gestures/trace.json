@@ -1,0 +1,1357 @@
+[
+{
+"case": "name-empty",
+"step": 0,
+"did": {
+"key": "Return"
+},
+"signals": [
+{
+"accepted": true
+}
+],
+"visible": true,
+"error": "Variable name can't be empty",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+""
+],
+"areas": []
+},
+{
+"case": "name-empty",
+"step": 1,
+"did": {
+"type": "ab"
+},
+"signals": [],
+"visible": true,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"ab"
+],
+"areas": []
+},
+{
+"case": "name-empty",
+"step": 2,
+"did": {
+"key": "Escape"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "name-ok",
+"step": 0,
+"did": {
+"type": "  x  "
+},
+"signals": [],
+"visible": true,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"  x  "
+],
+"areas": []
+},
+{
+"case": "name-ok",
+"step": 1,
+"did": {
+"click": "ok"
+},
+"signals": [
+{
+"submitted": "x",
+"renameTarget": ""
+},
+{
+"accepted": true
+}
+],
+"visible": false,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "name-rename",
+"step": 0,
+"did": {
+"type": "best"
+},
+"signals": [],
+"visible": true,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"best"
+],
+"areas": []
+},
+{
+"case": "name-rename",
+"step": 1,
+"did": {
+"key": "Return"
+},
+"signals": [
+{
+"submitted": "best",
+"renameTarget": "scores"
+},
+{
+"accepted": true
+}
+],
+"visible": false,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "name-x",
+"step": 0,
+"did": {
+"click": "outside"
+},
+"signals": [],
+"visible": true,
+"error": "A dict called inventory is already here",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+""
+],
+"areas": []
+},
+{
+"case": "name-x",
+"step": 1,
+"did": {
+"click": "x"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": "A dict called inventory is already here",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "name-cancel",
+"step": 0,
+"did": {
+"type": "q"
+},
+"signals": [],
+"visible": true,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"q"
+],
+"areas": []
+},
+{
+"case": "name-cancel",
+"step": 1,
+"did": {
+"click": "cancel"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": "",
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-keys",
+"step": 0,
+"did": {
+"type": "!"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"One line!"
+]
+},
+{
+"case": "text-keys",
+"step": 1,
+"did": {
+"key": "Return"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"One line!\n"
+]
+},
+{
+"case": "text-keys",
+"step": 2,
+"did": {
+"type": "two"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"One line!\ntwo"
+]
+},
+{
+"case": "text-keys",
+"step": 3,
+"did": {
+"key": "Ctrl+Return"
+},
+"signals": [
+{
+"textAccepted": "One line!\ntwo"
+},
+{
+"accepted": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-done",
+"step": 0,
+"did": {
+"type": "\n}"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"let x = 1;\nreturn x;\n}"
+]
+},
+{
+"case": "text-done",
+"step": 1,
+"did": {
+"click": "ok"
+},
+"signals": [
+{
+"textAccepted": "let x = 1;\nreturn x;\n}"
+},
+{
+"accepted": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-cancel",
+"step": 0,
+"did": {
+"type": "x"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"Line one\nLine two\nA third line that is long enough to wrap around inside the editor when it is not monospace at allx"
+]
+},
+{
+"case": "text-cancel",
+"step": 1,
+"did": {
+"click": "cancel"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-outside",
+"step": 0,
+"did": {
+"type": "x"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"One linex"
+]
+},
+{
+"case": "text-outside",
+"step": 1,
+"did": {
+"click": "outside"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-escape",
+"step": 0,
+"did": {
+"key": "Escape"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "text-readonly",
+"step": 0,
+"did": {
+"type": "x"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"Read only value"
+]
+},
+{
+"case": "text-readonly",
+"step": 1,
+"did": {
+"key": "Ctrl+Return"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": [
+"Read only value"
+]
+},
+{
+"case": "text-readonly",
+"step": 2,
+"did": {
+"click": "ok"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "settings",
+"step": 0,
+"did": {
+"click": "check",
+"index": 0
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "False",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 1,
+"did": {
+"click": "check",
+"index": 0
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 2,
+"did": {
+"click": "field",
+"index": 3
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 3,
+"did": {
+"key": "Ctrl+A"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 4,
+"did": {
+"type": "x"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": false,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"x"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 5,
+"did": {
+"click": "apply"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": false,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"x"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 6,
+"did": {
+"key": "Ctrl+A"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": false,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+"hero",
+"x"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 7,
+"did": {
+"type": "12"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+}
+},
+"fields": [
+"hero",
+"12"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 8,
+"did": {
+"click": "field",
+"index": 2
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+}
+},
+"fields": [
+"hero",
+"12"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 9,
+"did": {
+"type": "!"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+}
+},
+"fields": [
+"hero!",
+"12"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 10,
+"did": {
+"click": "area",
+"index": 4
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+}
+},
+"fields": [
+"hero!",
+"12"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 11,
+"did": {
+"key": "Ctrl+End"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+}
+},
+"fields": [
+"hero!",
+"12"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings",
+"step": 12,
+"did": {
+"type": "\nThird"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+},
+"e": {
+"kind": "Text",
+"value": "First\nSecond\nThird"
+}
+},
+"fields": [
+"hero!",
+"12"
+],
+"areas": [
+"First\nSecond\nThird"
+]
+},
+{
+"case": "settings",
+"step": 13,
+"did": {
+"click": "apply"
+},
+"signals": [
+{
+"applyRequested": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+},
+"e": {
+"kind": "Text",
+"value": "First\nSecond\nThird"
+}
+}
+}
+],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+},
+"e": {
+"kind": "Text",
+"value": "First\nSecond\nThird"
+}
+},
+"fields": [
+"hero!",
+"12"
+],
+"areas": [
+"First\nSecond\nThird"
+]
+},
+{
+"case": "settings",
+"step": 14,
+"did": {
+"click": "cancel"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+},
+"d": {
+"kind": "Number",
+"value": 12
+},
+"c": {
+"kind": "Text",
+"value": "hero!"
+},
+"e": {
+"kind": "Text",
+"value": "First\nSecond\nThird"
+}
+},
+"fields": [],
+"areas": []
+},
+{
+"case": "settings-text",
+"step": 0,
+"did": {
+"click": "field",
+"index": 2
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 1,
+"did": {
+"key": "Ctrl+A"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 2,
+"did": {
+"key": "Backspace"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"c": {
+"kind": "Text",
+"value": ""
+}
+},
+"fields": [
+"",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 3,
+"did": {
+"type": "hero"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 4,
+"did": {
+"click": "field",
+"index": 3
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 5,
+"did": {
+"key": "Ctrl+A"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {},
+"fields": [
+"hero",
+"3"
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 6,
+"did": {
+"type": " 0x10 "
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"d": {
+"kind": "Number",
+"value": 16
+}
+},
+"fields": [
+"hero",
+" 0x10 "
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 7,
+"did": {
+"key": "Ctrl+A"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"d": {
+"kind": "Number",
+"value": 16
+}
+},
+"fields": [
+"hero",
+" 0x10 "
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 8,
+"did": {
+"type": " "
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": false,
+"changes": {
+"d": {
+"kind": "Number",
+"value": 16
+}
+},
+"fields": [
+"hero",
+" "
+],
+"areas": [
+"First\nSecond"
+]
+},
+{
+"case": "settings-text",
+"step": 9,
+"did": {
+"click": "outside"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": "",
+"valid": false,
+"changes": {
+"d": {
+"kind": "Number",
+"value": 16
+}
+},
+"fields": [],
+"areas": []
+},
+{
+"case": "settings-escape",
+"step": 0,
+"did": {
+"click": "check",
+"index": 0
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [
+""
+],
+"areas": []
+},
+{
+"case": "settings-escape",
+"step": 1,
+"did": {
+"key": "Escape"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": "",
+"valid": true,
+"changes": {
+"a": {
+"kind": "Op",
+"op": "True",
+"args": [],
+"saved": {
+"kind": "Bool"
+}
+}
+},
+"fields": [],
+"areas": []
+},
+{
+"case": "screen",
+"step": 0,
+"did": {
+"click": "field",
+"index": 1
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"Field 1",
+"Field 2",
+"Field 3"
+],
+"areas": []
+},
+{
+"case": "screen",
+"step": 1,
+"did": {
+"type": "!"
+},
+"signals": [],
+"visible": true,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [
+"Field 1",
+"Field 2!",
+"Field 3"
+],
+"areas": []
+},
+{
+"case": "screen",
+"step": 2,
+"did": {
+"click": "ok"
+},
+"signals": [
+{
+"accepted": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+},
+{
+"case": "screen-x",
+"step": 0,
+"did": {
+"click": "x"
+},
+"signals": [
+{
+"rejected": true
+}
+],
+"visible": false,
+"error": null,
+"errorText": null,
+"valid": null,
+"changes": null,
+"fields": [],
+"areas": []
+}
+]
