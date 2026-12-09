@@ -62,6 +62,12 @@ Item {
             compare(dropped.kind, "insert_instruction");
             compare(dropped.strandId, branch.strandId);
             compare(dropped.path, [{ index: 0 }]);
+            const origin = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const local = canvas.mapFromItem(null, point.x, point.y);
+            console.log("PARITY-REPORTER-BRANCH " + JSON.stringify({
+                definition: definition, floating: canvas.floatingValues[0], spec: spec,
+                origin: [origin.x, origin.y], to: [local.x, local.y], edit: dropped
+            }));
             canvas.floatingValues = [{ id: "floating", x: 0, y: 0, value: { kind: "Call", block_id: "custom", args: [], branches: [[dropped.instruction]] } }];
             tryVerify(() => !!canvas.collectContainers().find(c => c.strandId === branch.strandId && c.list.length === 1));
             const instruction = canvas.findBlockItem(canvas, dropped.instruction.id);

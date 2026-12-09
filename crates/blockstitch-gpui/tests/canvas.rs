@@ -1567,3 +1567,58 @@ fn palette_factories_replay_qt_placement(cx: &mut TestAppContext) {
     });
     assert_eq!(*seen.borrow(), trace.edits);
 }
+
+#[gpui::test]
+fn palette_drop_into_empty_reporter_branch_matches_qt(cx: &mut TestAppContext) {
+    use blockstitch_view::comments::Floating;
+    use blockstitch_view::palette_drag::PaletteEdit;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        definition: Value,
+        floating: Floating,
+        spec: Value,
+        origin: (f64, f64),
+        to: (f64, f64),
+        edit: PaletteEdit,
+    }
+
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/palette-drag/reporter-branch.json"
+    ))
+    .unwrap();
+    let PaletteEdit::InsertInstruction { instruction, .. } = &trace.edit else {
+        panic!("Qt should insert into the branch");
+    };
+    let id = instruction["id"].as_str().unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            Document {
+                floating: vec![trace.floating],
+                definitions: vec![trace.definition],
+                ..Default::default()
+            },
+            (650.0, 900.0),
+            trace.origin,
+            cx,
+        )
+    });
+    let seen = Rc::new(RefCell::new(vec![]));
+    cx.update(|_, app| {
+        let log = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = event {
+                log.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+        view.update(app, |canvas, cx| {
+            assert!(canvas.palette_begin(&trace.spec, (0.0, 0.0), id, cx));
+            canvas.palette_move(trace.to, cx);
+            canvas.palette_end(trace.to, cx);
+        });
+    });
+    assert_eq!(*seen.borrow(), [trace.edit]);
+}

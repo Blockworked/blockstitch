@@ -34,6 +34,7 @@ rasterizing and text, not layout.
 | `palette-gpui.sh` | G4: `blockstitch-gpui`'s live palette (`bin/palette`) screenshotted against `Palette.qml` (its `shot=` mode) in a spread of those states |
 | `palette-drag/`, `palette-drag.sh`, `fixtures/palette-drag/` | G4: replay palette drop edits, preview gaps, landing holds, cancellation on lock and document switch, host-supplied instruction and value factories, and the host's variable creation policy |
 | `fixtures/palette-drag/trash.json` | G4: replay whole-strand, tail, field and floating-value trash drops, with outside and locked releases |
+| `reporter-branch.sh`, `fixtures/palette-drag/reporter-branch.json` | G4: replay a palette instruction dropped into an empty reporter branch |
 | `dock/`, `dock.sh`, `fixtures/dock/` | G4: replay dock tab selection, folding, single-tab strip visibility and inner-edge resizing at both limits |
 | `scroll/tst_ScrollViewTrace.qml`, `fixtures/scroll-view/` | G4: replay two-axis scrolling, fixed page chrome, title wrapping and reveal on focus |
 | `comments/`, `comments.sh`, `fixtures/comments/` | G4: comment cards (attached, collapsed, wrapped, tall, light) and floating values over the basic document; `tests/comments.rs` must paint the same, connectors and wrap points included |

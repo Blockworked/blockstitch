@@ -530,8 +530,10 @@ pub fn branches(cx: &Context, board: &Board) -> Vec<crate::snap::BranchRef> {
                 .flatten()
                 .filter_map(|b| ids.get(b).cloned())
                 .collect();
-            let lists = v.get("branches").and_then(Value::as_array);
-            for (k, list) in lists.into_iter().flatten().enumerate() {
+            let Some(Kind::Surface { surface, .. }) = body.children.first().map(|n| &n.kind) else {
+                return;
+            };
+            for k in 0..surface.mouth_heights.len() {
                 let Some(g) = body.children.get(1 + k) else {
                     continue;
                 };
@@ -544,7 +546,7 @@ pub fn branches(cx: &Context, board: &Board) -> Vec<crate::snap::BranchRef> {
                     id: format!("@reporter-branch:{id}"),
                     x: nx + body.x + g.x,
                     y: ny + body.y + g.y,
-                    list: list.as_array().cloned().unwrap_or_default(),
+                    list: v["branches"][k].as_array().cloned().unwrap_or_default(),
                     owners: owners.clone(),
                 });
             }

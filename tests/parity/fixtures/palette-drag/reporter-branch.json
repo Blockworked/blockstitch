@@ -1,0 +1,64 @@
+{
+    "definition": {
+        "id": "custom",
+        "shape": "ReturnsBool",
+        "pieces": [
+            {
+                "kind": "Label",
+                "text": "reporter"
+            },
+            {
+                "kind": "Branch",
+                "name": "first"
+            }
+        ]
+    },
+    "floating": {
+        "id": "floating",
+        "x": 0,
+        "y": 0,
+        "value": {
+            "kind": "Call",
+            "block_id": "custom",
+            "args": [],
+            "branches": []
+        }
+    },
+    "spec": {
+        "kind": "instruction",
+        "instruction": {
+            "id": "palette",
+            "type": "Wait",
+            "duration": {
+                "kind": "Number",
+                "value": 10
+            }
+        }
+    },
+    "origin": [
+        325,
+        450
+    ],
+    "to": [
+        408,
+        512
+    ],
+    "edit": {
+        "kind": "insert_instruction",
+        "strandId": "@reporter-branch:{\"location\":{\"kind\":\"Floating\",\"floating_id\":\"floating\",\"path\":[]},\"slot\":0}",
+        "path": [
+            {
+                "index": 0
+            }
+        ],
+        "instruction": {
+            "id": "7d738b76-c4b9-4785-a358-18b2de9ae7ea",
+            "type": "Wait",
+            "duration": {
+                "kind": "Number",
+                "value": 10
+            }
+        },
+        "targetY": null
+    }
+}
