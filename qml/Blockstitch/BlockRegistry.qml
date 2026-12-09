@@ -58,6 +58,10 @@ QtObject {
     // location's locationKey while it listens.
     property var keyCaptureHandler: null
     property string capturingKey: ""
+    // While the host captures a key, the combo built so far spelled for
+    // display ("Ctrl +", "Copilot + A"); "" when nothing is held yet. A
+    // capturing key field shows it in place of its hint.
+    property string capturePreview: ""
     function requestKeyCapture(location) { if (keyCaptureHandler) keyCaptureHandler(location); }
     function deliverPreview(key, text, isError) {
         preview = { key: key, text: text, error: !!isError };

@@ -20,7 +20,7 @@ Item {
         anchors.centerIn: parent
         font.pixelSize: Theme.blockText
         visible: keycaps.showHint
-        text: chip.keyCapturing ? qsTr("Press keys...") : qsTr("Click to set key")
+        text: chip.keyCapturing ? (BlockRegistry.capturePreview || qsTr("Press keys...")) : qsTr("Click to set key")
         color: chip.keyCapturing ? "white" : Theme.text
     }
     Row {

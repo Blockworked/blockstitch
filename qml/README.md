@@ -106,7 +106,9 @@ the slot's location, so the host can open a picker and write the choice back
 like a typed edit. `keyArg: {index}` draws that arg as keycaps while it holds
 text, and a click calls `BlockRegistry.keyCaptureHandler(location)`; set
 `BlockRegistry.capturingKey` to `BlockRegistry.locationKey(location)` while
-the host listens, and write the key back into that location.
+the host listens, and write the key back into that location. While listening,
+set `BlockRegistry.capturePreview` to the combo built so far ("Ctrl +") and
+the capturing field shows it in place of its hint.
 
 A row's `components` keep a block short: each is an optional group of pieces
 the user adds from the "+" at the end of the row (or the block's right-click

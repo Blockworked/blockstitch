@@ -63,6 +63,8 @@ Item {
     property color referenceColor: parameterDefinition && parameterDefinition.color
         ? parameterDefinition.color : partStyle ? Theme.partFieldReference : Theme.accent
     function keyPartLabel(k) {
+        // The stored key stays "Meta"; only the label follows the platform.
+        const meta = Qt.platform.os === "windows" ? "Windows" : "Super";
         const named = {
             Control: "Ctrl",
             LeftControl: "Ctrl",
@@ -70,7 +72,8 @@ Item {
             Shift: "Shift",
             LeftShift: "Shift",
             RightShift: "Shift",
-            Meta: "Super",
+            Meta: meta,
+            Super: meta,
             Escape: "Esc",
             Return: "Enter",
             Space: "Space",
