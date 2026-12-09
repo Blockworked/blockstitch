@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
+use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas, TrashEdit};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::editor::StitchEditor;
 use blockstitch_gpui::palette::{PaletteEvent, StitchPalette};
@@ -15,7 +15,7 @@ use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::palette::Config;
 use blockstitch_view::palette_drag::PaletteEdit;
-use blockstitch_view::palette_panel::Target;
+use blockstitch_view::palette_panel::{Target, Trash};
 use blockstitch_view::rows::{Operator, Registry, Row};
 use blockstitch_view::value_drag::Location;
 use gpui::{AppContext, Modifiers, MouseButton, MouseDownEvent, TestAppContext, point, px, size};
@@ -23,6 +23,140 @@ use serde::Deserialize;
 use serde_json::Value;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
+
+#[gpui::test]
+fn drag_to_trash_replays_qt_deletion_commands(cx: &mut TestAppContext) {
+    use blockstitch_view::comments::{Floating, floating};
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Case {
+        source: String,
+        to: (f32, f32),
+        locked: bool,
+        over_trash: bool,
+        edits: Vec<TrashEdit>,
+    }
+    #[derive(Deserialize)]
+    struct Trace {
+        strand: Value,
+        floating: Floating,
+        row: Row,
+        origin: (f64, f64),
+        cases: Vec<Case>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/palette-drag/trash.json"
+    ))
+    .unwrap();
+    let doc = Document {
+        strands: vec![trace.strand],
+        floating: vec![trace.floating],
+        ..Default::default()
+    };
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("Wait".into(), trace.row)]));
+    let registry = Rc::new(registry);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        let palette = cx.new(|cx| {
+            let mut palette =
+                StitchPalette::new(kit.clone(), registry.clone(), Config::default(), window, cx);
+            palette.state.width = 200.0;
+            palette.state.height = 560.0;
+            palette
+        });
+        let canvas = cx.new(|cx| {
+            let mut canvas = StitchCanvas::new(
+                kit.clone(),
+                registry,
+                doc.clone(),
+                (700.0, 560.0),
+                trace.origin,
+                cx,
+            );
+            canvas.set_duration_scale(0.0);
+            canvas
+        });
+        StitchEditor::new(kit, palette, canvas, cx)
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let (canvas, palette) = cx.update(|_, cx| {
+        let log = seen.clone();
+        cx.subscribe(&editor, move |_, event: &CanvasEvent, _| {
+            log.borrow_mut().push(event.clone());
+        })
+        .detach();
+        let editor = editor.read(cx);
+        (editor.canvas.clone(), editor.palette.clone())
+    });
+    for case in trace.cases {
+        let from = cx.update(|_, app| {
+            editor.update(app, |editor, cx| {
+                editor.switch_document(doc.clone(), cx);
+                editor.set_palette_locked(case.locked, cx);
+            });
+            let canvas = canvas.read(app);
+            let layout = canvas.layout();
+            let strand = layout
+                .strand(
+                    "s",
+                    40.0 + trace.origin.0,
+                    40.0 + trace.origin.1,
+                    doc.strands[0]["instructions"].as_array().unwrap(),
+                )
+                .unwrap();
+            let hit = if case.source == "floating" {
+                let node = floating(&layout, &doc.floating[0], trace.origin).unwrap();
+                (node.x + node.w / 2.0, node.y + 1.0)
+            } else {
+                let mut hit = None;
+                strand.walk(0.0, 0.0, &mut |node, x, y| match &node.kind {
+                    Kind::Block { id, .. } if id == &case.source => hit = Some((x + 6.0, y + 14.0)),
+                    Kind::Chip {
+                        draggable: true, ..
+                    } if case.source == "field" => {
+                        hit = Some((x + node.w / 2.0, y + 1.0));
+                    }
+                    _ => {}
+                });
+                hit.unwrap_or_else(|| panic!("{} missing from strand", case.source))
+            };
+            let (ox, oy) = canvas.to_view(point(px(0.0), px(0.0)));
+            point(px((hit.0 - ox) as f32), px((hit.1 - oy) as f32))
+        });
+        cx.run_until_parked();
+        let none = Modifiers::none();
+        let to = point(px(case.to.0), px(case.to.1));
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, Some(MouseButton::Left), none);
+        cx.run_until_parked();
+        let trash = cx.update(|_, app| palette.read(app).state.trash);
+        assert_eq!(
+            trash,
+            if case.over_trash {
+                Trash::Armed
+            } else {
+                Trash::Active
+            },
+            "{}",
+            case.source
+        );
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        cx.run_until_parked();
+        assert_eq!(
+            cx.update(|_, app| palette.read(app).state.trash),
+            Trash::Off
+        );
+        let actual = std::mem::take(&mut *seen.borrow_mut());
+        let expected: Vec<_> = case.edits.into_iter().map(CanvasEvent::Trash).collect();
+        assert_eq!(actual, expected, "{}", case.source);
+    }
+}
 
 #[gpui::test]
 fn key_fields_replay_qt_capture_without_starting_a_drag(cx: &mut TestAppContext) {

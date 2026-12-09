@@ -83,7 +83,7 @@ fn boxes(strand: &Node) -> Vec<Rect> {
             Kind::TextField { text, .. } => ("StitchTextField", None, None, Some(text.clone())),
             Kind::EnumLeaf { text, .. } => ("EnumLeaf", None, None, Some(text.clone())),
             Kind::BoxLeaf { text, .. } => ("BoxLeaf", None, None, Some(text.clone())),
-            Kind::Button => ("PieceButton", None, None, None),
+            Kind::Button { .. } => ("PieceButton", None, None, None),
             Kind::Capsule => ("ComponentCapsule", None, None, None),
             Kind::AddComponent(_) => ("AddComponent", None, None, None),
             Kind::RemoveComponent(_) => ("RemoveComponent", None, None, None),

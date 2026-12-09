@@ -1,0 +1,274 @@
+[
+    {
+        "props": {
+            "edge": "bottom",
+            "size": 180
+        },
+        "initial": {
+            "open": true,
+            "selected": 0,
+            "strip": true,
+            "extent": 180,
+            "panel": "assets",
+            "edits": []
+        },
+        "steps": [
+            {
+                "input": {
+                    "click": [
+                        110.265625,
+                        15
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 1,
+                    "strip": true,
+                    "extent": 180,
+                    "panel": "log",
+                    "edits": [
+                        {
+                            "tabRequested": 1
+                        }
+                    ]
+                }
+            },
+            {
+                "input": {
+                    "click": [
+                        110.265625,
+                        15
+                    ]
+                },
+                "state": {
+                    "open": false,
+                    "selected": 1,
+                    "strip": true,
+                    "extent": 30,
+                    "panel": null,
+                    "edits": [
+                        {
+                            "openRequested": false
+                        }
+                    ]
+                }
+            },
+            {
+                "input": {
+                    "click": [
+                        41.40625,
+                        15
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 0,
+                    "strip": true,
+                    "extent": 180,
+                    "panel": "assets",
+                    "edits": [
+                        {
+                            "tabRequested": 0
+                        },
+                        {
+                            "openRequested": true
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "props": {
+            "edge": "left",
+            "open": false
+        },
+        "initial": {
+            "open": false,
+            "selected": 0,
+            "strip": true,
+            "extent": 34,
+            "panel": null,
+            "edits": []
+        },
+        "steps": [
+            {
+                "input": {
+                    "click": [
+                        17,
+                        47
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 1,
+                    "strip": true,
+                    "extent": 200,
+                    "panel": "log",
+                    "edits": [
+                        {
+                            "tabRequested": 1
+                        },
+                        {
+                            "openRequested": true
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "props": {
+            "edge": "right",
+            "hideSingleTab": true,
+            "tabs": [
+                {
+                    "title": "Assets",
+                    "iconName": "folder"
+                }
+            ]
+        },
+        "initial": {
+            "open": true,
+            "selected": 0,
+            "strip": false,
+            "extent": 200,
+            "panel": "assets",
+            "edits": []
+        },
+        "steps": [
+            {
+                "input": {
+                    "fold": true
+                },
+                "state": {
+                    "open": false,
+                    "selected": 0,
+                    "strip": true,
+                    "extent": 34,
+                    "panel": null,
+                    "edits": []
+                }
+            },
+            {
+                "input": {
+                    "click": [
+                        17,
+                        19
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 0,
+                    "strip": false,
+                    "extent": 200,
+                    "panel": "assets",
+                    "edits": [
+                        {
+                            "tabRequested": 0
+                        },
+                        {
+                            "openRequested": true
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "props": {
+            "edge": "left",
+            "size": 200,
+            "minSize": 150,
+            "maxSize": 300
+        },
+        "initial": {
+            "open": true,
+            "selected": 0,
+            "strip": true,
+            "extent": 200,
+            "panel": "assets",
+            "edits": []
+        },
+        "steps": [
+            {
+                "input": {
+                    "drag": [
+                        [
+                            199,
+                            200
+                        ],
+                        [
+                            249,
+                            200
+                        ]
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 0,
+                    "strip": true,
+                    "extent": 250,
+                    "panel": "assets",
+                    "edits": [
+                        {
+                            "resizeRequested": 250
+                        }
+                    ]
+                }
+            },
+            {
+                "input": {
+                    "drag": [
+                        [
+                            249,
+                            200
+                        ],
+                        [
+                            -151,
+                            200
+                        ]
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 0,
+                    "strip": true,
+                    "extent": 150,
+                    "panel": "assets",
+                    "edits": [
+                        {
+                            "resizeRequested": 150
+                        }
+                    ]
+                }
+            },
+            {
+                "input": {
+                    "drag": [
+                        [
+                            149,
+                            200
+                        ],
+                        [
+                            549,
+                            200
+                        ]
+                    ]
+                },
+                "state": {
+                    "open": true,
+                    "selected": 0,
+                    "strip": true,
+                    "extent": 300,
+                    "panel": "assets",
+                    "edits": [
+                        {
+                            "resizeRequested": 300
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+]

@@ -121,6 +121,7 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                 CanvasEvent::Palette(_)
                 | CanvasEvent::Collection(_)
                 | CanvasEvent::KeyCaptureRequested(_)
+                | CanvasEvent::Trash(_)
                 | CanvasEvent::InstructionEdited(_) => return,
             };
             // The trace names Details' argument `details`.

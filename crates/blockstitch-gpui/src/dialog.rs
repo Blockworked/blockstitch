@@ -136,7 +136,12 @@ impl StitchDialog {
         cx: &mut Context<Self>,
     ) {
         // Fields and areas take their own presses.
-        let painted = |part: Part| !matches!(part, Part::Field(_) | Part::Area(_) | Part::Scroll);
+        let painted = |part: Part| {
+            !matches!(
+                part,
+                Part::Field(_) | Part::Area(_) | Part::Combo(_) | Part::Scroll
+            )
+        };
         match *p {
             Pointer::Move { at, .. } => {
                 let hit = Some(panel.hit(at.0, at.1)).filter(|p| painted(*p));
@@ -211,6 +216,10 @@ impl StitchDialog {
 
     fn control_event(&mut self, part: Part, ev: &ControlEvent, cx: &mut Context<Self>) {
         match ev {
+            ControlEvent::Selected(index) => {
+                self.dialog.selected(part, *index);
+                cx.notify();
+            }
             ControlEvent::Edited(text) => {
                 self.dialog.edited(part, text);
                 cx.notify();
@@ -347,7 +356,7 @@ impl Render for StitchDialog {
         let (mut kids, mut inner) = (vec![], vec![]);
         let mut used = vec![];
         for ((x, y, w, h), part, c) in &panel.controls {
-            if !matches!(c, Control::Field(_)) {
+            if !matches!(c, Control::Field(_) | Control::Combo(_)) {
                 continue;
             }
             let e = self.sync(*part, (*w, *h), Some(c), None, window, cx);

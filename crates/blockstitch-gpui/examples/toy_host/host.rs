@@ -10,7 +10,7 @@ use blockstitch_core::editor::{
 };
 use blockstitch_core::graph::{self, BlockGraph, BlockKind, InputValueType, Instruction, RefKind};
 use blockstitch_core::value::Value;
-use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
+use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas, TrashEdit};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::editor::StitchEditor;
 use blockstitch_gpui::palette::StitchPalette;
@@ -213,6 +213,7 @@ impl Host {
             CanvasEvent::Edit(edit) => self.edit(edit),
             CanvasEvent::Value(edit) => self.value_edit(edit),
             CanvasEvent::Palette(edit) => self.palette(edit),
+            CanvasEvent::Trash(edit) => self.trash(edit),
             CanvasEvent::Note(edit) => self.step(|g| {
                 match edit {
                     NoteEdit::CommentMoved { comment, x, y } => {
@@ -236,6 +237,35 @@ impl Host {
                 Ok(())
             }),
             CanvasEvent::Collection(_) | CanvasEvent::KeyCaptureRequested(_) => Ok(false),
+        }
+    }
+
+    fn trash(&mut self, edit: &TrashEdit) -> Result<bool, String> {
+        match edit {
+            TrashEdit::RemoveStrand { strand_id } => self.step(|g| {
+                g.remove_strand(strand_id);
+                Ok(())
+            }),
+            TrashEdit::RemoveInstructions {
+                strand_id,
+                path: p,
+                count,
+            } => self.run(EditCommand::RemoveInstructions {
+                strand_id: strand_id.clone(),
+                path: path(p),
+                count: *count,
+            }),
+            TrashEdit::RemoveFloatingValue { floating_id } => self.step(|g| {
+                g.remove_floating_value(floating_id);
+                Ok(())
+            }),
+            TrashEdit::TakeValue { location: l } => {
+                let l = location(l)?;
+                self.step(|g| {
+                    g.take_value(&l);
+                    Ok(())
+                })
+            }
         }
     }
 
@@ -268,16 +298,7 @@ impl Host {
                 target_path,
                 ..
             } => self.step(|g| g.merge_tail(strand, &path(p), target, &path(target_path))),
-            // Released off the canvas: the toy has no trash, so it deletes.
-            Edit::Outside {
-                strand,
-                path: p,
-                tail,
-            } => self.run(EditCommand::RemoveInstructions {
-                strand_id: strand.clone(),
-                path: path(p),
-                count: *tail,
-            }),
+            Edit::Outside { .. } => Ok(false),
         }
     }
 
@@ -312,17 +333,17 @@ impl Host {
                 g.move_floating_value(floating, x, y);
                 Ok(())
             }),
-            ValueEdit::ValueDragOutside { location: l, .. } => {
-                let l = location(l)?;
+            ValueEdit::ValueDragOutside { .. } => Ok(false),
+            ValueEdit::ValueReplaced {
+                location: l,
+                value: replacement,
+            } => {
+                let (l, replacement) = (location(l)?, value(replacement)?);
                 self.step(|g| {
-                    match &l {
-                        ValueLocation::Floating { floating_id, path } if path.is_empty() => {
-                            g.remove_floating_value(floating_id);
-                        }
-                        _ => {
-                            g.take_value(&l);
-                        }
-                    }
+                    let slot = g
+                        .value_at_mut(&l)
+                        .ok_or("The value changed. Reopen its settings.")?;
+                    *slot = replacement;
                     Ok(())
                 })
             }

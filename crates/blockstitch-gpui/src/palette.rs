@@ -28,7 +28,7 @@ use gpui::{
 };
 use serde_json::Value;
 
-use crate::KeyPress;
+use crate::RowPress;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 
@@ -92,7 +92,7 @@ pub struct StitchPalette {
     drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
     entry_field: Option<EntryField>,
-    key_press: Option<KeyPress>,
+    key_press: Option<RowPress<blockstitch_view::value_drag::Location>>,
     pub state: State,
     search: Entity<StitchControl>,
     scroll: SmoothScroll,
@@ -184,9 +184,18 @@ impl StitchPalette {
     }
 
     pub fn set_trash(&mut self, trash: Trash, cx: &mut Context<Self>) {
+        if self.state.trash == trash {
+            return;
+        }
         self.finish_entry_field(cx);
         self.state.trash = trash;
         cx.notify();
+    }
+
+    pub(crate) fn contains_window_point(&self, point: Point<Pixels>) -> bool {
+        let local = point - self.window_origin.get();
+        (0.0..self.state.width).contains(&f64::from(local.x))
+            && (0.0..self.state.height).contains(&f64::from(local.y))
     }
 
     /// `flyoutShown`: the flyout's list is showing.
@@ -288,7 +297,7 @@ impl StitchPalette {
             return false;
         };
         if let RowControl::KeyCapture(location) = control.target {
-            self.key_press = Some(KeyPress::new(at, location));
+            self.key_press = Some(RowPress::new(at, location));
             return true;
         }
         if let RowControl::TextField {

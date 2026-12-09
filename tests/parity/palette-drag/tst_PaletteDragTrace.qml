@@ -216,5 +216,59 @@ Item {
                 spec: spec, to: to, offset: offset, origin: [o.x, o.y], traces: traces
             }));
         }
+
+        function test_trash() {
+            const row = { icon: "clock", head: [{ kind: "label", text: "wait" },
+                { kind: "value", field: "WaitDuration", key: "duration", unit: "ms" }] };
+            const authoredRow = JSON.parse(JSON.stringify(row));
+            BlockRegistry.registerRows({ Wait: row });
+            const op = { kind: "Op", op: "Add", args: [
+                { kind: "Number", value: 1 }, { kind: "Number", value: 2 }
+            ] };
+            const strand = { id: "s", x: 40, y: 40, instructions: [
+                { id: "head", type: "Wait", duration: { kind: "Number", value: 100 } },
+                { id: "tail", type: "Wait", duration: op }
+            ] };
+            const floating = { id: "f", x: 140, y: 110, value: op };
+            const field = { kind: "Field", strand_id: "s", index: [{ index: 1 }], field_id: "WaitDuration", path: [] };
+            const floatingSlot = { kind: "Floating", floating_id: "f", path: [] };
+            const cases = [
+                { source: "tail", path: [{ index: 1 }], count: 1, to: [50, 300], locked: false },
+                { source: "head", path: [{ index: 0 }], count: 2, to: [50, 300], locked: false },
+                { source: "field", location: field, to: [50, 300], locked: false },
+                { source: "floating", location: floatingSlot, to: [50, 300], locked: false },
+                { source: "head", path: [{ index: 0 }], count: 2, to: [980, 300], locked: false },
+                { source: "tail", path: [{ index: 1 }], count: 1, to: [50, 300], locked: true }
+            ];
+            canvas.x = 200;
+            canvas.width = 700;
+            canvas.strands = [strand];
+            canvas.floatingValues = [floating];
+            controller.trashContains = (x, y) => x >= 0 && x < 200 && y >= 0 && y < root.height;
+            waitForRendering(canvas);
+            const origin = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const ghost = find(controller, "canvasDragGhost");
+            for (const step of cases) {
+                canvas.endSettle();
+                controller.locked = step.locked;
+                root.edits = [];
+                if (step.location) {
+                    canvas.beginValueDrag(step.location, op, 500, 180, 5, 5, 120, 32);
+                    canvas.moveValueDrag(...step.to);
+                } else {
+                    canvas.beginDrag("s", step.path, step.count, 500, 180, 5, 5, 200, 58);
+                    canvas.moveDrag(...step.to);
+                }
+                step.overTrash = controller.overTrash;
+                verify(ghost.visible);
+                if (step.location) canvas.endValueDrag(...step.to);
+                else canvas.endDrag(...step.to);
+                step.edits = root.edits;
+            }
+            compare(cases.map(s => s.edits.length), [1, 1, 1, 1, 0, 0]);
+            console.log("PARITY-TRASH " + JSON.stringify({
+                strand: strand, floating: floating, row: authoredRow, origin: [origin.x, origin.y], cases: cases
+            }));
+        }
     }
 }

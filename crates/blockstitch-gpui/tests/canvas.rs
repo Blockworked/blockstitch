@@ -240,7 +240,8 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                     | CanvasEvent::Note(_)
                     | CanvasEvent::Collection(_)
                     | CanvasEvent::InstructionEdited(_)
-                    | CanvasEvent::KeyCaptureRequested(_) => return,
+                    | CanvasEvent::KeyCaptureRequested(_)
+                    | CanvasEvent::Trash(_) => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -1180,4 +1181,235 @@ fn reporter_drag_carries_the_typed_argument_before_the_document_refreshes(cx: &m
     assert_eq!(text, "200");
     assert_eq!(location.path(), [0]);
     assert_eq!(value["args"][0]["value"].as_f64(), Some(200.0));
+}
+
+#[gpui::test]
+fn custom_statement_settings_replay_qt_conflict_and_apply(cx: &mut TestAppContext) {
+    use blockstitch_view::dialogs::{Kind as DialogKind, Part};
+    use blockstitch_view::layout::Kind;
+    use blockstitch_view::value_drag::InstructionAt;
+    use gpui::VisualTestContext;
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        definition: Value,
+        instruction: Value,
+        stale: Value,
+        unrelated: Value,
+        error: String,
+        change: String,
+        edits: Vec<InstructionAt>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/fields/settings.json"
+    ))
+    .unwrap();
+    let document = |instruction: &Value| Document {
+        strands: vec![json!({"id": "strand", "x": 40, "y": 40, "instructions": [instruction]})],
+        definitions: vec![trace.definition.clone()],
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            document(&trace.instruction),
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    frame(cx);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let button = cx.update(|_, app| {
+        let log = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            log.borrow_mut().push(event.clone());
+        })
+        .detach();
+        let block = view.read(app).layout().block(&trace.instruction).unwrap();
+        let mut button = None;
+        block.walk(40.0, 40.0, &mut |node, x, y| {
+            if matches!(&node.kind, Kind::Button { screen: Some(id) } if id == "options") {
+                button = Some(point(
+                    px((x + node.w / 2.0) as f32),
+                    px((y + node.h / 2.0) as f32),
+                ));
+            }
+        });
+        button.expect("custom settings button in the call row")
+    });
+    cx.simulate_click(button, Modifiers::none());
+    frame(cx);
+    let dialog = cx.update(|_, app| view.read(app).settings_dialog().unwrap());
+    let hit = |cx: &mut VisualTestContext, part| {
+        cx.update(|window, app| {
+            let panel = dialog.read(app).paint(window, app);
+            let ((x, y, w, h), _, _) = panel
+                .hits
+                .iter()
+                .find(|(_, p, _)| *p == part)
+                .expect("dialog part");
+            point(px((x + w / 2.0) as f32), px((y + h / 2.0) as f32))
+        })
+    };
+    let count = hit(cx, Part::Field(0));
+    cx.simulate_mouse_move(count, None, Modifiers::none());
+    cx.simulate_click(count, Modifiers::none());
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input(&trace.change);
+    frame(cx);
+    cx.update(|_, app| {
+        let form = &dialog.read(app).dialog;
+        assert_eq!(
+            form.current("count").unwrap()["value"].as_f64(),
+            trace.change.parse().ok()
+        );
+    });
+    cx.update(|_, app| {
+        view.update(app, |c, cx| {
+            c.set_document(document(&trace.stale));
+            cx.notify();
+        })
+    });
+    frame(cx);
+    let apply = hit(cx, Part::Button(1));
+    cx.simulate_mouse_move(apply, None, Modifiers::none());
+    frame(cx);
+    cx.simulate_click(apply, Modifiers::none());
+    frame(cx);
+    assert!(seen.borrow().is_empty(), "{:?}", seen.borrow());
+    cx.update(|_, app| {
+        let DialogKind::Settings { error, .. } = &dialog.read(app).dialog.kind else {
+            unreachable!()
+        };
+        assert_eq!(*error, trace.error);
+        view.update(app, |c, cx| {
+            c.set_document(document(&trace.unrelated));
+            cx.notify();
+        });
+    });
+    frame(cx);
+    let apply = hit(cx, Part::Button(1));
+    cx.simulate_mouse_move(apply, None, Modifiers::none());
+    frame(cx);
+    cx.simulate_click(apply, Modifiers::none());
+    frame(cx);
+    let expected: Vec<_> = trace
+        .edits
+        .into_iter()
+        .map(CanvasEvent::InstructionEdited)
+        .collect();
+    assert_eq!(*seen.borrow(), expected);
+    assert!(cx.update(|_, app| view.read(app).settings_dialog().is_none()));
+}
+
+#[gpui::test]
+fn custom_reporter_settings_replay_qt_and_keep_saved_value(cx: &mut TestAppContext) {
+    use blockstitch_view::comments::{Floating, floating};
+    use blockstitch_view::dialogs::Part;
+    use blockstitch_view::layout::Kind;
+    use blockstitch_view::value_drag::{Location, ValueEdit};
+    use gpui::VisualTestContext;
+
+    #[derive(Deserialize)]
+    struct Replacement {
+        location: Location,
+        value: Value,
+    }
+    #[derive(Deserialize)]
+    struct Trace {
+        definition: Value,
+        floating: Floating,
+        edits: Vec<Replacement>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/fields/reporter-settings.json"
+    ))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            Document {
+                floating: vec![trace.floating.clone()],
+                definitions: vec![trace.definition],
+                ..Default::default()
+            },
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    frame(cx);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let button =
+        cx.update(|_, app| {
+            let log = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                log.borrow_mut().push(event.clone());
+            })
+            .detach();
+            let node = floating(&view.read(app).layout(), &trace.floating, (0.0, 0.0)).unwrap();
+            let mut hit = None;
+            node.walk(0.0, 0.0, &mut |node, x, y| {
+            if matches!(&node.kind, Kind::ReporterSettings { screen, .. } if screen == "options") {
+                hit = Some(point(px((x + node.w / 2.0) as f32), px((y + node.h / 2.0) as f32)));
+            }
+        });
+            hit.expect("custom settings button in the reporter")
+        });
+    let none = Modifiers::none();
+    cx.simulate_mouse_move(button, None, none);
+    cx.simulate_click(button, none);
+    frame(cx);
+    let dialog = cx.update(|_, app| view.read(app).settings_dialog().unwrap());
+    let click = |cx: &mut VisualTestContext, part| {
+        let pos = cx.update(|window, app| {
+            let panel = dialog.read(app).paint(window, app);
+            let ((x, y, w, h), _, _) = panel
+                .hits
+                .iter()
+                .find(|(_, p, _)| *p == part)
+                .expect("dialog part");
+            point(px((x + w / 2.0) as f32), px((y + h / 2.0) as f32))
+        });
+        cx.simulate_mouse_move(pos, None, none);
+        cx.simulate_click(pos, none);
+        frame(cx);
+    };
+    click(cx, Part::Check(0));
+    click(cx, Part::Combo(1));
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    click(cx, Part::Button(1));
+    let expected: Vec<_> = trace
+        .edits
+        .into_iter()
+        .map(|edit| {
+            CanvasEvent::Value(ValueEdit::ValueReplaced {
+                location: edit.location,
+                value: edit.value,
+            })
+        })
+        .collect();
+    assert_eq!(*seen.borrow(), expected);
+    assert!(cx.update(|_, app| view.read(app).settings_dialog().is_none()));
 }

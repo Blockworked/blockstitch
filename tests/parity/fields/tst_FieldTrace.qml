@@ -184,5 +184,88 @@ Item {
                 edits: root.edits.slice(before.edits)
             }));
         }
+
+        function test_z_settings_draft() {
+            const definition = { id: "settings-call", shape: "Normal", pieces: [
+                { kind: "Label", id: "label", text: "configure" },
+                { kind: "Input", id: "mode", name: "Mode" },
+                { kind: "Input", id: "count", name: "Count", ui: { screen_only: true } },
+                { kind: "Button", id: "options", text: "Options", title: "Configure", inputs: ["count"] }
+            ] };
+            const instruction = { id: "field-block", type: "CallBlock", block_id: definition.id, args: [
+                { kind: "Text", value: "before" }, { kind: "Number", value: 5 }
+            ] };
+            canvas.blockDefinitions = [definition];
+            root.block = instruction;
+            tryVerify(() => !!findChild(canvas, "blockScreenButton_options"));
+            const owner = find(canvas, child => child.instruction && child.instruction.id === instruction.id
+                && typeof child.openCustomScreen === "function");
+            verify(owner);
+            const start = root.edits.length;
+            mouseClick(findChild(owner, "blockScreenButton_options"));
+            tryVerify(() => !!findChild(owner, "blockSettingsDialog"));
+            const screen = findChild(owner, "blockSettingsDialog");
+            tryCompare(screen, "opened", true);
+            screen.setValue("count", { kind: "Number", value: 12 });
+            const updated = JSON.parse(JSON.stringify(instruction));
+            updated.args[1].value = 7;
+            root.block = updated;
+            tryVerify(() => !!findChild(screen, "applyBlockSettings"));
+            mouseClick(findChild(screen, "applyBlockSettings"));
+            verify(screen.errorText.length > 0);
+            compare(root.edits.length, start);
+            const unrelated = JSON.parse(JSON.stringify(instruction));
+            unrelated.args[0].value = "unrelated";
+            root.block = unrelated;
+            mouseClick(findChild(screen, "applyBlockSettings"));
+            tryCompare(root.edits, "length", start + 1);
+            console.log("PARITY-SETTINGS " + JSON.stringify({
+                definition: definition, instruction: instruction, stale: updated, unrelated: unrelated,
+                error: screen.errorText, change: "12", edits: root.edits.slice(start)
+            }));
+        }
+
+        function test_z_reporter_settings() {
+            const definition = { id: "reporter-call", shape: "ReturnsValue", pieces: [
+                { kind: "Label", id: "label", text: "reporter" },
+                { kind: "Input", id: "enabled", name: "Enabled", value_type: "Bool" },
+                { kind: "Input", id: "mode", name: "Mode", ui: { choices: [
+                    {label: "Fast", value: "fast"}, {label: "Careful", value: "careful"}
+                ] } },
+                { kind: "Button", id: "options", text: "Options", title: "Configure", inputs: ["enabled", "mode"] }
+            ] };
+            const floating = { id: "reporter", x: 40, y: 100, value: {
+                kind: "Call", block_id: definition.id, saved: { kind: "Number", value: 99 },
+                args: [BlockRegistry.componentValue(false), { kind: "Text", value: "fast" }]
+            } };
+            canvas.blockDefinitions = [definition];
+            canvas.floatingValues = [floating];
+            const edits = [];
+            BlockRegistry.valueReplacementHandler = (location, value) => edits.push({ location: location, value: value });
+            tryVerify(() => !!findChild(canvas, "customSettingsButton"));
+            const owner = find(canvas, child => child.valueData && child.valueData.block_id === definition.id
+                && typeof child.openCustomScreen === "function");
+            verify(owner);
+            mouseClick(findChild(owner, "customSettingsButton"));
+            tryVerify(() => !!findChild(owner, "blockSettingsDialog"));
+            const screen = findChild(owner, "blockSettingsDialog");
+            tryCompare(screen, "opened", true);
+            const control = name => find(screen.contentItem, child => child.visible && child.objectName === name);
+            tryVerify(() => !!control("blockSettingsBoolean"));
+            mouseClick(control("blockSettingsBoolean"));
+            const choices = control("blockSettingsChoice");
+            mouseClick(choices);
+            tryCompare(choices.popup, "opened", true);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            mouseClick(findChild(screen, "applyBlockSettings"));
+            tryCompare(edits, "length", 1);
+            BlockRegistry.valueReplacementHandler = null;
+            compare(edits[0].value.saved.value, 99);
+            compare(edits[0].value.args[0].op, "True");
+            compare(edits[0].value.args[1].value, "careful");
+            console.log("PARITY-REPORTER-SETTINGS " + JSON.stringify({ definition: definition, floating: floating, edits: edits }));
+            canvas.floatingValues = [];
+        }
     }
 }

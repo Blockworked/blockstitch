@@ -60,6 +60,95 @@ impl SettingsField {
     }
 }
 
+/// A custom block settings form and the arguments it was opened against.
+pub struct SettingsDraft {
+    pieces: Value,
+    args: Value,
+    inputs: Vec<(String, usize)>,
+}
+
+impl SettingsDraft {
+    pub fn open(
+        definition: &Value,
+        button_id: &str,
+        instruction: &Value,
+    ) -> Option<(Self, Dialog)> {
+        let pieces = definition.get("pieces")?.as_array()?;
+        let button = pieces
+            .iter()
+            .find(|p| p["kind"] == "Button" && p["id"] == button_id)?;
+        let args = instruction["args"].clone();
+        let mut inputs = vec![];
+        let mut fields = vec![];
+        let mut values = Map::new();
+        let declared: Vec<_> = pieces.iter().filter(|p| p["kind"] == "Input").collect();
+        for id in button["inputs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            let Some((index, input)) = declared.iter().enumerate().find(|(_, p)| p["id"] == id)
+            else {
+                continue;
+            };
+            let mut field = SettingsField::from_json(&serde_json::json!({
+                "id": id, "label": input["name"], "bool": input["value_type"] == "Bool",
+                "multiline": input["multiline"], "choices": input["ui"]["choices"]
+            }));
+            let value = args.get(index);
+            if let Some(value) = value {
+                values.insert(id.into(), value.clone());
+            }
+            if field.label.is_empty() {
+                field.label = id.into();
+            }
+            fields.push(field);
+            inputs.push((id.into(), index));
+        }
+        let mut dialog = Dialog::settings(fields, values);
+        dialog.title_override = button["title"].as_str().map(str::to_owned);
+        Some((
+            Self {
+                pieces: definition["pieces"].clone(),
+                args,
+                inputs,
+            },
+            dialog,
+        ))
+    }
+
+    pub fn apply(
+        &self,
+        definition: &Value,
+        current: &Value,
+        changes: &Map<String, Value>,
+    ) -> Result<Option<Value>, &'static str> {
+        if changes.is_empty() {
+            return Ok(None);
+        }
+        if definition["pieces"] != self.pieces {
+            return Err("The block changed. Reopen its settings.");
+        }
+        let mut updated = current.clone();
+        let mut args = current["args"].as_array().cloned().unwrap_or_default();
+        for (id, value) in changes {
+            let Some((_, index)) = self.inputs.iter().find(|(input, _)| input == id) else {
+                return Err("The block's inputs changed. Reopen its settings.");
+            };
+            if self.args.get(*index) != args.get(*index) {
+                return Err("An input changed while this screen was open. Reopen its settings.");
+            }
+            if args.len() <= *index {
+                args.resize(*index + 1, Value::Null);
+            }
+            args[*index] = value.clone();
+        }
+        updated["args"] = Value::Array(args);
+        Ok(Some(updated))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Kind {
     /// "Make a ..." or "Rename ...".
@@ -248,6 +337,7 @@ pub enum Signal {
 pub struct Dialog {
     pub kind: Kind,
     pub visible: bool,
+    pub title_override: Option<String>,
 }
 
 impl Dialog {
@@ -255,6 +345,7 @@ impl Dialog {
         Dialog {
             kind,
             visible: true,
+            title_override: None,
         }
     }
 
@@ -305,10 +396,11 @@ impl Dialog {
         }
     }
 
-    /// NameDialog's `fail`: shows `message` and stays open.
+    /// Shows a validation or apply error without closing the dialog.
     pub fn fail(&mut self, message: &str) {
-        if let Kind::Name { error, .. } = &mut self.kind {
-            *error = message.into();
+        match &mut self.kind {
+            Kind::Name { error, .. } | Kind::Settings { error, .. } => *error = message.into(),
+            _ => {}
         }
         self.visible = true;
     }
@@ -328,6 +420,23 @@ impl Dialog {
             }
             error.clear();
         }
+    }
+
+    pub fn selected(&mut self, part: Part, index: usize) {
+        let (Kind::Settings { fields, .. }, Part::Combo(field)) = (&self.kind, part) else {
+            return;
+        };
+        let Some(field) = fields.get(field) else {
+            return;
+        };
+        let Some((_, value)) = field.choices.get(index) else {
+            return;
+        };
+        let (id, value) = (
+            field.id.clone(),
+            serde_json::json!({"kind": "Text", "value": value}),
+        );
+        self.set_value(&id, value);
     }
 
     /// The user changed the text of a field or area to `text`.
@@ -497,6 +606,9 @@ impl Dialog {
     }
 
     pub fn title(&self) -> String {
+        if let Some(title) = &self.title_override {
+            return title.clone();
+        }
         match &self.kind {
             Kind::Name { noun, rename, .. } => {
                 let (make, re, _) = phrases(noun);
@@ -631,7 +743,7 @@ impl Draw<'_, '_> {
     }
 
     fn control(&mut self, r: Rect, part: Part, clip: Option<Rect>, c: Control) {
-        let bare = self.look.bare && matches!(c, Control::Field(_));
+        let bare = self.look.bare && matches!(c, Control::Field(_) | Control::Combo(_));
         if !bare {
             self.p
                 .paint_control(&c, r.0, r.1, r.2, r.3, &mut self.out.items);

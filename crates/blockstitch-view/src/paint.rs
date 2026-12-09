@@ -269,7 +269,20 @@ impl Painter<'_> {
                 }
             }
             Kind::Field | Kind::Keycap | Kind::Pick | Kind::Summary { .. } => out.push(field()),
-            Kind::Button => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
+            Kind::Button { .. } => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
+            Kind::ReporterSettings { text, .. } => self.paint_control(
+                &crate::controls::Control::Button(crate::controls::Button {
+                    text: text.clone(),
+                    icon_name: "settings-2".into(),
+                    enabled: true,
+                    ..Default::default()
+                }),
+                x,
+                y,
+                w,
+                h,
+                out,
+            ),
             Kind::Capsule => out.push(rect(self.c("panelRaised"), 7.0, Some(self.c("border")))),
             Kind::Badge => out.push(rect(self.c("panelRaised"), h / 2.0, Some(self.c("border")))),
             Kind::AddComponent(_) => out.push(rect(CLEAR.into(), 11.0, Some(self.c("border")))),

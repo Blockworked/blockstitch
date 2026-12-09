@@ -21,6 +21,8 @@ sed -n 's/.*PARITY-PALETTE-LANDING //p' "$log" |
     python3 -m json.tool > "$here/fixtures/palette-drag/landing.json"
 sed -n 's/.*PARITY-PALETTE-VARIABLE //p' "$log" |
     python3 -m json.tool > "$here/fixtures/palette-drag/variable.json"
+sed -n 's/.*PARITY-TRASH //p' "$log" |
+    python3 -m json.tool > "$here/fixtures/palette-drag/trash.json"
 # A surface's outline follows from its shape and an icon's body from its
 # name, so the scenes leave both out.
 python3 -c '

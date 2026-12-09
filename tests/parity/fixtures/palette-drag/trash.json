@@ -1,0 +1,211 @@
+{
+    "strand": {
+        "id": "s",
+        "x": 40,
+        "y": 40,
+        "instructions": [
+            {
+                "id": "head",
+                "type": "Wait",
+                "duration": {
+                    "kind": "Number",
+                    "value": 100
+                }
+            },
+            {
+                "id": "tail",
+                "type": "Wait",
+                "duration": {
+                    "kind": "Op",
+                    "op": "Add",
+                    "args": [
+                        {
+                            "kind": "Number",
+                            "value": 1
+                        },
+                        {
+                            "kind": "Number",
+                            "value": 2
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "floating": {
+        "id": "f",
+        "x": 140,
+        "y": 110,
+        "value": {
+            "kind": "Op",
+            "op": "Add",
+            "args": [
+                {
+                    "kind": "Number",
+                    "value": 1
+                },
+                {
+                    "kind": "Number",
+                    "value": 2
+                }
+            ]
+        }
+    },
+    "row": {
+        "icon": "clock",
+        "head": [
+            {
+                "kind": "label",
+                "text": "wait"
+            },
+            {
+                "kind": "value",
+                "field": "WaitDuration",
+                "key": "duration",
+                "unit": "ms"
+            }
+        ]
+    },
+    "origin": [
+        450,
+        280
+    ],
+    "cases": [
+        {
+            "source": "tail",
+            "path": [
+                {
+                    "index": 1
+                }
+            ],
+            "count": 1,
+            "to": [
+                50,
+                300
+            ],
+            "locked": false,
+            "overTrash": true,
+            "edits": [
+                {
+                    "kind": "remove_instructions",
+                    "strandId": "s",
+                    "path": [
+                        {
+                            "index": 1
+                        }
+                    ],
+                    "count": 1
+                }
+            ]
+        },
+        {
+            "source": "head",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "count": 2,
+            "to": [
+                50,
+                300
+            ],
+            "locked": false,
+            "overTrash": true,
+            "edits": [
+                {
+                    "kind": "remove_strand",
+                    "strandId": "s"
+                }
+            ]
+        },
+        {
+            "source": "field",
+            "location": {
+                "kind": "Field",
+                "strand_id": "s",
+                "index": [
+                    {
+                        "index": 1
+                    }
+                ],
+                "field_id": "WaitDuration",
+                "path": []
+            },
+            "to": [
+                50,
+                300
+            ],
+            "locked": false,
+            "overTrash": true,
+            "edits": [
+                {
+                    "kind": "take_value",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s",
+                        "index": [
+                            {
+                                "index": 1
+                            }
+                        ],
+                        "field_id": "WaitDuration",
+                        "path": []
+                    }
+                }
+            ]
+        },
+        {
+            "source": "floating",
+            "location": {
+                "kind": "Floating",
+                "floating_id": "f",
+                "path": []
+            },
+            "to": [
+                50,
+                300
+            ],
+            "locked": false,
+            "overTrash": true,
+            "edits": [
+                {
+                    "kind": "remove_floating_value",
+                    "floatingId": "f"
+                }
+            ]
+        },
+        {
+            "source": "head",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "count": 2,
+            "to": [
+                980,
+                300
+            ],
+            "locked": false,
+            "overTrash": false,
+            "edits": []
+        },
+        {
+            "source": "tail",
+            "path": [
+                {
+                    "index": 1
+                }
+            ],
+            "count": 1,
+            "to": [
+                50,
+                300
+            ],
+            "locked": true,
+            "overTrash": true,
+            "edits": []
+        }
+    ]
+}

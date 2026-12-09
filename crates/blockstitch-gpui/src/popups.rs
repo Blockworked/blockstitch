@@ -493,6 +493,21 @@ impl Render for StitchPage {
 const BAR_HOLD: f64 = 0.45;
 const BAR_FADE: f64 = 0.2;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScrollAxis {
+    Horizontal,
+    Vertical,
+}
+
+impl ScrollAxis {
+    fn along(self, x: f64, y: f64) -> f64 {
+        match self {
+            Self::Horizontal => x,
+            Self::Vertical => y,
+        }
+    }
+}
+
 /// StitchScrollView / StitchListView: host content panned by WheelPan's
 /// smooth wheel, with the Basic style's scroll bar.
 pub struct StitchScroll {
@@ -504,11 +519,11 @@ pub struct StitchScroll {
     last_frame: Option<Instant>,
     /// When the bar last had a reason to show.
     active: Option<Instant>,
-    over_bar: bool,
+    over_bar: Option<ScrollAxis>,
     /// ScrollBar.AlwaysOn: the bar never fades.
     pub always_on: bool,
     /// A handle drag: where it started and the offset then.
-    drag: Option<(f64, f64)>,
+    drag: Option<(ScrollAxis, f64, f64)>,
 }
 
 impl StitchScroll {
@@ -527,7 +542,7 @@ impl StitchScroll {
             scroll: SmoothScroll::default(),
             last_frame: None,
             active: None,
-            over_bar: false,
+            over_bar: None,
             always_on: false,
             drag: None,
         }
@@ -535,6 +550,22 @@ impl StitchScroll {
 
     pub fn offset(&self) -> f64 {
         self.view.content_y
+    }
+
+    pub fn offsets(&self) -> (f64, f64) {
+        (self.view.content_x, self.view.content_y)
+    }
+
+    pub fn set_content_width(&mut self, width: f64, cx: &mut Context<Self>) {
+        self.view.content_width = width;
+        let x = self.view.content_x;
+        self.scroll
+            .scroll_to(&mut self.view, x, f64::NAN, false, 0.0, 0.0);
+        cx.notify();
+    }
+
+    pub fn set_duration_scale(&mut self, scale: f64) {
+        self.scroll.speed = scale;
     }
 
     pub fn set_content_height(&mut self, h: f64, cx: &mut Context<Self>) {
@@ -552,12 +583,23 @@ impl StitchScroll {
 
     fn wheel(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
         let (angle, pixel, touchpad) = match ev.delta {
-            ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
-            ScrollDelta::Pixels(d) => (f64::from(d.y) * 12.0, f64::from(d.y), true),
+            ScrollDelta::Lines(d) => (
+                (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
+                (0.0, 0.0),
+                false,
+            ),
+            ScrollDelta::Pixels(d) => (
+                (f64::from(d.x) * 12.0, f64::from(d.y) * 12.0),
+                (f64::from(d.x), f64::from(d.y)),
+                true,
+            ),
         };
-        let dy = self.scroll.wheel_step(angle, pixel, touchpad, 3.0);
-        if self.view.content_height > self.view.height {
-            self.scroll.scroll_by(&mut self.view, 0.0, dy, !touchpad);
+        let dx = self.scroll.wheel_step(angle.0, pixel.0, touchpad, 3.0);
+        let dy = self.scroll.wheel_step(angle.1, pixel.1, touchpad, 3.0);
+        if (dx != 0.0 && self.view.content_width > self.view.width)
+            || (dy != 0.0 && self.view.content_height > self.view.height)
+        {
+            self.scroll.scroll_by(&mut self.view, dx, dy, !touchpad);
             self.active = Some(Instant::now());
             self.last_frame = None;
             cx.stop_propagation();
@@ -578,10 +620,14 @@ impl StitchScroll {
         } else {
             self.last_frame = None;
         }
-        if self.over_bar || self.drag.is_some() {
+        if self.over_bar.is_some() || self.drag.is_some() {
             self.active = Some(now);
         }
-        self.scroll.running() || self.bar_opacity() > 0.0
+        self.scroll.running()
+            || (!self.always_on
+                && self.over_bar.is_none()
+                && self.drag.is_none()
+                && self.bar_opacity() > 0.0)
     }
 
     fn bar_opacity(&self) -> f64 {
@@ -597,23 +643,42 @@ impl StitchScroll {
         }
     }
 
-    fn bar_pointer(&mut self, p: &Pointer, cx: &mut Context<Self>) {
-        let b = (0.0, 0.0, self.size.0, self.size.1);
-        let handle = scroll_handle(b, self.view.content_height, self.view.content_y);
+    fn axis_metrics(&self, axis: ScrollAxis) -> (f64, f64, f64) {
+        (
+            axis.along(self.view.width, self.view.height),
+            axis.along(self.view.content_width, self.view.content_height),
+            axis.along(self.view.content_x, self.view.content_y),
+        )
+    }
+
+    fn bar_pointer(&mut self, axis: ScrollAxis, p: &Pointer, cx: &mut Context<Self>) {
+        let (extent, content, offset) = self.axis_metrics(axis);
+        let handle = scroll_handle((0.0, 0.0, 10.0, extent), content, offset);
+        let scroll_to = |this: &mut Self, to, smooth| {
+            let (x, y) = match axis {
+                ScrollAxis::Horizontal => (to, f64::NAN),
+                ScrollAxis::Vertical => (f64::NAN, to),
+            };
+            this.scroll
+                .scroll_to(&mut this.view, x, y, smooth, 0.0, 0.0);
+        };
         match *p {
             Pointer::Move { at, inside } => {
-                if self.over_bar != inside {
-                    self.over_bar = inside;
+                if inside && self.over_bar != Some(axis) {
+                    self.over_bar = Some(axis);
+                    cx.notify();
+                } else if !inside && self.over_bar == Some(axis) {
+                    self.over_bar = None;
+                    self.active = Some(Instant::now());
                     cx.notify();
                 }
-                if let (Some((y0, o0)), Some(h)) = (self.drag, handle) {
-                    // The handle moves with the pointer across the track.
-                    let room = self.size.1 - 4.0 - h.3;
-                    let span = self.view.content_height - self.view.height;
+                if let (Some((held, start, from)), Some(h)) = (self.drag, handle)
+                    && held == axis
+                {
+                    let room = extent - 4.0 - h.3;
                     if room > 0.0 {
-                        let y = o0 + (at.1 - y0) / room * span;
-                        self.scroll
-                            .scroll_to(&mut self.view, f64::NAN, y, false, 0.0, 0.0);
+                        let delta = axis.along(at.0, at.1) - start;
+                        scroll_to(self, from + delta / room * (content - extent), false);
                         cx.notify();
                     }
                 }
@@ -625,19 +690,25 @@ impl StitchScroll {
                 ..
             } => {
                 if let Some(h) = handle {
-                    let y = at.1;
-                    if y >= h.1 && y < h.1 + h.3 {
-                        self.drag = Some((y, self.view.content_y));
+                    let pos = axis.along(at.0, at.1);
+                    if pos >= h.1 && pos < h.1 + h.3 {
+                        self.drag = Some((axis, pos, offset));
                     } else {
-                        // A press on the track pages toward it.
-                        let page = self.view.height * if y < h.1 { 1.0 } else { -1.0 };
-                        self.scroll.scroll_by(&mut self.view, 0.0, page, true);
+                        let page = extent * if pos < h.1 { -1.0 } else { 1.0 };
+                        scroll_to(self, offset + page, true);
                     }
                     self.active = Some(Instant::now());
                     cx.notify();
                 }
             }
-            Pointer::Up { .. } if self.drag.take().is_some() => cx.notify(),
+            Pointer::Up {
+                button: MouseButton::Left,
+                ..
+            } if self.drag.is_some_and(|(held, ..)| held == axis) => {
+                self.drag = None;
+                self.active = Some(Instant::now());
+                cx.notify();
+            }
             _ => {}
         }
     }
@@ -645,20 +716,53 @@ impl StitchScroll {
 
 impl Render for StitchScroll {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (w, h) = self.size;
+        if (self.view.width, self.view.height) != self.size {
+            self.view.width = w;
+            self.view.height = h;
+            let (x, y) = self.offsets();
+            self.scroll.scroll_to(&mut self.view, x, y, false, 0.0, 0.0);
+        }
         if self.tick() {
             window.request_animation_frame();
         }
-        let (w, h) = self.size;
-        let mut bar = vec![];
-        self.kit.painter().paint_scroll_bar(
-            (-(w - 10.0), 0.0, w, h),
-            self.view.content_height,
-            self.view.content_y,
-            self.drag.is_some(),
-            self.bar_opacity(),
-            &mut bar,
-        );
-        let entity = cx.entity();
+        let bars = [ScrollAxis::Horizontal, ScrollAxis::Vertical]
+            .into_iter()
+            .filter_map(|axis| {
+                let (extent, content, offset) = self.axis_metrics(axis);
+                if content <= extent {
+                    return None;
+                }
+                let mut items = vec![];
+                self.kit.painter().paint_scroll_bar(
+                    (0.0, 0.0, 10.0, extent),
+                    content,
+                    offset,
+                    self.drag.is_some_and(|(held, ..)| held == axis),
+                    self.bar_opacity(),
+                    &mut items,
+                );
+                let bounds = match axis {
+                    ScrollAxis::Horizontal => {
+                        for item in &mut items {
+                            if let Item::Rect { x, y, w, h, .. } = item {
+                                std::mem::swap(x, y);
+                                std::mem::swap(w, h);
+                            }
+                        }
+                        (0.0, h - 10.0, w, 10.0)
+                    }
+                    ScrollAxis::Vertical => (w - 10.0, 0.0, 10.0, h),
+                };
+                Some(place(bounds).child(surface(
+                    items,
+                    cx.entity(),
+                    false,
+                    None,
+                    move |this: &mut Self, p, _, cx| this.bar_pointer(axis, p, cx),
+                )))
+            })
+            .collect::<Vec<_>>();
         div()
             .relative()
             .w(px(w as f32))
@@ -668,17 +772,11 @@ impl Render for StitchScroll {
             .child(
                 div()
                     .absolute()
-                    .left(px(0.0))
+                    .left(px(-self.view.content_x as f32))
                     .top(px(-self.view.content_y as f32))
-                    .w(px(w as f32))
+                    .w(px(self.view.content_width.max(w) as f32))
                     .child(self.content.clone()),
             )
-            .child(place((w - 10.0, 0.0, 10.0, h)).child(surface(
-                bar,
-                entity,
-                false,
-                None,
-                |this: &mut Self, p, _, cx| this.bar_pointer(p, cx),
-            )))
+            .children(bars)
     }
 }

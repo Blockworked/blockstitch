@@ -140,6 +140,14 @@ The landing stays visible until the accepted reply and a changed document
 both arrive, or the hold times out. Call `StitchEditor::switch_document`
 when opening a different document.
 
+`StitchEditor` uses its palette as the canvas trash target. Handle
+`CanvasEvent::Trash` as one undoable edit. A standalone `StitchCanvas`
+still emits its outside-drop events for the host to route.
+
+Custom statement settings submit `CanvasEvent::InstructionEdited`. Reporter
+settings submit `ValueEdit::ValueReplaced`; replace the value at that location
+in one edit so the reporter keeps its saved value.
+
 The palette groups blocks by category. Give it `sections` to order them
 within one: `[{category, title, action, items}]`, where `items` names
 instruction types and ops plus `@variables`, `@lists` or `@dicts`, and

@@ -1,0 +1,107 @@
+{
+    "definition": {
+        "id": "settings-call",
+        "shape": "Normal",
+        "pieces": [
+            {
+                "kind": "Label",
+                "id": "label",
+                "text": "configure"
+            },
+            {
+                "kind": "Input",
+                "id": "mode",
+                "name": "Mode"
+            },
+            {
+                "kind": "Input",
+                "id": "count",
+                "name": "Count",
+                "ui": {
+                    "screen_only": true
+                }
+            },
+            {
+                "kind": "Button",
+                "id": "options",
+                "text": "Options",
+                "title": "Configure",
+                "inputs": [
+                    "count"
+                ]
+            }
+        ]
+    },
+    "instruction": {
+        "id": "field-block",
+        "type": "CallBlock",
+        "block_id": "settings-call",
+        "args": [
+            {
+                "kind": "Text",
+                "value": "before"
+            },
+            {
+                "kind": "Number",
+                "value": 5
+            }
+        ]
+    },
+    "stale": {
+        "id": "field-block",
+        "type": "CallBlock",
+        "block_id": "settings-call",
+        "args": [
+            {
+                "kind": "Text",
+                "value": "before"
+            },
+            {
+                "kind": "Number",
+                "value": 7
+            }
+        ]
+    },
+    "unrelated": {
+        "id": "field-block",
+        "type": "CallBlock",
+        "block_id": "settings-call",
+        "args": [
+            {
+                "kind": "Text",
+                "value": "unrelated"
+            },
+            {
+                "kind": "Number",
+                "value": 5
+            }
+        ]
+    },
+    "error": "An input changed while this screen was open. Reopen its settings.",
+    "change": "12",
+    "edits": [
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "CallBlock",
+                "block_id": "settings-call",
+                "args": [
+                    {
+                        "kind": "Text",
+                        "value": "unrelated"
+                    },
+                    {
+                        "kind": "Number",
+                        "value": 12
+                    }
+                ]
+            }
+        }
+    ]
+}

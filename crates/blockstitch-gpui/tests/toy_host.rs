@@ -182,4 +182,18 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-z");
     frame(cx);
     assert_eq!(graph(cx).strands.len(), 1);
+
+    // The palette removes the dragged tail in one undo step.
+    let repeat = find(cx, &|c, at| {
+        c.pick_block(at)
+            .is_some_and(|p| p.path.len() == 1 && p.path[0].index == 1)
+    });
+    drag(cx, win(repeat), (100.0, 250.0));
+    assert_eq!(kinds(&graph(cx).strands[0].instructions), ["Start"]);
+    cx.simulate_keystrokes("ctrl-z");
+    frame(cx);
+    assert_eq!(
+        kinds(&graph(cx).strands[0].instructions),
+        ["Start", "Repeat[Say]"]
+    );
 }

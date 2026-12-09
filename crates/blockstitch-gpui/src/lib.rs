@@ -9,6 +9,7 @@ pub mod collections;
 pub mod controls;
 pub mod definition;
 pub mod dialog;
+pub mod dock;
 pub mod editor;
 pub mod palette;
 pub mod popups;
@@ -492,16 +493,16 @@ fn paint_image(
         }
     }
 }
-struct KeyPress {
+struct RowPress<T> {
     start: (f64, f64),
-    location: Option<blockstitch_view::value_drag::Location>,
+    target: Option<T>,
 }
 
-impl KeyPress {
-    fn new(start: (f64, f64), location: blockstitch_view::value_drag::Location) -> Self {
+impl<T> RowPress<T> {
+    fn new(start: (f64, f64), target: T) -> Self {
         Self {
             start,
-            location: Some(location),
+            target: Some(target),
         }
     }
 
@@ -509,16 +510,12 @@ impl KeyPress {
         if (at.0 - self.start.0).hypot(at.1 - self.start.1)
             >= blockstitch_view::drag::DRAG_THRESHOLD
         {
-            self.location = None;
+            self.target = None;
         }
     }
 
-    fn release(
-        mut self,
-        at: (f64, f64),
-        inside: bool,
-    ) -> Option<blockstitch_view::value_drag::Location> {
+    fn release(mut self, at: (f64, f64), inside: bool) -> Option<T> {
         self.moved(at);
-        self.location.filter(|_| inside)
+        self.target.filter(|_| inside)
     }
 }

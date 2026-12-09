@@ -95,11 +95,25 @@ pub enum ValueEdit {
         origin: String,
     },
     /// A floating value moved as a whole.
-    FloatingValueMoved { floating: String, x: f64, y: f64 },
+    FloatingValueMoved {
+        floating: String,
+        x: f64,
+        y: f64,
+    },
     /// Released off the canvas.
-    ValueDragOutside { location: Location, value: Value },
+    ValueDragOutside {
+        location: Location,
+        value: Value,
+    },
     /// A one-line field typed into: the text, for the host to parse.
-    ValueEdited { location: Location, text: String },
+    ValueEdited {
+        location: Location,
+        text: String,
+    },
+    ValueReplaced {
+        location: Location,
+        value: Value,
+    },
 }
 
 /// One value slot on the canvas, in view coordinates.
@@ -345,6 +359,14 @@ pub enum RowControl {
     },
     Value(Location),
     KeyCapture(Location),
+    Screen {
+        at: InstructionAt,
+        button: String,
+    },
+    ReporterScreen {
+        location: Location,
+        button: String,
+    },
     Components {
         at: InstructionAt,
         options: Vec<crate::rows::Component>,
@@ -382,6 +404,8 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
                 | Kind::TextField { .. }
                 | Kind::EnumLeaf { .. }
                 | Kind::Keycap
+                | Kind::Button { screen: Some(_) }
+                | Kind::ReporterSettings { .. }
                 | Kind::AddComponent(_)
                 | Kind::RemoveComponent(_)
                     if over =>
@@ -460,6 +484,22 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
             (RowControl::Value(location(&ids, &at?)?), choices.clone())
         }
         Kind::Keycap => (RowControl::KeyCapture(location(&ids, &at?)?), vec![]),
+        Kind::ReporterSettings { screen, .. } => (
+            RowControl::ReporterScreen {
+                location: location(&ids, &at?)?,
+                button: screen.clone(),
+            },
+            vec![],
+        ),
+        Kind::Button {
+            screen: Some(button),
+        } => (
+            RowControl::Screen {
+                at: instruction_at()?,
+                button: button.clone(),
+            },
+            vec![],
+        ),
         _ => return None,
     };
     Some(RowControlAt {
@@ -894,6 +934,34 @@ pub(crate) fn slot_mut<'v>(
     Some(v)
 }
 
+/// Reads a saved field by its wire location.
+pub fn value_at<'v>(cx: &Context, strands: &'v [Value], at: &Location) -> Option<&'v Value> {
+    let Location::Field {
+        strand_id,
+        index,
+        field_id,
+        path,
+    } = at
+    else {
+        return None;
+    };
+    let strand = strands.iter().find(|s| str_of(s, "id") == strand_id)?;
+    let (last, base) = index.split_last()?;
+    let ins = list_for(cx, strand["instructions"].as_array()?, base).get(last.index)?;
+    let (key, index) = field_key(cx, ins, field_id)?;
+    let value = ins.get(&key)?;
+    let value = match index {
+        Some(index) => value.get(index)?,
+        None => value,
+    };
+    value_argument(value, path)
+}
+
+pub fn value_argument<'v>(value: &'v Value, path: &[usize]) -> Option<&'v Value> {
+    path.iter()
+        .try_fold(value, |value, index| value.get("args")?.get(*index))
+}
+
 /// What a slot shows once its value leaves: the value it displaced, or
 /// Number 0 inside another value.
 fn left_behind(value: &Value, nested: bool) -> Value {
@@ -955,6 +1023,13 @@ pub fn apply(cx: &Context, strands: &mut [Value], edit: &ValueEdit) -> bool {
         ValueEdit::ValueDragOutside { location, .. } => match slot_mut(cx, strands, location) {
             Some(v) => {
                 *v = left_behind(&v.clone(), !location.path().is_empty());
+                true
+            }
+            None => false,
+        },
+        ValueEdit::ValueReplaced { location, value } => match slot_mut(cx, strands, location) {
+            Some(target) => {
+                *target = value.clone();
                 true
             }
             None => false,

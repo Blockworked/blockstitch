@@ -142,6 +142,10 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
+                        CanvasEvent::Trash(edit) => {
+                            println!("PARITY-TRASH {}", serde_json::to_string(edit).unwrap());
+                            return;
+                        }
                         CanvasEvent::KeyCaptureRequested(location) => {
                             println!("PARITY-KEY-CAPTURE {}", serde_json::to_string(location).unwrap());
                             return;

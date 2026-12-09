@@ -89,7 +89,13 @@ pub enum Kind {
         focused: bool,
     },
     /// A row's button piece.
-    Button,
+    Button {
+        screen: Option<String>,
+    },
+    ReporterSettings {
+        screen: String,
+        text: String,
+    },
     /// A component's pieces, in a capsule ending with its "x".
     Capsule,
     AddComponent(Vec<Component>),
@@ -1278,7 +1284,11 @@ impl Context<'_> {
                 ))
             }
             Piece::Button {
-                text, icon, image, ..
+                text,
+                icon,
+                image,
+                screen,
+                ..
             } => {
                 if image
                     .as_ref()
@@ -1298,7 +1308,14 @@ impl Context<'_> {
                 let (w, h) = (inner.w + 14.0, 28.0);
                 inner.x = centred(w, inner.w);
                 inner.y = centred(h, inner.h);
-                Ok(Node::new(Kind::Button, w, h).with(vec![inner]))
+                Ok(Node::new(
+                    Kind::Button {
+                        screen: screen.clone(),
+                    },
+                    w,
+                    h,
+                )
+                .with(vec![inner]))
             }
             Piece::Components => unreachable!("expanded by head_groups"),
         }
@@ -1709,6 +1726,26 @@ impl Context<'_> {
                         }
                         Item::Piece(Piece::Label { text }) => {
                             self.text(text, BLOCK_TEXT, DEMI_BOLD)
+                        }
+                        Item::Piece(Piece::Button {
+                            screen: Some(screen),
+                            text,
+                            ..
+                        }) => {
+                            let text = text.clone().unwrap_or_default();
+                            let width = if text.is_empty() {
+                                40.0
+                            } else {
+                                48.0 + self.measure.text(&text, BLOCK_TEXT, NORMAL).0
+                            };
+                            Node::new(
+                                Kind::ReporterSettings {
+                                    screen: screen.clone(),
+                                    text,
+                                },
+                                width,
+                                38.0,
+                            )
                         }
                         Item::Add(_) => control("plus"),
                         Item::Remove(_) => control("x"),

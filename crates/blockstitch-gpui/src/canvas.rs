@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
-use blockstitch_view::dialogs::{Dialog, Signal};
+use blockstitch_view::dialogs::{Dialog, SettingsDraft, Signal};
 use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
@@ -33,12 +33,14 @@ use gpui::{
     Point, Render, ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas,
     div, point, prelude::*, px, size,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::KeyPress;
+use crate::RowPress;
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
 use crate::dialog::{DialogEvent, StitchDialog};
+use crate::palette::StitchPalette;
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 
@@ -74,10 +76,35 @@ pub enum CanvasEvent {
     Menu(Sent),
     /// A palette entry was dropped on the canvas.
     Palette(PaletteEdit),
+    Trash(TrashEdit),
     /// A list or dict editor card sent an edit.
     Collection(CollectionEdit),
     /// A comment was moved, collapsed or typed into.
     Note(NoteEdit),
+}
+
+/// Deletion commands sent when the editor's palette receives a canvas drag.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum TrashEdit {
+    RemoveStrand {
+        strand_id: String,
+    },
+    RemoveInstructions {
+        strand_id: String,
+        path: Vec<blockstitch_view::snap::Step>,
+        count: usize,
+    },
+    RemoveFloatingValue {
+        floating_id: String,
+    },
+    TakeValue {
+        location: value_drag::Location,
+    },
 }
 
 /// A right-click menu, open on what it was opened for.
@@ -117,6 +144,16 @@ impl PaletteLanding {
     fn confirmed(&self, doc: &Document) -> bool {
         self.accepted && (self.strands != doc.strands || self.floating != doc.floating)
     }
+}
+
+enum PressedRow {
+    Key(value_drag::Location),
+    Settings(SettingsTarget, String),
+}
+
+enum SettingsTarget {
+    Statement(value_drag::InstructionAt),
+    Reporter(value_drag::Location),
 }
 
 /// A value field or a comment's text being typed into.
@@ -188,6 +225,7 @@ pub struct StitchCanvas {
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     doc: Document,
+    document_generation: u64,
     strands: Vec<Strand>,
     view: View,
     scroll: SmoothScroll,
@@ -200,11 +238,13 @@ pub struct StitchCanvas {
     /// The value chip under the pointer, outlined as QML hovers it.
     hovered_chip: Option<blockstitch_view::layout::ChipAt>,
     held_value: Option<HeldValue>,
-    key_press: Option<KeyPress>,
+    row_press: Option<RowPress<PressedRow>>,
     value_drag: Option<ValueDrag>,
     /// A palette entry dragged over the canvas.
     palette: Option<PaletteDrag>,
     palette_locked: bool,
+    trash_target: Option<gpui::WeakEntity<StitchPalette>>,
+    pointer_at: (f64, f64),
     /// Comment cards as laid out, their paint, and their lines to blocks.
     cards: Vec<Card>,
     card_items: Vec<Item>,
@@ -222,6 +262,8 @@ pub struct StitchCanvas {
     typing: Option<Typing>,
     /// The bigger text editor (`TextEditorDialog`), open on a slot.
     text_editor: Option<(Entity<StitchDialog>, Subscription)>,
+    settings_dialog: Option<(Entity<StitchDialog>, Subscription)>,
+    block_settings_locked: bool,
     /// What the menus offer, and which blocks have a comment.
     menu_setup: MenuSetup,
     commented: HashSet<String>,
@@ -237,6 +279,7 @@ pub struct StitchCanvas {
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
     settled_block: Option<BlockDrag>,
+    settled_trash: bool,
     palette_landing: Option<PaletteLanding>,
     next_landing_id: u64,
     settle_timeout: Option<Task<()>>,
@@ -297,6 +340,7 @@ impl StitchCanvas {
             kit,
             registry,
             doc: Document::default(),
+            document_generation: 0,
             strands: vec![],
             view: View {
                 content_x: WORLD_PAD - origin.0,
@@ -314,10 +358,12 @@ impl StitchCanvas {
             drag: None,
             hovered_chip: None,
             held_value: None,
-            key_press: None,
+            row_press: None,
             value_drag: None,
             palette: None,
             palette_locked: false,
+            trash_target: None,
+            pointer_at: (0.0, 0.0),
             cards: vec![],
             card_items: vec![],
             connector_items: vec![],
@@ -329,6 +375,8 @@ impl StitchCanvas {
             over_leaf: false,
             typing: None,
             text_editor: None,
+            settings_dialog: None,
+            block_settings_locked: false,
             menu_setup: MenuSetup::default(),
             commented: HashSet::new(),
             menu: None,
@@ -340,6 +388,7 @@ impl StitchCanvas {
             _blur: None,
             frame: None,
             settled_block: None,
+            settled_trash: false,
             palette_landing: None,
             next_landing_id: 0,
             settle_timeout: None,
@@ -367,7 +416,7 @@ impl StitchCanvas {
         self.held = None;
         self.pan_press = None;
         self.held_value = None;
-        self.key_press = None;
+        self.row_press = None;
         self.value_drag = None;
         self.palette = None;
         self.comment_drag = None;
@@ -381,6 +430,7 @@ impl StitchCanvas {
 
     /// Opens another document and cancels gestures and outstanding drops in this one.
     pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
+        self.document_generation += 1;
         self.clear_settle();
         self.set_document(doc);
         cx.notify();
@@ -389,6 +439,7 @@ impl StitchCanvas {
     fn clear_settle(&mut self) {
         self.settle_timeout = None;
         self.settled_block = None;
+        self.settled_trash = false;
         self.palette_landing = None;
         self.frame = None;
         self.value_items.clear();
@@ -818,6 +869,139 @@ impl StitchCanvas {
         self.text_editor.as_ref().map(|e| e.0.clone())
     }
 
+    /// Keeps a settings draft open so it can report why an apply was refused.
+    pub fn set_block_settings_locked(&mut self, locked: bool) {
+        self.block_settings_locked = locked;
+    }
+
+    pub fn settings_dialog(&self) -> Option<Entity<StitchDialog>> {
+        self.settings_dialog
+            .as_ref()
+            .map(|(dialog, _)| dialog.clone())
+    }
+
+    fn settings_definition(&self, instruction: &Value) -> Option<&Value> {
+        let block = instruction["block_id"].as_str()?;
+        self.doc.definitions.iter().find(|def| def["id"] == block)
+    }
+
+    fn reporter_at(&self, location: &value_drag::Location) -> Option<&Value> {
+        match location {
+            value_drag::Location::Field { .. } => {
+                value_drag::value_at(&self.layout(), &self.doc.strands, location)
+            }
+            value_drag::Location::Floating { floating_id, path } => {
+                let floating = self
+                    .doc
+                    .floating
+                    .iter()
+                    .find(|value| &value.id == floating_id)?;
+                value_drag::value_argument(&floating.value, path)
+            }
+        }
+    }
+
+    fn open_block_settings(
+        &mut self,
+        target: SettingsTarget,
+        button: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.block_settings_locked {
+            return;
+        }
+        let before = match &target {
+            SettingsTarget::Statement(at) => &at.instruction,
+            SettingsTarget::Reporter(location) => {
+                let Some(reporter) = self.reporter_at(location) else {
+                    return;
+                };
+                reporter
+            }
+        };
+        let Some(definition) = self.settings_definition(before) else {
+            return;
+        };
+        let Some((draft, dialog)) = SettingsDraft::open(definition, button, before) else {
+            return;
+        };
+        let generation = self.document_generation;
+        let block_id = before["block_id"].clone();
+        let size = (self.view.width, self.view.height);
+        let kit = self.kit.clone();
+        let dialog = cx.new(|cx| StitchDialog::new(kit, dialog, size, cx));
+        let sub = cx.subscribe_in(
+            &dialog,
+            window,
+            move |this, dialog, event: &DialogEvent, window, cx| {
+                match event {
+                    DialogEvent::Signal(Signal::ApplyRequested(Value::Object(changes)))
+                        if !changes.is_empty() =>
+                    {
+                        let result = (|| {
+                            let changed = "The block changed. Reopen its settings.";
+                            if this.block_settings_locked || generation != this.document_generation
+                            {
+                                return Err(changed);
+                            }
+                            let apply = |current: &Value| {
+                                if current["block_id"] != block_id {
+                                    return Err(changed);
+                                }
+                                let definition =
+                                    this.settings_definition(current).ok_or(changed)?;
+                                draft.apply(definition, current, changes)
+                            };
+                            match &target {
+                                SettingsTarget::Statement(at) => {
+                                    let mut current =
+                                        this.current_instruction(at).ok_or(changed)?;
+                                    Ok(apply(&current.instruction)?.map(|instruction| {
+                                        current.instruction = instruction;
+                                        CanvasEvent::InstructionEdited(current)
+                                    }))
+                                }
+                                SettingsTarget::Reporter(location) => {
+                                    let value = this
+                                        .reporter_at(location)
+                                        .filter(|value| value["kind"] == "Call")
+                                        .ok_or(changed)?;
+                                    Ok(apply(value)?.map(|value| {
+                                        CanvasEvent::Value(ValueEdit::ValueReplaced {
+                                            location: location.clone(),
+                                            value,
+                                        })
+                                    }))
+                                }
+                            }
+                        })();
+                        match result {
+                            Ok(Some(edit)) => cx.emit(edit),
+                            Ok(None) => {}
+                            Err(error) => {
+                                dialog.update(cx, |d, cx| {
+                                    d.dialog.fail(error);
+                                    cx.notify();
+                                });
+                                return;
+                            }
+                        }
+                    }
+                    DialogEvent::Signal(
+                        Signal::ApplyRequested(_) | Signal::Rejected | Signal::Accepted,
+                    ) => {}
+                    _ => return,
+                }
+                this.settings_dialog = None;
+                window.focus(&this.focus, cx);
+                cx.notify();
+            },
+        );
+        self.settings_dialog = Some((dialog, sub));
+        cx.notify();
+    }
+
     /// The text position nearest view point `at` in the field being typed into.
     fn leaf_position(&self, at: (f64, f64), window: &mut Window) -> usize {
         if let Some((lines, origin, size)) = self.area_lines() {
@@ -1077,8 +1261,26 @@ impl StitchCanvas {
             return true;
         }
         self.commit(cx);
+        if let RowControl::Screen {
+            at: address,
+            button,
+        } = choice.target
+        {
+            self.row_press = Some(RowPress::new(
+                at,
+                PressedRow::Settings(SettingsTarget::Statement(address), button),
+            ));
+            return true;
+        }
+        if let RowControl::ReporterScreen { location, button } = choice.target {
+            self.row_press = Some(RowPress::new(
+                at,
+                PressedRow::Settings(SettingsTarget::Reporter(location), button),
+            ));
+            return true;
+        }
         if let RowControl::KeyCapture(location) = choice.target {
-            self.key_press = Some(KeyPress::new(at, location));
+            self.row_press = Some(RowPress::new(at, PressedRow::Key(location)));
             return true;
         }
         if let RowControl::RemoveComponent { mut at, component } = choice.target {
@@ -1128,7 +1330,9 @@ impl StitchCanvas {
                         }
                         RowControl::RemoveComponent { .. }
                         | RowControl::TextField { .. }
-                        | RowControl::KeyCapture(_) => {
+                        | RowControl::KeyCapture(_)
+                        | RowControl::Screen { .. }
+                        | RowControl::ReporterScreen { .. } => {
                             return;
                         }
                         RowControl::Value(location) => CanvasEvent::Value(ValueEdit::ValueEdited {
@@ -1190,7 +1394,7 @@ impl StitchCanvas {
     }
 
     /// Paints the value drag as it looks now.
-    fn refresh_value(&mut self) {
+    fn refresh_value(&mut self, hide_ghost: bool) {
         let Some(d) = &self.value_drag else {
             self.value_items.clear();
             return;
@@ -1216,12 +1420,25 @@ impl StitchCanvas {
             return;
         };
         strands.extend(floating);
+        if hide_ghost
+            && let value_drag::Location::Floating { floating_id, path } = &d.source.location
+            && path.is_empty()
+        {
+            strands
+                .retain(|node| !matches!(&node.kind, Kind::Floating { id } if id == floating_id));
+        }
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
             ..self.kit.painter()
         };
         let mut items = vec![];
-        painter.paint_value_frame(&ValueFrame { strands, ghost }, &mut items);
+        if hide_ghost {
+            for strand in &strands {
+                painter.paint(strand, 0.0, 0.0, &mut items);
+            }
+        } else {
+            painter.paint_value_frame(&ValueFrame { strands, ghost }, &mut items);
+        }
         self.value_items = items;
     }
 
@@ -1239,12 +1456,18 @@ impl StitchCanvas {
 
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
+        if let Pointer::Move { at, .. } = *p {
+            self.pointer_at = at;
+        }
         // The text editor is modal.
-        if self.text_editor.is_some() || self.choice_menu.is_some() {
+        if self.text_editor.is_some()
+            || self.settings_dialog.is_some()
+            || self.choice_menu.is_some()
+        {
             return;
         }
         match *p {
-            Pointer::Move { at, .. } if let Some(press) = &mut self.key_press => {
+            Pointer::Move { at, .. } if let Some(press) = &mut self.row_press => {
                 press.moved(at);
                 return;
             }
@@ -1252,16 +1475,22 @@ impl StitchCanvas {
                 at,
                 inside,
                 button: MouseButton::Left,
-            } if let Some(press) = self.key_press.take() => {
-                if let Some(location) = press.release(at, inside) {
-                    cx.emit(CanvasEvent::KeyCaptureRequested(location));
+            } if let Some(press) = self.row_press.take() => {
+                match press.release(at, inside) {
+                    Some(PressedRow::Key(location)) => {
+                        cx.emit(CanvasEvent::KeyCaptureRequested(location))
+                    }
+                    Some(PressedRow::Settings(target, button)) => {
+                        self.open_block_settings(target, &button, window, cx)
+                    }
+                    None => {}
                 }
                 return;
             }
             Pointer::Down {
                 button: MouseButton::Left,
                 ..
-            } => self.key_press = None,
+            } => self.row_press = None,
             _ => {}
         }
         // A press on the canvas takes the keyboard from a card's field.
@@ -1513,7 +1742,7 @@ impl StitchCanvas {
                     let slots = self.value_slots(&d);
                     d.move_to(&slots, x, y, view_inside);
                     self.value_drag = Some(d);
-                    self.refresh_value();
+                    self.refresh_value(false);
                     cx.notify();
                 }
             }
@@ -1535,11 +1764,30 @@ impl StitchCanvas {
                         if inside {
                             d.settle();
                             self.value_drag = Some(d);
-                            self.refresh_value();
+                            self.refresh_value(false);
                             self.value_drag = None;
                             self.arm_settle(cx);
+                            cx.emit(CanvasEvent::Value(edit));
+                        } else if self.trash_target.is_none() {
+                            cx.emit(CanvasEvent::Value(edit));
+                        } else if !self.palette_locked && self.over_trash(at, cx) {
+                            use value_drag::Location;
+                            let location = d.source.location.clone();
+                            let edit = match location {
+                                Location::Floating {
+                                    floating_id,
+                                    ref path,
+                                } if path.is_empty() => {
+                                    TrashEdit::RemoveFloatingValue { floating_id }
+                                }
+                                location => TrashEdit::TakeValue { location },
+                            };
+                            self.value_drag = Some(d);
+                            self.refresh_value(true);
+                            self.value_drag = None;
+                            self.arm_settle(cx);
+                            cx.emit(CanvasEvent::Trash(edit));
                         }
-                        cx.emit(CanvasEvent::Value(edit));
                     }
                     cx.notify();
                 }
@@ -1554,8 +1802,12 @@ impl StitchCanvas {
                 }
                 if self.drag.is_some() {
                     let (x, y) = self.world(at);
+                    let clear_snap = self.trash_target.is_some() && !self.contains(at);
                     if let Some(d) = self.drag.as_mut() {
                         d.move_to(x, y);
+                        if clear_snap {
+                            d.snap = None;
+                        }
                     }
                     self.refresh_frame();
                     cx.notify();
@@ -1609,10 +1861,31 @@ impl StitchCanvas {
                         self.settled_block = Some(d);
                         self.refresh_frame();
                         self.arm_settle(cx);
+                        cx.emit(CanvasEvent::Edit(edit));
+                    } else if !self.palette_locked && self.over_trash(at, cx) {
+                        let trash = if d.path.len() == 1 && d.path[0].index == 0 {
+                            TrashEdit::RemoveStrand {
+                                strand_id: d.strand.clone(),
+                            }
+                        } else {
+                            TrashEdit::RemoveInstructions {
+                                strand_id: d.strand.clone(),
+                                path: d.path.clone(),
+                                count: d.tail.max(1),
+                            }
+                        };
+                        d.snap = None;
+                        self.settled_block = Some(d);
+                        self.settled_trash = true;
+                        self.refresh_frame();
+                        self.arm_settle(cx);
+                        cx.emit(CanvasEvent::Trash(trash));
                     } else {
                         self.frame = None;
+                        if self.trash_target.is_none() {
+                            cx.emit(CanvasEvent::Edit(edit));
+                        }
                     }
-                    cx.emit(CanvasEvent::Edit(edit));
                     cx.notify();
                 }
             }
@@ -1693,12 +1966,39 @@ impl StitchCanvas {
         (0.0..self.view.width).contains(&at.0) && (0.0..self.view.height).contains(&at.1)
     }
 
+    pub(crate) fn set_trash_target(&mut self, palette: gpui::WeakEntity<StitchPalette>) {
+        self.trash_target = Some(palette);
+    }
+
+    fn over_trash(&self, at: (f64, f64), cx: &App) -> bool {
+        self.trash_target
+            .as_ref()
+            .and_then(gpui::WeakEntity::upgrade)
+            .is_some_and(|palette| {
+                let origin = self.window_origin.get();
+                palette
+                    .read(cx)
+                    .contains_window_point(origin + point(px(at.0 as f32), px(at.1 as f32)))
+            })
+    }
+
+    pub(crate) fn trash_state(&self, cx: &App) -> blockstitch_view::palette_panel::Trash {
+        use blockstitch_view::palette_panel::Trash;
+        if self.drag.is_none() && self.value_drag.is_none() {
+            Trash::Off
+        } else if self.over_trash(self.pointer_at, cx) {
+            Trash::Armed
+        } else {
+            Trash::Active
+        }
+    }
     /// Refuses new palette drags and cancels any palette drag in progress.
     pub fn set_palette_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
         self.palette_locked = locked;
         if locked && self.palette.is_some() {
             self.palette_cancel(cx);
         }
+        cx.notify();
     }
 
     /// Adds a palette entry near the top-left of the current viewport.
@@ -1950,6 +2250,9 @@ impl StitchCanvas {
         if self.settled_block.is_some() {
             frame.preview = None;
         }
+        if self.settled_trash {
+            frame.above = None;
+        }
         let kit = self.kit.clone();
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
@@ -2135,7 +2438,7 @@ impl Render for StitchCanvas {
         if self._blur.is_none() {
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {
                 this.pan_press = None;
-                this.key_press = None;
+                this.row_press = None;
                 this.commit(cx);
                 cx.notify();
             }));
@@ -2227,14 +2530,19 @@ impl Render for StitchCanvas {
             )
             .children(self.collections.clone())
             .children(menu)
-            .children(self.text_editor.as_ref().map(|e| {
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .child(e.0.clone())
-            }))
+            .children(
+                self.text_editor
+                    .as_ref()
+                    .or(self.settings_dialog.as_ref())
+                    .map(|e| {
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .child(e.0.clone())
+                    }),
+            )
     }
 }
 

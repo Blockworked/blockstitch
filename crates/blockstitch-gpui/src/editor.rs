@@ -68,12 +68,18 @@ impl StitchEditor {
         });
         // The canvas's events reach the host from here.
         let from_canvas = cx.subscribe(&canvas, |_, _, ev: &CanvasEvent, cx| cx.emit(ev.clone()));
+        canvas.update(cx, |canvas, _| canvas.set_trash_target(palette.downgrade()));
+        let track_trash = cx.observe(&canvas, |this, canvas, cx| {
+            let trash = canvas.read(cx).trash_state(cx);
+            this.palette
+                .update(cx, |palette, cx| palette.set_trash(trash, cx));
+        });
         Self {
             kit,
             palette,
             canvas,
             ghost: None,
-            _events: vec![from_palette, from_canvas],
+            _events: vec![from_palette, from_canvas, track_trash],
         }
     }
 

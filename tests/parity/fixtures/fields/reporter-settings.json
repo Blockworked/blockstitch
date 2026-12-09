@@ -1,0 +1,104 @@
+{
+    "definition": {
+        "id": "reporter-call",
+        "shape": "ReturnsValue",
+        "pieces": [
+            {
+                "kind": "Label",
+                "id": "label",
+                "text": "reporter"
+            },
+            {
+                "kind": "Input",
+                "id": "enabled",
+                "name": "Enabled",
+                "value_type": "Bool"
+            },
+            {
+                "kind": "Input",
+                "id": "mode",
+                "name": "Mode",
+                "ui": {
+                    "choices": [
+                        {
+                            "label": "Fast",
+                            "value": "fast"
+                        },
+                        {
+                            "label": "Careful",
+                            "value": "careful"
+                        }
+                    ]
+                }
+            },
+            {
+                "kind": "Button",
+                "id": "options",
+                "text": "Options",
+                "title": "Configure",
+                "inputs": [
+                    "enabled",
+                    "mode"
+                ]
+            }
+        ]
+    },
+    "floating": {
+        "id": "reporter",
+        "x": 40,
+        "y": 100,
+        "value": {
+            "kind": "Call",
+            "block_id": "reporter-call",
+            "saved": {
+                "kind": "Number",
+                "value": 99
+            },
+            "args": [
+                {
+                    "kind": "Op",
+                    "op": "False",
+                    "args": [],
+                    "saved": {
+                        "kind": "Bool"
+                    }
+                },
+                {
+                    "kind": "Text",
+                    "value": "fast"
+                }
+            ]
+        }
+    },
+    "edits": [
+        {
+            "location": {
+                "kind": "Floating",
+                "floating_id": "reporter",
+                "path": []
+            },
+            "value": {
+                "args": [
+                    {
+                        "kind": "Op",
+                        "op": "True",
+                        "args": [],
+                        "saved": {
+                            "kind": "Bool"
+                        }
+                    },
+                    {
+                        "kind": "Text",
+                        "value": "careful"
+                    }
+                ],
+                "block_id": "reporter-call",
+                "kind": "Call",
+                "saved": {
+                    "kind": "Number",
+                    "value": 99
+                }
+            }
+        }
+    ]
+}

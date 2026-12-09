@@ -195,7 +195,8 @@ pub(crate) fn takes_press(kind: &Kind) -> bool {
             | Kind::Combo { .. }
             | Kind::Field
             | Kind::TextField { .. }
-            | Kind::Button
+            | Kind::Button { .. }
+            | Kind::ReporterSettings { .. }
             | Kind::AddComponent(_)
             | Kind::RemoveComponent(_)
             | Kind::EnumLeaf { .. }
