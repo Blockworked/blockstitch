@@ -428,7 +428,7 @@ impl Render for StitchDialog {
     }
 }
 
-/// A StitchPage: title, description and a column of host content.
+/// A StitchPage with fixed chrome around a scrolling column of host views.
 pub struct StitchPage {
     kit: Rc<Kit>,
     pub page: Page,
@@ -436,6 +436,25 @@ pub struct StitchPage {
     pub size: (f64, f64),
     /// Each child, with its width (None fills the column) and height.
     pub children: Vec<(AnyView, Option<f64>, f64)>,
+    pub footer: Option<(AnyView, f64)>,
+    pub duration_scale: f64,
+    viewport: Option<(Entity<PageColumn>, Entity<StitchScroll>)>,
+    focus: std::collections::HashMap<gpui::EntityId, (FocusHandle, Subscription)>,
+}
+
+#[derive(Default)]
+struct PageColumn {
+    children: Vec<(AnyView, FocusHandle, Rect)>,
+}
+
+impl Render for PageColumn {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().relative().w_full().children(
+            self.children
+                .iter()
+                .map(|(view, focus, rect)| place(*rect).track_focus(focus).child(view.clone())),
+        )
+    }
 }
 
 impl StitchPage {
@@ -445,31 +464,114 @@ impl StitchPage {
             page,
             size,
             children: vec![],
+            footer: None,
+            duration_scale: 1.0,
+            viewport: None,
+            focus: Default::default(),
         }
+    }
+
+    pub fn scroll_offset(&self, cx: &App) -> f64 {
+        self.viewport
+            .as_ref()
+            .map_or(0.0, |(_, scroll)| scroll.read(cx).offset())
+    }
+
+    fn reveal_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((column, scroll)) = &self.viewport else {
+            return;
+        };
+        let Some((_, _, (_, top, _, height))) = column
+            .read(cx)
+            .children
+            .iter()
+            .find(|(_, focus, _)| focus.contains_focused(window, cx))
+        else {
+            return;
+        };
+        let (top, height) = (*top, *height);
+        scroll.update(cx, |scroll, cx| {
+            let offset = scroll.offset();
+            let viewport = scroll.size.1;
+            let bottom = top + height.min(viewport);
+            let next = if top < offset {
+                top
+            } else {
+                offset.max(bottom - viewport)
+            };
+            if next != offset {
+                scroll.scroll_to(next, false, cx);
+            }
+        });
     }
 }
 
 impl Render for StitchPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let painter = self.kit.painter();
         let b = (0.0, 0.0, self.size.0, self.size.1);
         let mut back = vec![];
-        let content = painter.paint_page_back(&self.page, b, &mut back);
+        let mut content = painter.paint_page_back(&self.page, b, &mut back);
         let mut front = vec![];
         painter.paint_page_front(&self.page, b, &mut front);
-        // GPUI clips the content div itself.
         back.retain(|i| !matches!(i, Item::Clip { .. }));
         front.retain(|i| !matches!(i, Item::Unclip));
+        let footer = self.footer.as_ref().map(|(view, height)| {
+            content.3 = (content.3 - height).max(0.0);
+            place((0.0, b.3 - height, b.2, *height)).child(view.clone())
+        });
+        self.focus
+            .retain(|id, _| self.children.iter().any(|(v, _, _)| v.entity_id() == *id));
         let mut y = 0.0;
-        let column: Vec<_> = self
+        let rows: Vec<_> = self
             .children
             .iter()
-            .map(|(v, w, h)| {
-                let r = (0.0, y, w.unwrap_or(content.2), *h);
-                y += h + 12.0;
-                place(r).child(v.clone())
+            .map(|(view, width, height)| {
+                let (handle, _) = self.focus.entry(view.entity_id()).or_insert_with(|| {
+                    let focus = cx.focus_handle();
+                    let subscription = cx.on_focus_in(&focus, window, Self::reveal_focus);
+                    (focus, subscription)
+                });
+                let rect = (0.0, y, width.unwrap_or(content.2).min(content.2), *height);
+                y += height + 12.0;
+                (view.clone(), handle.clone(), rect)
             })
             .collect();
+        let height = (y - 12.0).max(0.0);
+        let size = (content.2, content.3);
+        let (column, scroll) = self
+            .viewport
+            .get_or_insert_with(|| {
+                let column = cx.new(|_| PageColumn::default());
+                let scroll = cx.new(|_| {
+                    StitchScroll::new(self.kit.clone(), column.clone().into(), size, height)
+                });
+                (column, scroll)
+            })
+            .clone();
+        let changed = column.read(cx).children != rows;
+        if changed {
+            column.update(cx, |column, cx| {
+                column.children = rows;
+                cx.notify();
+            });
+        }
+        let viewport_changed = scroll.read(cx).size != size;
+        if scroll.read(cx).scroll.speed != self.duration_scale {
+            scroll.update(cx, |scroll, _| {
+                scroll.set_duration_scale(self.duration_scale)
+            });
+        }
+        if changed || viewport_changed {
+            scroll.update(cx, |scroll, cx| {
+                scroll.size = size;
+                scroll.view.width = size.0;
+                scroll.view.height = size.1;
+                scroll.view.content_width = size.0;
+                scroll.set_content_height(height, cx);
+            });
+            self.reveal_focus(window, cx);
+        }
         let layer = |items: Vec<Item>| {
             place(b).child(
                 canvas(
@@ -484,8 +586,9 @@ impl Render for StitchPage {
             .w(px(b.2 as f32))
             .h(px(b.3 as f32))
             .child(layer(back))
-            .child(place(content).overflow_hidden().children(column))
+            .child(place(content).child(scroll))
             .child(layer(front))
+            .children(footer)
     }
 }
 

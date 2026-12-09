@@ -1,0 +1,9 @@
+{
+    "title": "A long heading which wraps on a narrow screen",
+    "description": "A description of this screen.",
+    "footer": 38,
+    "offset": 72,
+    "fixed": true,
+    "wrapped": true,
+    "revealed": true
+}

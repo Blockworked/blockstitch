@@ -383,16 +383,31 @@ impl Painter<'_> {
         out.push(Item::Text(t));
     }
 
-    fn page_header(&self, p: &Page) -> (f64, f64) {
+    fn page_text_metrics(
+        &self,
+        text: &str,
+        size: f64,
+        weight: u16,
+        width: f64,
+    ) -> (f64, f64, Vec<usize>) {
+        let (w, h) = self.measure.text(text, size, weight);
+        if w <= width && !text.contains('\n') {
+            (w, h, vec![])
+        } else {
+            self.measure.wrapped(text, size, weight, width.max(1.0))
+        }
+    }
+
+    fn page_header(&self, p: &Page, w: f64) -> (f64, f64) {
         let th = if p.title.is_empty() {
             0.0
         } else {
-            self.measure.text(&p.title, 22.0, BOLD).1
+            self.page_text_metrics(&p.title, 22.0, BOLD, w).1
         };
         let dh = if p.description.is_empty() {
             0.0
         } else {
-            self.measure.text(&p.description, 12.0, NORMAL).1
+            self.page_text_metrics(&p.description, 12.0, NORMAL, w).1
         };
         (th, dh)
     }
@@ -411,7 +426,7 @@ impl Painter<'_> {
             border_width: 0.0,
             opacity: 1.0,
         });
-        let (th, dh) = self.page_header(p);
+        let (th, dh) = self.page_header(p, (w - 44.0).max(0.0));
         let header = match (th > 0.0, dh > 0.0) {
             (true, true) => 22.0 + th + 6.0 + dh,
             (true, false) => 22.0 + th,
@@ -419,7 +434,12 @@ impl Painter<'_> {
             (false, false) => 0.0,
         };
         let top = y + header + 22.0;
-        let content = (x + 22.0, top, w - 44.0, (y + h - 22.0 - top).max(0.0));
+        let content = (
+            x + 22.0,
+            top,
+            (w - 44.0).max(0.0),
+            (y + h - 22.0 - top).max(0.0),
+        );
         // The ScrollView and its Flickable each clip.
         for _ in 0..2 {
             out.push(Item::Clip {
@@ -437,7 +457,7 @@ impl Painter<'_> {
         out.push(Item::Unclip);
         out.push(Item::Unclip);
         let (x, y, w, _) = b;
-        let (th, dh) = self.page_header(p);
+        let (th, dh) = self.page_header(p, (w - 44.0).max(0.0));
         if th > 0.0 {
             let mut t = self.label(
                 "",
@@ -448,7 +468,13 @@ impl Painter<'_> {
             );
             t.text = p.title.clone();
             t.weight = f64::from(BOLD);
-            t.content_width = self.measure.text(&p.title, 22.0, BOLD).0;
+            let (width, _, breaks) =
+                self.page_text_metrics(&p.title, 22.0, BOLD, (w - 44.0).max(0.0));
+            if !breaks.is_empty() {
+                t.line_height = th / (breaks.len() + 1) as f64;
+                t.breaks = breaks;
+            }
+            t.content_width = width;
             t.baseline = self.font(22.0, BOLD).ascent;
             out.push(Item::Text(t));
         }
@@ -458,13 +484,20 @@ impl Painter<'_> {
             } else {
                 y + 22.0
             };
-            let t = self.label(
+            let mut t = self.label(
                 &p.description,
                 12.0,
                 (x + 22.0, dy, w - 44.0, dh),
                 self.c("textDim"),
                 1.0,
             );
+            let (width, _, breaks) =
+                self.page_text_metrics(&p.description, 12.0, NORMAL, (w - 44.0).max(0.0));
+            if !breaks.is_empty() {
+                t.content_width = width;
+                t.line_height = dh / (breaks.len() + 1) as f64;
+                t.breaks = breaks;
+            }
             out.push(Item::Text(t));
         }
     }
