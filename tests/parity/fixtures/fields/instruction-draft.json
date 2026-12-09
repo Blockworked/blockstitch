@@ -1,0 +1,50 @@
+{
+    "row": {
+        "head": [
+            {
+                "kind": "label",
+                "text": "wait"
+            },
+            {
+                "kind": "value",
+                "key": "time",
+                "field": "Time"
+            }
+        ]
+    },
+    "before": {
+        "id": "palette-TestInlineValue",
+        "type": "TestInlineValue",
+        "time": {
+            "kind": "Number",
+            "value": 7
+        }
+    },
+    "change": "21",
+    "dragged": {
+        "id": "palette-TestInlineValue",
+        "type": "TestInlineValue",
+        "time": {
+            "kind": "Number",
+            "value": 21
+        }
+    },
+    "activated": {
+        "id": "palette-TestInlineValue",
+        "type": "TestInlineValue",
+        "time": {
+            "kind": "Number",
+            "value": 21
+        }
+    },
+    "changes": [
+        {
+            "id": "palette-TestInlineValue",
+            "type": "TestInlineValue",
+            "time": {
+                "kind": "Number",
+                "value": 21
+            }
+        }
+    ]
+}

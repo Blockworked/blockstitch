@@ -49,9 +49,97 @@ Item {
         onKeyCaptureRequested: ++root.paletteKeyRequests
     }
 
+    PaletteValue {
+        id: operatorEntry
+        x: 420
+        y: 430
+        visible: false
+        spec: ({ kind: "value", value: valueData })
+        onDragStarted: spec => root.paletteDrag = spec.value
+        onActivated: root.paletteActivation = valueData
+    }
+
     TestCase {
         name: "FieldTrace"
         when: windowShown
+
+        function test_instruction_value_draft_reaches_drag_and_activation() {
+            const row = { head: [{ kind: "label", text: "wait" },
+                { kind: "value", key: "time", field: "Time" }] };
+            const authoredRow = JSON.parse(JSON.stringify(row));
+            const before = { id: "palette-TestInlineValue", type: "TestInlineValue", time: { kind: "Number", value: 7 } };
+            BlockRegistry.registerRows({ TestInlineValue: row });
+            entry.instruction = before;
+            root.paletteEdits = [];
+            root.paletteDrag = null;
+            root.paletteActivation = null;
+            const leaf = () => find(entry, child => child.visible && child.text === "7"
+                && typeof child.selectAll === "function");
+            tryVerify(() => !!leaf());
+            const input = leaf();
+            input.forceActiveFocus();
+            input.selectAll();
+            keyClick(Qt.Key_2);
+            keyClick(Qt.Key_1);
+            keyClick(Qt.Key_Return);
+            tryCompare(root.paletteEdits, "length", 1);
+            mousePress(entry, 10, entry.height / 2);
+            mouseMove(entry, 420, -30, 20);
+            mouseRelease(entry, 420, -30);
+            tryVerify(() => root.paletteDrag !== null);
+            mouseDoubleClickSequence(entry, 10, entry.height / 2);
+            tryVerify(() => root.paletteActivation !== null);
+            compare(before.time.value, 7);
+            compare(root.paletteDrag.time.value, 21);
+            compare(root.paletteActivation, root.paletteDrag);
+            console.log("PARITY-INSTRUCTION-DRAFT " + JSON.stringify({
+                row: authoredRow, before: before, change: "21", dragged: root.paletteDrag,
+                activated: root.paletteActivation, changes: root.paletteEdits
+            }));
+            entry.instruction = { type: "TestFields" };
+            root.paletteEdits = [];
+            root.paletteDrag = null;
+            root.paletteActivation = null;
+        }
+
+        function test_operator_draft_reaches_drag_and_activation() {
+            const before = { kind: "Op", op: "Div", args: [
+                { kind: "Number", value: 0 }, { kind: "Number", value: 5 }
+            ], saved: { kind: "Number", value: 42 } };
+            operatorEntry.valueData = before;
+            operatorEntry.visible = true;
+            const leaf = () => find(operatorEntry, child => child.visible && child.text === "0"
+                && typeof child.selectAll === "function");
+            tryVerify(() => !!leaf());
+            const input = leaf();
+            const changes = [];
+            const changed = value => changes.push(value);
+            operatorEntry.valueEdited.connect(changed);
+            input.forceActiveFocus();
+            input.selectAll();
+            keyClick(Qt.Key_2);
+            keyClick(Qt.Key_0);
+            keyClick(Qt.Key_0);
+            keyClick(Qt.Key_Return);
+            tryCompare(changes, "length", 1);
+            root.paletteDrag = null;
+            root.paletteActivation = null;
+            mousePress(operatorEntry, 2, operatorEntry.height / 2);
+            mouseMove(operatorEntry, 190, -40, 20);
+            mouseRelease(operatorEntry, 190, -40);
+            tryVerify(() => root.paletteDrag !== null);
+            mouseDoubleClickSequence(operatorEntry, 2, operatorEntry.height / 2);
+            tryVerify(() => root.paletteActivation !== null);
+            operatorEntry.valueEdited.disconnect(changed);
+            operatorEntry.visible = false;
+            compare(before.args[0].value, 0);
+            compare(root.paletteDrag.args[0].value, 200);
+            compare(root.paletteActivation, root.paletteDrag);
+            console.log("PARITY-OPERATOR-DRAFT " + JSON.stringify({
+                before: before, change: "200", dragged: root.paletteDrag,
+                activated: root.paletteActivation, changes: changes
+            }));
+        }
 
         function find(item, matches) {
             if (matches(item)) return item;

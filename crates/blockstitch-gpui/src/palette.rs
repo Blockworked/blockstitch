@@ -20,7 +20,7 @@ use blockstitch_view::rows::Registry;
 use blockstitch_view::scroll::{self, SmoothScroll};
 use blockstitch_view::snap::StrandRef;
 use blockstitch_view::tokens::BLOCK_TEXT;
-use blockstitch_view::value_drag::{InstructionAt, RowControl, pick_row_control};
+use blockstitch_view::value_drag::{self, InstructionAt, Location, RowControl, pick_row_control};
 use gpui::{
     Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, MouseButton, Pixels, Point,
     Render, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point, prelude::*,
@@ -74,15 +74,33 @@ struct Pressed {
     dragging: bool,
 }
 
+const PALETTE_STRAND: &str = "palette";
+
 struct EntryField {
     control: Entity<StitchControl>,
     _subscription: Subscription,
     rect: (f64, f64, f64, f64),
-    kind: String,
-    at: InstructionAt,
-    key: String,
-    index: Option<blockstitch_view::rows::PieceIndex>,
+    target: DraftField,
     original: String,
+}
+
+#[derive(Clone)]
+enum DraftField {
+    Instruction {
+        kind: String,
+        at: InstructionAt,
+        key: String,
+        index: Option<blockstitch_view::rows::PieceIndex>,
+    },
+    InstructionValue {
+        instruction: Value,
+        location: Location,
+    },
+    Operator {
+        name: String,
+        value: Value,
+        path: Vec<usize>,
+    },
 }
 
 pub struct StitchPalette {
@@ -90,6 +108,7 @@ pub struct StitchPalette {
     registry: Rc<Registry>,
     pub config: Config,
     drafts: HashMap<String, Value>,
+    operator_drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
     entry_field: Option<EntryField>,
     key_press: Option<RowPress<blockstitch_view::value_drag::Location>>,
@@ -135,6 +154,7 @@ impl StitchPalette {
             registry,
             config,
             drafts: HashMap::new(),
+            operator_drafts: HashMap::new(),
             entry_menu: None,
             entry_field: None,
             key_press: None,
@@ -228,6 +248,12 @@ impl StitchPalette {
         if !self.drafts.is_empty() {
             config.to_mut().prefabs.extend(self.drafts.clone());
         }
+        if !self.operator_drafts.is_empty() {
+            config
+                .to_mut()
+                .operator_prefabs
+                .extend(self.operator_drafts.clone());
+        }
         let palette = Palette {
             config: &config,
             registry: &self.registry,
@@ -262,40 +288,78 @@ impl StitchPalette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Target::Entry { spec, node } = &hit.target else {
-            return false;
-        };
-        let Some(instruction) = spec.get("instruction") else {
-            return false;
-        };
-        let Some(kind) = instruction["type"].as_str() else {
+        let Target::Entry {
+            spec,
+            node,
+            operator,
+        } = &hit.target
+        else {
             return false;
         };
         // Custom entries have separate definitions and prefabs.
         if spec["kind"] == "custom" {
             return false;
         }
-        let strand = StrandRef {
-            id: "palette",
+        let instruction = spec.get("instruction");
+        if instruction.is_none() && operator.is_none() {
+            return false;
+        }
+        let lists = names(&self.config.lists);
+        let dicts = names(&self.config.dicts);
+        let layout = self.layout(&lists, &dicts);
+        let floating = if operator.is_some() {
+            let Ok(node) = layout.floating(PALETTE_STRAND, &spec["value"], 0.0, 0.0) else {
+                return false;
+            };
+            Some(node)
+        } else {
+            None
+        };
+        let strand = instruction.map(|instruction| StrandRef {
+            id: PALETTE_STRAND,
             x: 0.0,
             y: 0.0,
             blocks: std::slice::from_ref(instruction),
-        };
+        });
         let board = Board {
-            strands: &[strand],
-            nodes: std::slice::from_ref(node.as_ref()),
+            strands: strand.as_slice(),
+            nodes: std::slice::from_ref(floating.as_ref().unwrap_or(node.as_ref())),
             origin: (0.0, 0.0),
         };
-        let lists = names(&self.config.lists);
-        let dicts = names(&self.config.dicts);
-        let Some(control) = pick_row_control(
-            &self.layout(&lists, &dicts),
-            &board,
-            at.0 - hit.x,
-            at.1 - hit.y,
-        ) else {
+        let (x, y) = (at.0 - hit.x, at.1 - hit.y);
+        let value_draft = |location: Location| match operator {
+            Some(name) => Some(DraftField::Operator {
+                name: name.clone(),
+                value: spec["value"].clone(),
+                path: location.path().to_vec(),
+            }),
+            None => Some(DraftField::InstructionValue {
+                instruction: instruction?.clone(),
+                location,
+            }),
+        };
+        if let Some(leaf) = value_drag::pick_leaf(&layout, &board, x, y)
+            && !leaf.multiline
+            && let Some(target) = value_draft(leaf.location)
+        {
+            self.begin_entry_field(
+                (hit.x + leaf.x, hit.y + leaf.y, leaf.w, leaf.h),
+                at,
+                count,
+                target,
+                leaf.text,
+                String::new(),
+                window,
+                cx,
+            );
+            return true;
+        }
+        let Some(control) = pick_row_control(&layout, &board, x, y) else {
             return false;
         };
+        let kind = instruction
+            .and_then(|value| value["type"].as_str())
+            .unwrap_or_default();
         if let RowControl::KeyCapture(location) = control.target {
             self.key_press = Some(RowPress::new(at, location));
             return true;
@@ -312,39 +376,21 @@ impl StitchPalette {
             let y = hit.y + control.y;
             let w = control.width;
             let h = control.bottom - control.y;
-            let field = Control::Field(Field {
-                text: text.clone(),
-                placeholder_text: placeholder,
-                enabled: true,
-                font_size: Some(BLOCK_TEXT),
-                left_padding: Some(7.0),
-                right_padding: Some(7.0),
-                ..Default::default()
-            });
-            let editor = cx.new(|cx| StitchControl::new(field, self.kit.clone(), window, cx));
-            editor.update(cx, |editor, cx| {
-                editor.size = Some((w, h));
-                editor.press_inline((at.0 - x, at.1 - y), count, window, cx);
-            });
-            let sub = cx.subscribe(&editor, |this, _, event: &ControlEvent, cx| {
-                if matches!(
-                    event,
-                    ControlEvent::Accepted | ControlEvent::EditingFinished
-                ) {
-                    this.finish_entry_field(cx);
-                }
-            });
-            self.entry_field = Some(EntryField {
-                control: editor,
-                _subscription: sub,
-                rect: (x, y, w, h),
-                kind: kind.to_owned(),
-                at: address,
-                key,
-                index,
-                original: text,
-            });
-            cx.notify();
+            self.begin_entry_field(
+                (x, y, w, h),
+                at,
+                count,
+                DraftField::Instruction {
+                    kind: kind.to_owned(),
+                    at: address,
+                    key,
+                    index,
+                },
+                text,
+                placeholder,
+                window,
+                cx,
+            );
             return true;
         }
         if let RowControl::RemoveComponent { mut at, component } = control.target {
@@ -353,10 +399,18 @@ impl StitchPalette {
             cx.notify();
             return true;
         }
-        if !matches!(
-            control.target,
-            RowControl::Components { .. } | RowControl::Instruction { .. }
-        ) || control.choices.is_empty()
+        let draft = match &control.target {
+            RowControl::Value(location) => value_draft(location.clone()),
+            _ => None,
+        };
+        if control.choices.is_empty() {
+            return draft.is_some();
+        }
+        if draft.is_none()
+            && !matches!(
+                &control.target,
+                RowControl::Components { .. } | RowControl::Instruction { .. }
+            )
         {
             return false;
         }
@@ -380,6 +434,11 @@ impl StitchPalette {
         let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| {
             match event {
                 MenuEvent::Triggered(selected) => {
+                    if let Some(draft) = &draft {
+                        this.apply_draft(draft.clone(), &control.choices[*selected].value);
+                        cx.notify();
+                        return;
+                    }
                     let changed = match &control.target {
                         RowControl::Components { at, options } => {
                             let mut at = at.clone();
@@ -408,16 +467,102 @@ impl StitchPalette {
         true
     }
 
+    fn begin_entry_field(
+        &mut self,
+        rect: (f64, f64, f64, f64),
+        at: (f64, f64),
+        count: usize,
+        target: DraftField,
+        text: String,
+        placeholder: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (x, y, w, h) = rect;
+        let field = Control::Field(Field {
+            text: text.clone(),
+            placeholder_text: placeholder,
+            enabled: true,
+            font_size: Some(BLOCK_TEXT),
+            left_padding: Some(7.0),
+            right_padding: Some(7.0),
+            ..Default::default()
+        });
+        let editor = cx.new(|cx| StitchControl::new(field, self.kit.clone(), window, cx));
+        editor.update(cx, |editor, cx| {
+            editor.size = Some((w, h));
+            editor.press_inline((at.0 - x, at.1 - y), count, window, cx);
+        });
+        let sub = cx.subscribe(&editor, |this, _, event: &ControlEvent, cx| {
+            if matches!(
+                event,
+                ControlEvent::Accepted | ControlEvent::EditingFinished
+            ) {
+                this.finish_entry_field(cx);
+            }
+        });
+        self.entry_field = Some(EntryField {
+            control: editor,
+            _subscription: sub,
+            rect,
+            target,
+            original: text,
+        });
+        cx.notify();
+    }
+
     fn finish_entry_field(&mut self, cx: &mut Context<Self>) {
-        let Some(mut field) = self.entry_field.take() else {
+        let Some(field) = self.entry_field.take() else {
             return;
         };
         let text = field.control.update(cx, |editor, _| editor.finish_inline());
         if text != field.original {
-            field.at.set_text(&field.key, field.index.as_ref(), text);
-            self.drafts.insert(field.kind, field.at.instruction);
+            self.apply_draft(field.target, &text);
         }
         cx.notify();
+    }
+
+    fn apply_draft(&mut self, target: DraftField, text: &str) {
+        match target {
+            DraftField::Instruction {
+                kind,
+                mut at,
+                key,
+                index,
+            } => {
+                at.set_text(&key, index.as_ref(), text.to_owned());
+                self.drafts.insert(kind, at.instruction);
+            }
+            DraftField::InstructionValue {
+                instruction,
+                location,
+            } => {
+                let mut strand =
+                    [serde_json::json!({"id": PALETTE_STRAND, "instructions": [instruction]})];
+                let lists = names(&self.config.lists);
+                let dicts = names(&self.config.dicts);
+                if value_drag::edit_field_text(
+                    &self.layout(&lists, &dicts),
+                    &mut strand,
+                    &location,
+                    text,
+                ) {
+                    let instruction = strand[0]["instructions"][0].take();
+                    if let Some(kind) = instruction["type"].as_str() {
+                        self.drafts.insert(kind.into(), instruction);
+                    }
+                }
+            }
+            DraftField::Operator {
+                name,
+                mut value,
+                path,
+            } => {
+                if value_drag::edit_argument_text(&mut value, &path, text) {
+                    self.operator_drafts.insert(name, value);
+                }
+            }
+        }
     }
 
     fn rail_activated(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -538,7 +683,7 @@ impl StitchPalette {
                         cx.emit(PaletteEvent::DragMoved(window_at(at, origin)));
                         return;
                     }
-                    if let Target::Entry { spec, node } = &pr.target
+                    if let Target::Entry { spec, node, .. } = &pr.target
                         && (at.0 - pr.at.0).hypot(at.1 - pr.at.1) >= DRAG_THRESHOLD
                     {
                         pr.dragging = true;

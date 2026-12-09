@@ -1507,3 +1507,63 @@ fn settings_replays_qt_nested_leaf_edit_on_apply(cx: &mut TestAppContext) {
         .collect();
     assert_eq!(*emitted.borrow(), expected);
 }
+
+#[gpui::test]
+fn palette_factories_replay_qt_placement(cx: &mut TestAppContext) {
+    use blockstitch_gpui::canvas::PaletteFactories;
+    use blockstitch_view::palette_drag::PaletteEdit;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Trace {
+        spec: Value,
+        value_spec: Value,
+        instruction: Value,
+        value: Value,
+        offset: (f64, f64),
+        to: (f64, f64),
+        origin: (f64, f64),
+        edits: Vec<PaletteEdit>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/palette-drag/factories.json"
+    ))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            Document::default(),
+            (900.0, 560.0),
+            trace.origin,
+            cx,
+        )
+    });
+    let seen = Rc::new(RefCell::new(vec![]));
+    cx.update(|_, app| {
+        let log = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = event {
+                log.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+        view.update(app, |canvas, cx| {
+            canvas.set_palette_factories(PaletteFactories {
+                instruction: Some(Box::new(move |_| Some(trace.instruction.clone()))),
+                value: Some(Box::new(move |_| Some(trace.value.clone()))),
+            });
+            assert!(canvas.palette_begin(&trace.spec, trace.offset, "generated", cx));
+            canvas.palette_move(trace.to, cx);
+            canvas.palette_end(trace.to, cx);
+            canvas.palette_activate(&trace.value_spec, "generated", cx);
+            canvas.set_palette_factories(PaletteFactories {
+                value: Some(Box::new(|_| None)),
+                ..Default::default()
+            });
+            canvas.palette_activate(&trace.value_spec, "generated", cx);
+            assert!(!canvas.palette_begin(&trace.value_spec, trace.offset, "generated", cx));
+        });
+    });
+    assert_eq!(*seen.borrow(), trace.edits);
+}

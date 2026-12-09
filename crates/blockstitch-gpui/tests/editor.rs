@@ -243,7 +243,7 @@ fn key_fields_replay_qt_capture_without_starting_a_drag(cx: &mut TestAppContext)
             .hits
             .iter()
             .find_map(|hit| {
-                let Target::Entry { spec, node } = &hit.target else {
+                let Target::Entry { spec, node, .. } = &hit.target else {
                     return None;
                 };
                 (spec["instruction"]["type"] == kind).then(|| key_at(node, (hit.x, hit.y)))

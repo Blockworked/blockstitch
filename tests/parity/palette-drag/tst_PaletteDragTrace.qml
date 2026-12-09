@@ -159,6 +159,34 @@ Item {
             canvas.variables = [];
         }
 
+        function test_host_factories() {
+            const spec = { kind: "instruction", type: "Wait" };
+            const valueSpec = { kind: "value", value: { kind: "Number", value: 0 } };
+            const instruction = { id: "made", type: "Wait", duration: { kind: "Number", value: 1000 } };
+            const value = { kind: "Text", value: "made by the host" };
+            const offset = [6, 6];
+            const to = [780, 480];
+            root.edits = [];
+            const o = canvas.workspaceItem.mapToItem(root, canvas.originOffsetX, canvas.originOffsetY);
+            controller.instructionFor = s => s.type === "Wait" ? instruction : null;
+            controller.valueFor = () => value;
+            controller.begin(spec, ...to, ...offset);
+            verify(controller.active);
+            controller.end(...to);
+            verify(controller.addAtView(valueSpec));
+            controller.valueFor = () => null;
+            verify(!controller.addAtView(valueSpec));
+            controller.begin(valueSpec, ...to, ...offset);
+            verify(!controller.active);
+            compare(root.edits.length, 2);
+            console.log("PARITY-PALETTE-FACTORIES " + JSON.stringify({
+                spec: spec, valueSpec: valueSpec, instruction: instruction, value: value,
+                offset: offset, to: to, origin: [o.x, o.y], edits: root.edits
+            }));
+            controller.instructionFor = null;
+            controller.valueFor = null;
+        }
+
         function test_landing() {
             Motion.durationScale = 0;
             const doc = read(Qt.resolvedUrl("../docs/basic.json"));

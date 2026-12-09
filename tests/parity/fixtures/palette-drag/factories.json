@@ -1,0 +1,62 @@
+{
+    "spec": {
+        "kind": "instruction",
+        "type": "Wait"
+    },
+    "valueSpec": {
+        "kind": "value",
+        "value": {
+            "kind": "Number",
+            "value": 0
+        }
+    },
+    "instruction": {
+        "id": "made",
+        "type": "Wait",
+        "duration": {
+            "kind": "Number",
+            "value": 1000
+        }
+    },
+    "value": {
+        "kind": "Text",
+        "value": "made by the host"
+    },
+    "offset": [
+        6,
+        6
+    ],
+    "to": [
+        780,
+        480
+    ],
+    "origin": [
+        450,
+        280
+    ],
+    "edits": [
+        {
+            "kind": "add_strand",
+            "x": 324,
+            "y": 194,
+            "instruction": {
+                "id": "made",
+                "type": "Wait",
+                "duration": {
+                    "kind": "Number",
+                    "value": 1000
+                }
+            }
+        },
+        {
+            "kind": "create_floating_value",
+            "x": -370,
+            "y": -200,
+            "value": {
+                "kind": "Text",
+                "value": "made by the host"
+            },
+            "originBlockId": null
+        }
+    ]
+}

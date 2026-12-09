@@ -962,6 +962,47 @@ pub fn value_argument<'v>(value: &'v Value, path: &[usize]) -> Option<&'v Value>
         .try_fold(value, |value, index| value.get("args")?.get(*index))
 }
 
+/// Commits text into an inline reporter argument.
+pub fn edit_argument_text(value: &mut Value, path: &[usize], text: &str) -> bool {
+    let Some(leaf) = path
+        .iter()
+        .try_fold(value, |value, index| value.get_mut("args")?.get_mut(*index))
+    else {
+        return false;
+    };
+    set_leaf_text(leaf, text)
+}
+
+/// Commits text into an inline instruction value.
+pub fn edit_field_text(
+    cx: &Context,
+    strands: &mut [Value],
+    location: &Location,
+    text: &str,
+) -> bool {
+    slot_mut(cx, strands, location).is_some_and(|leaf| set_leaf_text(leaf, text))
+}
+
+fn set_leaf_text(leaf: &mut Value, text: &str) -> bool {
+    if leaf
+        .get("value")
+        .is_some_and(|v| crate::layout::value_text(v) == text)
+    {
+        return false;
+    }
+    let number = (leaf["kind"] == "Number" && !text.trim().is_empty())
+        .then(|| crate::collections::js_number(text))
+        .flatten()
+        .filter(|n| n.is_finite());
+    *leaf = match number {
+        Some(value) => {
+            serde_json::json!({"kind":"Number","value":crate::property_form::num(value)})
+        }
+        None => serde_json::json!({"kind":"Text","value":text}),
+    };
+    true
+}
+
 /// What a slot shows once its value leaves: the value it displaced, or
 /// Number 0 inside another value.
 fn left_behind(value: &Value, nested: bool) -> Value {

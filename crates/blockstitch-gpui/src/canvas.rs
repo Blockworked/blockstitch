@@ -63,6 +63,41 @@ pub struct Document {
     pub dict_editors: Vec<DictData>,
 }
 
+type PaletteFactory = Box<dyn Fn(&Value) -> Option<Value>>;
+
+/// Optional factories for materializing the palette's next insertion.
+#[derive(Default)]
+pub struct PaletteFactories {
+    /// Returns the exact instruction to insert. None uses the palette prefab.
+    pub instruction: Option<PaletteFactory>,
+    /// Returns the value to insert. None from a configured factory cancels.
+    pub value: Option<PaletteFactory>,
+}
+
+impl PaletteFactories {
+    fn entry(&self, spec: &Value, id: &str) -> Option<Entry> {
+        if spec["kind"] == "value" {
+            if let Some(factory) = &self.value {
+                return Some(Entry::Value {
+                    value: factory(spec).filter(|value| !value.is_null())?,
+                    origin: spec["originBlockId"]
+                        .as_str()
+                        .filter(|id| !id.is_empty())
+                        .map(str::to_owned),
+                });
+            }
+        } else if let Some(instruction) = self
+            .instruction
+            .as_ref()
+            .and_then(|factory| factory(spec))
+            .filter(Value::is_object)
+        {
+            return Some(Entry::Instruction(instruction));
+        }
+        Entry::of(spec, id)
+    }
+}
+
 /// What the canvas asks its host for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CanvasEvent {
@@ -243,6 +278,7 @@ pub struct StitchCanvas {
     /// A palette entry dragged over the canvas.
     palette: Option<PaletteDrag>,
     palette_locked: bool,
+    palette_factories: PaletteFactories,
     trash_target: Option<gpui::WeakEntity<StitchPalette>>,
     pointer_at: (f64, f64),
     /// Comment cards as laid out, their paint, and their lines to blocks.
@@ -362,6 +398,7 @@ impl StitchCanvas {
             value_drag: None,
             palette: None,
             palette_locked: false,
+            palette_factories: PaletteFactories::default(),
             trash_target: None,
             pointer_at: (0.0, 0.0),
             cards: vec![],
@@ -2021,7 +2058,7 @@ impl StitchCanvas {
             self.clear_settle();
             cx.notify();
         }
-        let Some(entry) = Entry::of(spec, id) else {
+        let Some(entry) = self.palette_factories.entry(spec, id) else {
             return;
         };
         let (x, y) = self.world((80.0, 80.0));
@@ -2047,6 +2084,10 @@ impl StitchCanvas {
             self.clear_settle();
             self.motion = Motion::new(self.duration_scale);
         }
+        let Some(entry) = self.palette_factories.entry(spec, id) else {
+            self.palette_cancel(cx);
+            return false;
+        };
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -2054,12 +2095,14 @@ impl StitchCanvas {
             nodes: &nodes,
             origin: (WORLD_PAD, WORLD_PAD),
         };
-        let drag = PaletteDrag::begin(&self.layout(), &board, spec, offset, id)
-            .ok()
-            .flatten();
+        let drag = PaletteDrag::begin_entry(&self.layout(), &board, spec, offset, entry).ok();
         drop(refs);
         self.palette = drag;
         self.palette.is_some()
+    }
+
+    pub fn set_palette_factories(&mut self, factories: PaletteFactories) {
+        self.palette_factories = factories;
     }
 
     /// The palette ghost, laid out, and the dragged entry's spec.

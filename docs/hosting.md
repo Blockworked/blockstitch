@@ -144,6 +144,11 @@ when opening a different document.
 `CanvasEvent::Trash` as one undoable edit. A standalone `StitchCanvas`
 still emits its outside-drop events for the host to route.
 
+Set `StitchCanvas::set_palette_factories` to customize which instruction
+or value the palette inserts on drag or activation. An instruction factory
+can provide its own ID. A value factory can reject an entry by returning
+`None`.
+
 Custom statement settings submit `CanvasEvent::InstructionEdited`. Reporter
 settings submit `ValueEdit::ValueReplaced`; replace the value at that location
 in one edit so the reporter keeps its saved value.

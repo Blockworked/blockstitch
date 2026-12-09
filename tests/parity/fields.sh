@@ -17,3 +17,7 @@ printf '%s\n' "$log" | sed -n 's/.*PARITY-REPORTER-SETTINGS //p' |
     python3 -m json.tool > "$here/fixtures/fields/reporter-settings.json"
 printf '%s\n' "$log" | sed -n 's/.*PARITY-NESTED-SETTINGS //p' |
     python3 -m json.tool > "$here/fixtures/fields/nested-settings.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-OPERATOR-DRAFT //p' |
+    python3 -m json.tool > "$here/fixtures/fields/operator-draft.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-INSTRUCTION-DRAFT //p' |
+    python3 -m json.tool > "$here/fixtures/fields/instruction-draft.json"

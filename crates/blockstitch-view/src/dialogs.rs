@@ -444,25 +444,9 @@ impl Dialog {
         let Some(mut reporter) = self.current(&id).cloned() else {
             return;
         };
-        let Some(leaf) = path.iter().try_fold(&mut reporter, |value, index| {
-            value.get_mut("args")?.get_mut(*index)
-        }) else {
-            return;
-        };
-        if shown(Some(leaf)) == text {
-            return;
+        if crate::value_drag::edit_argument_text(&mut reporter, path, text) {
+            self.set_value(&id, reporter);
         }
-        let number = (leaf["kind"] == "Number" && !text.trim().is_empty())
-            .then(|| crate::collections::js_number(text))
-            .flatten()
-            .filter(|n| n.is_finite());
-        *leaf = match number {
-            Some(value) => {
-                serde_json::json!({"kind":"Number","value":crate::property_form::num(value)})
-            }
-            None => serde_json::json!({"kind":"Text","value":text}),
-        };
-        self.set_value(&id, reporter);
     }
 
     pub fn selected(&mut self, part: Part, index: usize) {

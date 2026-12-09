@@ -1,0 +1,77 @@
+{
+    "before": {
+        "kind": "Op",
+        "op": "Div",
+        "args": [
+            {
+                "kind": "Number",
+                "value": 0
+            },
+            {
+                "kind": "Number",
+                "value": 5
+            }
+        ],
+        "saved": {
+            "kind": "Number",
+            "value": 42
+        }
+    },
+    "change": "200",
+    "dragged": {
+        "kind": "Op",
+        "op": "Div",
+        "args": [
+            {
+                "kind": "Number",
+                "value": 200
+            },
+            {
+                "kind": "Number",
+                "value": 5
+            }
+        ],
+        "saved": {
+            "kind": "Number",
+            "value": 42
+        }
+    },
+    "activated": {
+        "kind": "Op",
+        "op": "Div",
+        "args": [
+            {
+                "kind": "Number",
+                "value": 200
+            },
+            {
+                "kind": "Number",
+                "value": 5
+            }
+        ],
+        "saved": {
+            "kind": "Number",
+            "value": 42
+        }
+    },
+    "changes": [
+        {
+            "kind": "Op",
+            "op": "Div",
+            "args": [
+                {
+                    "kind": "Number",
+                    "value": 200
+                },
+                {
+                    "kind": "Number",
+                    "value": 5
+                }
+            ],
+            "saved": {
+                "kind": "Number",
+                "value": 42
+            }
+        }
+    ]
+}

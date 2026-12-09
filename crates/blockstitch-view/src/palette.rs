@@ -121,6 +121,8 @@ pub struct Config {
     pub block_definitions: Vec<Value>,
     /// The host's prefabs by type (`BlockRegistry.registerPrefabs`).
     pub prefabs: HashMap<String, Value>,
+    /// Edited operator prefabs, keyed by the palette entry's name.
+    pub operator_prefabs: HashMap<String, Value>,
     /// The category the accordion opens on.
     #[serde(default = "events")]
     pub accordion_category: String,
@@ -1033,6 +1035,9 @@ impl Palette<'_> {
     /// A fresh value for an operator entry (`operatorValue`): the host's own
     /// args, else the descriptor's defaults, else blanks.
     pub fn operator_value(&self, spec: &OpSpec) -> Value {
+        if let Some(value) = self.config.operator_prefabs.get(&spec.0) {
+            return value.clone();
+        }
         let given = self
             .config
             .extra_operators

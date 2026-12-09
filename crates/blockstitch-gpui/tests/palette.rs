@@ -392,7 +392,7 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down enter");
     frame(cx);
     let hit = entry(cx);
-    let Target::Entry { spec, node } = &hit.target else {
+    let Target::Entry { spec, node, .. } = &hit.target else {
         unreachable!()
     };
     assert_eq!(instruction(spec), trace["edits"][0]);
@@ -436,4 +436,165 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
         [trace["dragged"].clone(), trace["activated"].clone()]
     );
     assert!(cx.update(|_, app| view.read(app).config.prefabs.is_empty()));
+}
+
+#[gpui::test]
+fn operator_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
+    replay_value_draft(
+        cx,
+        include_str!("../../../tests/parity/fixtures/fields/operator-draft.json"),
+        "value",
+        "0",
+    );
+}
+
+#[gpui::test]
+fn instruction_value_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
+    replay_value_draft(
+        cx,
+        include_str!("../../../tests/parity/fixtures/fields/instruction-draft.json"),
+        "instruction",
+        "7",
+    );
+}
+
+fn replay_value_draft(
+    cx: &mut TestAppContext,
+    fixture: &str,
+    payload: &'static str,
+    original_text: &str,
+) {
+    use blockstitch_view::layout::Kind;
+    use gpui::MouseDownEvent;
+
+    let trace: Value = serde_json::from_str(fixture).unwrap();
+    let mut registry = Registry::default();
+    let config = if payload == "instruction" {
+        registry.register_rows(HashMap::from([(
+            "TestInlineValue".into(),
+            serde_json::from_value(trace["row"].clone()).unwrap(),
+        )]));
+        Config {
+            instruction_types: vec!["TestInlineValue".into()],
+            prefabs: HashMap::from([("TestInlineValue".into(), trace["before"].clone())]),
+            ..Default::default()
+        }
+    } else {
+        Config {
+            operator_prefabs: HashMap::from([("Div".into(), trace["before"].clone())]),
+            ..Default::default()
+        }
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut palette = StitchPalette::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            config,
+            window,
+            cx,
+        );
+        if payload == "value" {
+            palette.set_category("operators", cx);
+        }
+        palette
+    });
+    cx.simulate_resize(size(px(420.0), px(760.0)));
+    cx.update(|window, _| window.activate_window());
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &PaletteEvent, _| match event {
+            PaletteEvent::DragStarted { spec, .. } | PaletteEvent::Activated(spec) => {
+                seen.borrow_mut().push(spec[payload].clone())
+            }
+            _ => {}
+        })
+        .detach();
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    let entry = |cx: &mut VisualTestContext| {
+        cx.update(|_, app| {
+            view.read(app)
+                .panel()
+                .hits
+                .into_iter()
+                .find(|hit| match &hit.target {
+                    Target::Entry {
+                        operator: Some(name),
+                        ..
+                    } => payload == "value" && name == "Div",
+                    Target::Entry { spec, .. } => spec["instruction"]["type"] == "TestInlineValue",
+                    _ => false,
+                })
+                .expect("palette entry")
+        })
+    };
+    frame(cx);
+    let hit = entry(cx);
+    let Target::Entry { node, .. } = &hit.target else {
+        unreachable!()
+    };
+    let mut leaf = None;
+    node.walk(hit.x, hit.y, &mut |node, x, y| {
+        if matches!(&node.kind, Kind::Leaf { text, .. } if text == original_text) {
+            leaf = Some(point(
+                px((x + node.w / 2.0) as f32),
+                px((y + node.h / 2.0) as f32),
+            ));
+        }
+    });
+    let none = Modifiers::none();
+    let leaf = leaf.expect("editable value");
+    cx.simulate_mouse_move(leaf, None, none);
+    cx.simulate_click(leaf, none);
+    frame(cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input(trace["change"].as_str().unwrap());
+    cx.simulate_keystrokes("enter");
+    frame(cx);
+    let hit = entry(cx);
+    let Target::Entry { spec, .. } = &hit.target else {
+        unreachable!()
+    };
+    assert_eq!(spec[payload], trace["changes"][0]);
+    let edge = point(
+        px((hit.x + if payload == "value" { 2.0 } else { 10.0 }) as f32),
+        px((hit.y + hit.h / 2.0) as f32),
+    );
+    let outside = point(px(390.0), px(350.0));
+    cx.simulate_mouse_move(edge, None, none);
+    cx.simulate_mouse_down(edge, MouseButton::Left, none);
+    cx.simulate_mouse_move(outside, Some(MouseButton::Left), none);
+    cx.simulate_mouse_up(outside, MouseButton::Left, none);
+    frame(cx);
+    cx.simulate_event(MouseDownEvent {
+        position: edge,
+        button: MouseButton::Left,
+        modifiers: none,
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_mouse_up(edge, MouseButton::Left, none);
+    frame(cx);
+    assert_eq!(
+        *seen.borrow(),
+        [trace["dragged"].clone(), trace["activated"].clone()]
+    );
+    assert_eq!(
+        cx.update(|_, app| {
+            let config = &view.read(app).config;
+            if payload == "value" {
+                config.operator_prefabs["Div"].clone()
+            } else {
+                config.prefabs["TestInlineValue"].clone()
+            }
+        }),
+        trace["before"]
+    );
 }

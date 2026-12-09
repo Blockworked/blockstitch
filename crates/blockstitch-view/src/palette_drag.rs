@@ -177,14 +177,30 @@ impl PaletteDrag {
         let Some(entry) = Entry::of(spec, id) else {
             return Ok(None);
         };
+        Self::begin_entry(cx, board, spec, offset, entry).map(Some)
+    }
+
+    /// Begins a drag using the entry supplied by the host.
+    pub fn begin_entry(
+        cx: &Context,
+        board: &Board,
+        spec: &Value,
+        offset: (f64, f64),
+        entry: Entry,
+    ) -> Out<Self> {
         let ghost = match &entry {
-            Entry::Instruction(_) => {
+            Entry::Instruction(instruction) => {
                 // The ghost shows the palette's own block, before its new id.
-                let shown = spec.get("instruction").cloned().unwrap_or(Value::Null);
-                cx.block(&shown)?
+                let shown = spec
+                    .get("instruction")
+                    .filter(|value| value.is_object())
+                    .unwrap_or(instruction);
+                cx.block(shown)?
             }
             Entry::Value { value, .. } => cx.chip(
-                value,
+                spec.get("value")
+                    .filter(|value| !value.is_null())
+                    .unwrap_or(value),
                 &ChipOptions {
                     boxed: true,
                     force_boolean: spec
@@ -200,7 +216,7 @@ impl PaletteDrag {
             Entry::Instruction(ins) => Some(BlockDrag::palette(cx, board, ins, &ghost, offset)?),
             Entry::Value { .. } => None,
         };
-        Ok(Some(Self {
+        Ok(Self {
             entry,
             offset,
             ghost,
@@ -209,7 +225,7 @@ impl PaletteDrag {
             target: None,
             target_at: None,
             doc_origin: board.origin,
-        }))
+        })
     }
 
     /// `move(sx, sy)`: `slots` are the canvas's value slots, and `inside`

@@ -85,6 +85,7 @@ pub enum Target {
     Entry {
         spec: Value,
         node: Box<Node>,
+        operator: Option<String>,
     },
     /// A list or dict row; `check` is its checkbox.
     Collection {
@@ -752,6 +753,7 @@ impl Paint<'_, '_> {
             Target::Entry {
                 spec,
                 node: Box::new(node),
+                operator: None,
             },
         );
         Ok(h)
@@ -764,6 +766,7 @@ impl Paint<'_, '_> {
         value: &Value,
         force_boolean: bool,
         spec: Value,
+        operator: Option<String>,
     ) -> Out<f64> {
         let node = self.v.cx.chip(
             value,
@@ -780,6 +783,7 @@ impl Paint<'_, '_> {
             Target::Entry {
                 spec,
                 node: Box::new(node),
+                operator,
             },
         );
         Ok(h)
@@ -998,7 +1002,7 @@ impl Paint<'_, '_> {
                         ItemKind::Operator => {
                             let value = p.operator_value(item.spec.as_ref().unwrap());
                             let spec = serde_json::json!({"kind": "value", "value": value});
-                            self.value_entry(x, sy, &value, false, spec)?
+                            self.value_entry(x, sy, &value, false, spec, Some(item.name.clone()))?
                         }
                         ItemKind::Variables => {
                             let mut vy = sy;
@@ -1012,7 +1016,7 @@ impl Paint<'_, '_> {
                                 }
                                 let value = serde_json::json!({"kind": "Var", "name": name});
                                 let spec = serde_json::json!({"kind": "value", "value": value});
-                                vy += self.value_entry(x, vy, &value, false, spec)?;
+                                vy += self.value_entry(x, vy, &value, false, spec, None)?;
                                 vany = true;
                             }
                             vy - sy
@@ -1124,7 +1128,7 @@ impl Paint<'_, '_> {
                 "kind": "value", "value": value, "forceBoolean": boolean,
                 "label": definition_label(def),
             });
-            self.value_entry(x, y, &value, boolean, spec)
+            self.value_entry(x, y, &value, boolean, spec, None)
         } else {
             let ins = custom_instruction(def);
             let color = def
