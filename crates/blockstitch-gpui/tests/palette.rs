@@ -305,6 +305,78 @@ fn dragging_an_entry_starts_its_drag(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn variable_set_value_replays_qt_opt_in(cx: &mut TestAppContext) {
+    // tests/qml/tst_BlockMenu.qml::test_setValueIsOptIn uses the score chip.
+    let config: Config =
+        serde_json::from_value(serde_json::json!({"variables": ["score"]})).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        StitchPalette::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            config,
+            window,
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(580.0), px(600.0)));
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &PaletteEvent, _| {
+            seen.borrow_mut().push(event.clone());
+        })
+        .detach();
+    });
+    let (x, y) = hit_centre(&view, cx, |target| {
+        matches!(target, Target::Entry { spec, .. }
+            if spec["value"]["kind"] == "Var" && spec["value"]["name"] == "score")
+    });
+    let at = point(px(x), px(y));
+    let rows = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        cx.run_until_parked();
+        cx.update(|_, app| {
+            view.read(app)
+                .open_menu()
+                .expect("variable menu")
+                .read(app)
+                .items
+                .iter()
+                .map(|item| (item.text.clone(), item.icon_name.clone(), item.danger))
+                .collect::<Vec<_>>()
+        })
+    };
+    let rename = ("Rename variable".into(), "equal".into(), false);
+    let delete = ("Delete variable".into(), "trash".into(), true);
+    assert_eq!(rows(cx), [rename.clone(), delete.clone()]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(seen.borrow().is_empty());
+
+    cx.update(|_, app| {
+        view.update(app, |palette, cx| {
+            palette.config.offer_set_variable_value = true;
+            cx.notify();
+        })
+    });
+    assert_eq!(
+        rows(cx),
+        [("Set value".into(), "pencil".into(), false), rename, delete]
+    );
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert!(matches!(
+        seen.borrow().as_slice(),
+        [PaletteEvent::SetVariableValueRequested(name)] if name == "score"
+    ));
+    assert!(cx.update(|_, app| view.read(app).open_menu().is_none()));
+}
+
+#[gpui::test]
 fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
     use blockstitch_view::layout::Kind;
     use gpui::MouseDownEvent;

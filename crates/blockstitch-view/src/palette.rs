@@ -115,6 +115,8 @@ pub struct Config {
     pub app_categories: Vec<Category>,
     pub sections: Vec<SectionSpec>,
     pub variables: Vec<String>,
+    /// Adds the host-handled Set value action to variable chip menus.
+    pub offer_set_variable_value: bool,
     /// `[{name, items, editor_visible, ...}]`, and the same with `entries`.
     pub lists: Vec<Value>,
     pub dicts: Vec<Value>,

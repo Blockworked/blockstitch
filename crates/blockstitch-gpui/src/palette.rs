@@ -58,6 +58,10 @@ pub enum PaletteEvent {
     /// A section's button (`makeVariable`, `makeList`, `makeDict` or the
     /// host's), `makeBlock` or `browseBlocks`.
     Action(String),
+    RenameVariableRequested(String),
+    /// The host handles the value change after opting in through `Config`.
+    SetVariableValueRequested(String),
+    DeleteVariableRequested(String),
     /// A list or dict row's checkbox (`listEditorStateRequested`, ...).
     CollectionShown {
         noun: String,
@@ -118,6 +122,7 @@ pub struct StitchPalette {
     view: scroll::View,
     last_frame: Option<Instant>,
     pressed: Option<Pressed>,
+    right_press: Option<String>,
     /// The rail entry waiting out its hover intent.
     pending: Option<String>,
     _intent: Option<Task<()>>,
@@ -164,6 +169,7 @@ impl StitchPalette {
             view: scroll::View::default(),
             last_frame: None,
             pressed: None,
+            right_press: None,
             pending: None,
             _intent: None,
             window_origin: Rc::new(Cell::new(Point::default())),
@@ -210,6 +216,10 @@ impl StitchPalette {
         self.finish_entry_field(cx);
         self.state.trash = trash;
         cx.notify();
+    }
+
+    pub fn open_menu(&self) -> Option<Entity<StitchMenu>> {
+        self.entry_menu.as_ref().map(|(menu, _)| menu.clone())
     }
 
     pub(crate) fn contains_window_point(&self, point: Point<Pixels>) -> bool {
@@ -278,6 +288,83 @@ impl StitchPalette {
             look: None,
             trail: Default::default(),
         }
+    }
+
+    fn variable_at(&self, at: (f64, f64)) -> Option<String> {
+        let panel = self.panel();
+        let Target::Entry {
+            spec,
+            operator: None,
+            ..
+        } = &panel.hit(at.0, at.1)?.target
+        else {
+            return None;
+        };
+        let value = &spec["value"];
+        if spec["kind"] != "value" || value["kind"] != "Var" {
+            return None;
+        }
+        value["name"].as_str().map(str::to_owned)
+    }
+
+    fn open_variable_menu(
+        &mut self,
+        name: String,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut actions = Vec::new();
+        if self.config.offer_set_variable_value {
+            actions.push((
+                "Set value",
+                "pencil",
+                false,
+                PaletteEvent::SetVariableValueRequested(name.clone()),
+            ));
+        }
+        actions.extend([
+            (
+                "Rename variable",
+                "equal",
+                false,
+                PaletteEvent::RenameVariableRequested(name.clone()),
+            ),
+            (
+                "Delete variable",
+                "trash",
+                true,
+                PaletteEvent::DeleteVariableRequested(name),
+            ),
+        ]);
+        let items = actions
+            .iter()
+            .map(|(text, icon, danger, _)| MenuItem {
+                text: (*text).into(),
+                icon_name: (*icon).into(),
+                danger: *danger,
+                enabled: true,
+                ..Default::default()
+            })
+            .collect();
+        let kit = self.kit.clone();
+        let entity = cx.new(|cx| StitchMenu::new(kit, items, at, window, cx));
+        let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| match event {
+            MenuEvent::Triggered(index) => {
+                let (_, _, _, action) = &actions[*index];
+                if this.config.offer_set_variable_value
+                    || !matches!(action, PaletteEvent::SetVariableValueRequested(_))
+                {
+                    cx.emit(action.clone());
+                }
+            }
+            MenuEvent::Closed => {
+                this.entry_menu = None;
+                cx.notify();
+            }
+        });
+        self.entry_menu = Some((entity, sub));
+        cx.notify();
     }
 
     fn press_entry_control(
@@ -677,6 +764,25 @@ impl StitchPalette {
             |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
         let origin = self.window_origin.get();
         match *p {
+            Pointer::Down {
+                at,
+                inside,
+                button: MouseButton::Right,
+                ..
+            } => self.right_press = inside.then(|| self.variable_at(at)).flatten(),
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Right,
+            } => {
+                if let Some(name) = self.right_press.take()
+                    && inside
+                    && self.variable_at(at).as_deref() == Some(name.as_str())
+                {
+                    let pos = origin + point(px(at.0 as f32), px(at.1 as f32));
+                    self.open_variable_menu(name, pos, window, cx);
+                }
+            }
             Pointer::Move { at, inside } => {
                 if let Some(pr) = &mut self.pressed {
                     if pr.dragging {
