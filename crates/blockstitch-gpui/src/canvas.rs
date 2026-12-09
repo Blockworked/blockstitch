@@ -4,6 +4,7 @@
 //! the edit, and the host answers with `set_document`, as hosts of the QML
 //! canvas do.
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -18,14 +19,14 @@ use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
 use blockstitch_view::measure::NORMAL;
-use blockstitch_view::menus::{self, Menu, MenuSetup, Sent, Target};
+use blockstitch_view::menus::{self, HostItem, Menu, MenuSetup, Sent, Target};
 use blockstitch_view::motion::Behaviors;
 use blockstitch_view::paint::{grid, theme, zoom_button_at, zoom_buttons};
 use blockstitch_view::palette_drag::{Entry, PaletteDrag, PaletteEdit};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
-use blockstitch_view::snap::StrandRef;
+use blockstitch_view::snap::{Step, StrandRef};
 use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, Entity,
@@ -62,6 +63,9 @@ pub struct Document {
     pub list_editors: Vec<ListData>,
     pub dict_editors: Vec<DictData>,
 }
+
+/// Produces the host menu rows for an instruction at the given strand and path.
+pub type BlockMenuProvider = Box<dyn Fn(&Value, &str, &[Step]) -> Vec<HostItem>>;
 
 type PaletteFactory = Box<dyn Fn(&Value) -> Option<Value>>;
 
@@ -302,6 +306,7 @@ pub struct StitchCanvas {
     block_settings_locked: bool,
     /// What the menus offer, and which blocks have a comment.
     menu_setup: MenuSetup,
+    block_menu_provider: Option<BlockMenuProvider>,
     commented: HashSet<String>,
     menu: Option<OpenMenu>,
     choice_menu: Option<(Entity<StitchMenu>, Subscription)>,
@@ -415,6 +420,7 @@ impl StitchCanvas {
             settings_dialog: None,
             block_settings_locked: false,
             menu_setup: MenuSetup::default(),
+            block_menu_provider: None,
             commented: HashSet::new(),
             menu: None,
             choice_menu: None,
@@ -501,6 +507,12 @@ impl StitchCanvas {
         self.menu_setup = setup;
     }
 
+    /// Supplies the block-specific host rows when the menu opens.
+    /// Passing None restores the static rows from MenuSetup.
+    pub fn set_block_menu_provider(&mut self, provider: Option<BlockMenuProvider>) {
+        self.block_menu_provider = provider;
+    }
+
     /// The blocks with a comment, whose menu offers "Comment".
     pub fn set_commented(&mut self, ids: HashSet<String>) {
         self.commented = ids;
@@ -565,7 +577,19 @@ impl StitchCanvas {
                 .is_some_and(|id| self.commented.contains(id)),
             _ => false,
         };
-        let rows = menus::menu(&target, &self.menu_setup, has_comment);
+        let mut setup = Cow::Borrowed(&self.menu_setup);
+        if let (
+            Some(provider),
+            Target::Block {
+                strand,
+                path,
+                instruction,
+            },
+        ) = (&self.block_menu_provider, &target)
+        {
+            setup.to_mut().block_menu = provider(instruction, strand, path);
+        }
+        let rows = menus::menu(&target, &setup, has_comment);
         if rows.is_empty() {
             return;
         }

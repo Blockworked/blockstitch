@@ -1,0 +1,47 @@
+{
+    "row": {
+        "icon": "play",
+        "head": [
+            {
+                "kind": "label",
+                "text": "menu test"
+            }
+        ]
+    },
+    "strand": "s1",
+    "instructions": [
+        {
+            "id": "a",
+            "type": "MenuTest"
+        },
+        {
+            "id": "b",
+            "type": "MenuTest"
+        }
+    ],
+    "rows": [
+        [
+            "Top only",
+            "Everywhere"
+        ],
+        [
+            "Everywhere"
+        ]
+    ],
+    "edits": [
+        {
+            "kind": "blockMenuAction",
+            "action": "top",
+            "strand": "s1",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "a",
+                "type": "MenuTest"
+            }
+        }
+    ]
+}

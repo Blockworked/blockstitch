@@ -1622,3 +1622,100 @@ fn palette_drop_into_empty_reporter_branch_matches_qt(cx: &mut TestAppContext) {
     });
     assert_eq!(*seen.borrow(), [trace.edit]);
 }
+
+#[gpui::test]
+fn block_menu_replays_qt_host_rows_and_action(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::TAB_DEPTH;
+    use blockstitch_view::menus::HostItem;
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+        strand: String,
+        instructions: Vec<Value>,
+        rows: Vec<Vec<String>>,
+        edits: Vec<Value>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/menu/host.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("MenuTest".into(), trace.row)]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut canvas = StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![json!({
+                    "id": trace.strand, "x": 20, "y": 20, "instructions": trace.instructions
+                })],
+                ..Default::default()
+            },
+            (900.0, 600.0),
+            (0.0, 0.0),
+            cx,
+        );
+        canvas.set_block_menu_provider(Some(Box::new(|instruction, strand, path| {
+            let mut rows = Vec::new();
+            if strand == "s1" && path.len() == 1 && path[0].index == 0 && instruction["id"] == "a" {
+                rows.push(HostItem {
+                    id: "top".into(),
+                    text: "Top only".into(),
+                    ..Default::default()
+                });
+            }
+            rows.push(HostItem {
+                id: "all".into(),
+                text: "Everywhere".into(),
+                ..Default::default()
+            });
+            rows
+        })));
+        canvas
+    });
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let step = cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Menu(event) = event {
+                seen.borrow_mut().push(serde_json::to_value(event).unwrap());
+            }
+        })
+        .detach();
+        view.read(app)
+            .layout()
+            .block(&trace.instructions[0])
+            .unwrap()
+            .h
+            - TAB_DEPTH
+    });
+    let none = Modifiers::none();
+    for (i, expected) in trace.rows.iter().enumerate() {
+        let at = point(px(30.0), px((37.0 + step * i as f64) as f32));
+        cx.simulate_mouse_move(at, None, none);
+        cx.simulate_mouse_down(at, MouseButton::Right, none);
+        cx.simulate_mouse_up(at, MouseButton::Right, none);
+        cx.run_until_parked();
+        cx.update(|_, app| {
+            let menu = view.read(app).open_menu().unwrap();
+            let rows = &menu.read(app).items;
+            assert_eq!(
+                rows.iter()
+                    .take_while(|row| row.text != "Copy block")
+                    .map(|row| row.text.as_str())
+                    .collect::<Vec<_>>(),
+                *expected
+            );
+        });
+        if i == 0 {
+            cx.simulate_keystrokes("down enter");
+        } else {
+            cx.simulate_keystrokes("escape");
+        }
+        cx.run_until_parked();
+    }
+    assert_eq!(*seen.borrow(), trace.edits);
+}

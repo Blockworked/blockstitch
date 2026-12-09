@@ -6,6 +6,8 @@ Item {
     id: scene
     width: 900; height: 600
 
+    readonly property var row: ({ icon: "play", head: [{ kind: "label", text: "menu test" }] })
+
     InstructionBlock {
         id: top
         x: 20; y: 20
@@ -30,7 +32,7 @@ Item {
         when: windowShown
 
         function initTestCase() {
-            BlockRegistry.registerRows({ MenuTest: { icon: "play", head: [{ kind: "label", text: "menu test" }] } });
+            BlockRegistry.registerRows({ MenuTest: scene.row });
             BlockRegistry.blockMenu = [{ id: "top", text: "Top only", when: (ins, sid, path) => path.length === 1 && path[0].index === 0 },
                                        { id: "all", text: "Everywhere" }];
         }
@@ -41,22 +43,37 @@ Item {
             for (const child of item.children || []) result = result.concat(descendants(child));
             return result;
         }
-        function shown(block, text) {
+        function hostRows(block, choose) {
             block.openMenu(0, 0);
             const menu = block.contextMenu;
-            let found = false;
+            const rows = [];
             for (let i = 0; i < menu.count; ++i) {
                 const item = menu.itemAt(i);
-                if (item && item.text === text) found = item.visible;
+                if (!item || !item.visible || !["Top only", "Everywhere"].includes(item.text))
+                    continue;
+                rows.push(item.text);
+                if (item.text === choose)
+                    item.triggered();
             }
             menu.close();
-            return found;
+            return rows;
         }
 
         function test_hostEntriesFollowTheirWhen() {
-            verify(shown(top, "Top only"));
-            verify(!shown(below, "Top only"));
-            verify(shown(below, "Everywhere"));
+            const edits = [];
+            const sent = (action, strand, path, instruction) => edits.push({
+                kind: "blockMenuAction", action: action, strand: strand,
+                path: path, instruction: instruction
+            });
+            top.menuActionRequested.connect(sent);
+            const rows = [hostRows(top, "Top only"), hostRows(below, "")];
+            top.menuActionRequested.disconnect(sent);
+            compare(rows, [["Top only", "Everywhere"], ["Everywhere"]]);
+            compare(edits.length, 1);
+            console.log("PARITY-HOST-MENU " + JSON.stringify({
+                row: scene.row, strand: top.strandId,
+                instructions: [top.instruction, below.instruction], rows: rows, edits: edits
+            }));
         }
 
         function test_setValueIsOptIn() {

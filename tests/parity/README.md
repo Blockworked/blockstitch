@@ -30,6 +30,7 @@ rasterizing and text, not layout.
 | `edit/`, `edit.sh`, `fixtures/edit/` | G4: typing into value fields on a real BlockCanvas; `blockstitch-view`'s field edit test and the GPUI canvas must send the same edits |
 | `fields/`, `fields.sh`, `fixtures/fields/` | G4: replay canvas component edits, instruction and operator palette drafts, key capture, selection versus panning, and custom settings including nested reporter edits |
 | `menu/`, `menu.sh`, `fixtures/menu/` | G4: right clicks on a 20 px grid over three documents, with the menu QML opened (rows, place) and what picking each row sent; `menus.rs` and the GPUI canvas must match |
+| `host-menu.sh`, `fixtures/menu/host.json` | G4: replay the host rows shown for each block and the selected row action |
 | `palette-paint/`, `palette-paint.sh`, `fixtures/palette-paint/` | G4: what PalettePanel paints in 41 states (five layouts, search, scroll, dark, trash) for each `palette/` config; `palette_panel.rs` must paint the same items, and the GPUI palette must reach them through clicks and typing |
 | `palette-gpui.sh` | G4: `blockstitch-gpui`'s live palette (`bin/palette`) screenshotted against `Palette.qml` (its `shot=` mode) in a spread of those states |
 | `palette-drag/`, `palette-drag.sh`, `fixtures/palette-drag/` | G4: replay palette drop edits, preview gaps, landing holds, cancellation on lock and document switch, host-supplied instruction and value factories, and the host's variable creation policy |
