@@ -1413,3 +1413,97 @@ fn custom_reporter_settings_replay_qt_and_keep_saved_value(cx: &mut TestAppConte
     assert_eq!(*seen.borrow(), expected);
     assert!(cx.update(|_, app| view.read(app).settings_dialog().is_none()));
 }
+
+#[gpui::test]
+fn settings_replays_qt_nested_leaf_edit_on_apply(cx: &mut TestAppContext) {
+    use blockstitch_view::dialogs::Part;
+    use blockstitch_view::layout::Kind;
+    use blockstitch_view::value_drag::InstructionAt;
+    use gpui::VisualTestContext;
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        definition: Value,
+        instruction: Value,
+        path: Vec<usize>,
+        change: String,
+        edits: Vec<InstructionAt>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/fields/nested-settings.json"
+    ))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| StitchCanvas::new(
+        Rc::new(Kit::new(cx, false, None, vec![])),
+        Rc::new(Registry::default()),
+        Document {
+            strands: vec![json!({"id":"strand", "x":40, "y":40, "instructions":[trace.instruction.clone()]})],
+            definitions: vec![trace.definition],
+            ..Default::default()
+        },
+        (900.0, 560.0), (0.0, 0.0), cx,
+    ));
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.update(|window, _| window.activate_window());
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        cx.run_until_parked();
+    };
+    frame(cx);
+    let emitted = Rc::new(RefCell::new(vec![]));
+    let button = cx.update(|_, app| {
+        let log = emitted.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            log.borrow_mut().push(event.clone());
+        })
+        .detach();
+        let node = view.read(app).layout().block(&trace.instruction).unwrap();
+        let mut button = None;
+        node.walk(40.0, 40.0, &mut |node, x, y| {
+            if matches!(&node.kind, Kind::Button { screen: Some(id) } if id == "options") {
+                button = Some(point(
+                    px((x + node.w / 2.0) as f32),
+                    px((y + node.h / 2.0) as f32),
+                ));
+            }
+        });
+        button.expect("settings button")
+    });
+    let none = Modifiers::none();
+    cx.simulate_click(button, none);
+    frame(cx);
+    let dialog = cx.update(|_, app| view.read(app).settings_dialog().unwrap());
+    let (leaf, apply) = cx.update(|window, app| {
+        let panel = dialog.read(app).paint(window, app);
+        let input = panel
+            .reporter_controls
+            .iter()
+            .find(|input| input.path == trace.path)
+            .expect("nested reporter leaf");
+        let apply = panel
+            .hits
+            .iter()
+            .find(|(_, part, _)| *part == Part::Button(1))
+            .expect("apply button");
+        let center = |(x, y, w, h)| point(px((x + w / 2.0) as f32), px((y + h / 2.0) as f32));
+        (center(input.bounds), center(apply.0))
+    });
+    cx.simulate_mouse_move(leaf, None, none);
+    cx.simulate_click(leaf, none);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input(&trace.change);
+    assert!(emitted.borrow().is_empty());
+    cx.simulate_mouse_move(apply, None, none);
+    cx.simulate_click(apply, none);
+    frame(cx);
+    let expected: Vec<_> = trace
+        .edits
+        .into_iter()
+        .map(CanvasEvent::InstructionEdited)
+        .collect();
+    assert_eq!(*emitted.borrow(), expected);
+}

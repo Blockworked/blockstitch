@@ -223,6 +223,50 @@ Item {
                 definition: definition, instruction: instruction, stale: updated, unrelated: unrelated,
                 error: screen.errorText, change: "12", edits: root.edits.slice(start)
             }));
+            tryVerify(() => !findChild(owner, "blockSettingsDialog"));
+        }
+
+        function test_z_settings_nested_reporter() {
+            const definition = { id: "nested-settings", shape: "Normal", pieces: [
+                { kind: "Label", id: "label", text: "configure" },
+                { kind: "Input", id: "count", name: "Count", ui: { screen_only: true } },
+                { kind: "Button", id: "options", text: "Options", title: "Configure", inputs: ["count"] }
+            ] };
+            const number = n => ({ kind: "Number", value: n });
+            const instruction = { id: "field-block", type: "CallBlock", block_id: definition.id, args: [{
+                kind: "Op", op: "Add", args: [
+                    { kind: "Op", op: "Mul", args: [number(1), number(2)], saved: number(40) }, number(3)
+                ], saved: number(99)
+            }] };
+            canvas.blockDefinitions = [definition];
+            root.block = instruction;
+            tryVerify(() => !!findChild(canvas, "blockScreenButton_options"));
+            const owner = find(canvas, child => child.instruction && child.instruction.id === instruction.id
+                && typeof child.openCustomScreen === "function");
+            verify(owner);
+            const start = root.edits.length;
+            mouseClick(findChild(owner, "blockScreenButton_options"));
+            tryVerify(() => !!findChild(owner, "blockSettingsDialog"));
+            const screen = findChild(owner, "blockSettingsDialog");
+            tryCompare(screen, "opened", true);
+            const leaf = () => find(screen.contentItem, child => child.visible && child.text === "2"
+                && typeof child.selectAll === "function");
+            tryVerify(() => !!leaf());
+            const input = leaf();
+            input.forceActiveFocus();
+            tryCompare(input, "activeFocus", true);
+            input.selectAll();
+            keyClick(Qt.Key_8);
+            compare(input.text, "8");
+            compare(root.edits.length, start);
+            mouseClick(findChild(screen, "applyBlockSettings"));
+            tryCompare(root.edits, "length", start + 1);
+            compare(root.edits[start].instruction.args[0].args[0].args[1].value, 8);
+            console.log("PARITY-NESTED-SETTINGS " + JSON.stringify({
+                definition: definition, instruction: instruction, path: [0, 1], change: "8",
+                edits: root.edits.slice(start)
+            }));
+            tryVerify(() => !findChild(owner, "blockSettingsDialog"));
         }
 
         function test_z_reporter_settings() {

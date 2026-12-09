@@ -1,0 +1,123 @@
+{
+    "definition": {
+        "id": "nested-settings",
+        "shape": "Normal",
+        "pieces": [
+            {
+                "kind": "Label",
+                "id": "label",
+                "text": "configure"
+            },
+            {
+                "kind": "Input",
+                "id": "count",
+                "name": "Count",
+                "ui": {
+                    "screen_only": true
+                }
+            },
+            {
+                "kind": "Button",
+                "id": "options",
+                "text": "Options",
+                "title": "Configure",
+                "inputs": [
+                    "count"
+                ]
+            }
+        ]
+    },
+    "instruction": {
+        "id": "field-block",
+        "type": "CallBlock",
+        "block_id": "nested-settings",
+        "args": [
+            {
+                "kind": "Op",
+                "op": "Add",
+                "args": [
+                    {
+                        "kind": "Op",
+                        "op": "Mul",
+                        "args": [
+                            {
+                                "kind": "Number",
+                                "value": 1
+                            },
+                            {
+                                "kind": "Number",
+                                "value": 2
+                            }
+                        ],
+                        "saved": {
+                            "kind": "Number",
+                            "value": 40
+                        }
+                    },
+                    {
+                        "kind": "Number",
+                        "value": 3
+                    }
+                ],
+                "saved": {
+                    "kind": "Number",
+                    "value": 99
+                }
+            }
+        ]
+    },
+    "path": [
+        0,
+        1
+    ],
+    "change": "8",
+    "edits": [
+        {
+            "strand": "strand",
+            "path": [
+                {
+                    "index": 0
+                }
+            ],
+            "instruction": {
+                "id": "field-block",
+                "type": "CallBlock",
+                "block_id": "nested-settings",
+                "args": [
+                    {
+                        "args": [
+                            {
+                                "args": [
+                                    {
+                                        "kind": "Number",
+                                        "value": 1
+                                    },
+                                    {
+                                        "kind": "Number",
+                                        "value": 8
+                                    }
+                                ],
+                                "kind": "Op",
+                                "op": "Mul",
+                                "saved": {
+                                    "kind": "Number",
+                                    "value": 40
+                                }
+                            },
+                            {
+                                "kind": "Number",
+                                "value": 3
+                            }
+                        ],
+                        "kind": "Op",
+                        "op": "Add",
+                        "saved": {
+                            "kind": "Number",
+                            "value": 99
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

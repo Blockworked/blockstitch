@@ -231,6 +231,16 @@ pub struct DialogPanel {
     /// Where each text area's text goes, with its font size, padding, wrap
     /// and monospace.
     pub areas: Vec<(Rect, Part, AreaStyle)>,
+    pub reporter_controls: Vec<ReporterControl>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReporterControl {
+    pub bounds: Rect,
+    pub field: usize,
+    pub path: Vec<usize>,
+    pub control: Control,
+    pub choices: Vec<crate::rows::Choice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -420,6 +430,39 @@ impl Dialog {
             }
             error.clear();
         }
+    }
+
+    /// Edits one leaf in a reporter draft while preserving its enclosing chips.
+    pub fn edit_reporter_leaf(&mut self, field: usize, path: &[usize], text: &str) {
+        let Kind::Settings { fields, .. } = &self.kind else {
+            return;
+        };
+        let Some(field) = fields.get(field) else {
+            return;
+        };
+        let id = field.id.clone();
+        let Some(mut reporter) = self.current(&id).cloned() else {
+            return;
+        };
+        let Some(leaf) = path.iter().try_fold(&mut reporter, |value, index| {
+            value.get_mut("args")?.get_mut(*index)
+        }) else {
+            return;
+        };
+        if shown(Some(leaf)) == text {
+            return;
+        }
+        let number = (leaf["kind"] == "Number" && !text.trim().is_empty())
+            .then(|| crate::collections::js_number(text))
+            .flatten()
+            .filter(|n| n.is_finite());
+        *leaf = match number {
+            Some(value) => {
+                serde_json::json!({"kind":"Number","value":crate::property_form::num(value)})
+            }
+            None => serde_json::json!({"kind":"Text","value":text}),
+        };
+        self.set_value(&id, reporter);
     }
 
     pub fn selected(&mut self, part: Part, index: usize) {
@@ -649,9 +692,21 @@ impl Dialog {
 
     /// Everything the open dialog paints in a `ww` by `wh` window.
     pub fn paint(&self, p: &Painter, ww: f64, wh: f64, look: &DialogLook) -> DialogPanel {
+        self.paint_with_reporters(p, ww, wh, look, None)
+    }
+
+    pub fn paint_with_reporters(
+        &self,
+        p: &Painter,
+        ww: f64,
+        wh: f64,
+        look: &DialogLook,
+        layout: Option<&crate::layout::Context<'_>>,
+    ) -> DialogPanel {
         let mut d = Draw {
             p,
             look,
+            layout,
             out: DialogPanel::default(),
         };
         d.dialog(self, ww, wh);
@@ -662,10 +717,88 @@ impl Dialog {
 struct Draw<'a, 'p> {
     p: &'a Painter<'p>,
     look: &'a DialogLook,
+    layout: Option<&'a crate::layout::Context<'p>>,
     out: DialogPanel,
 }
 
 impl Draw<'_, '_> {
+    fn reporter(
+        &mut self,
+        i: usize,
+        value: &Value,
+        boolean: bool,
+        (x, y, w): (f64, f64, f64),
+    ) -> f64 {
+        use crate::layout::{ChipOptions, Kind, Slot};
+        let Some(layout) = self.layout else {
+            return 0.0;
+        };
+        let hint = self.label("Reporter inputs", (x, y, w), self.p.c("textDim"));
+        let Ok(chip) = layout.chip(
+            value,
+            &ChipOptions {
+                force_boolean: boolean,
+                ..Default::default()
+            },
+        ) else {
+            return hint;
+        };
+        let y = y + hint + 5.0;
+        let mut items = vec![];
+        self.p.paint(&chip, x, y, &mut items);
+        if self.look.bare {
+            let mut trail = vec![
+                (Some("settings".into()), None),
+                (None, Some(Slot::Field(String::new()))),
+            ];
+            crate::value_drag::walk(&chip, x, y, &mut trail, &mut |node, x, y, at| {
+                let Some(at) = at else { return };
+                let (control, choices) = match &node.kind {
+                    Kind::Leaf { text, .. } => {
+                        items.retain(|item| !matches!(item, Item::Text(t) if t.x == x && t.y == y && t.left_padding == 7.0));
+                        (
+                            Control::Field(Field {
+                                text: text.clone(),
+                                enabled: true,
+                                ..Default::default()
+                            }),
+                            vec![],
+                        )
+                    }
+                    Kind::EnumLeaf { choices, .. } => {
+                        let value = crate::value_drag::value_argument(value, &at.path)
+                            .and_then(|value| value["value"].as_str());
+                        items.retain(|item| !matches!(item,
+                            Item::Rect { x: a, y: b, w, h, .. } if *a == x && *b == y && *w == node.w && *h == node.h
+                        ) && !matches!(item, Item::Text(t) if t.x >= x && t.y >= y && t.x < x + node.w && t.y < y + node.h));
+                        (
+                            Control::Combo(Combo {
+                                model: choices.iter().map(|c| c.label.clone()).collect(),
+                                current_index: choices
+                                    .iter()
+                                    .position(|c| Some(c.value.as_str()) == value)
+                                    .unwrap_or(usize::MAX),
+                                enabled: true,
+                                ..Default::default()
+                            }),
+                            choices.clone(),
+                        )
+                    }
+                    _ => return,
+                };
+                self.out.reporter_controls.push(ReporterControl {
+                    bounds: (x, y, node.w, node.h),
+                    field: i,
+                    path: at.path,
+                    control,
+                    choices,
+                });
+            });
+        }
+        self.out.items.extend(items);
+        hint + 5.0 + chip.h
+    }
+
     fn rect(&mut self, (x, y, w, h): Rect, color: String, radius: f64, border: Option<String>) {
         let bw = if border.is_some() { 1.0 } else { 0.0 };
         self.out.items.push(Item::Rect {
@@ -1050,8 +1183,8 @@ impl Draw<'_, '_> {
                     let lw = p.measure.text(&f.label, SMALL, NORMAL).0.ceil();
                     self.label(&f.label, (x, at, lw), p.c("text"));
                     at += lh + 5.0;
-                    if expression(value) {
-                        // Reporter values need the canvas's chips: not drawn here.
+                    if let Some(value) = value.filter(|value| expression(Some(value))) {
+                        at += self.reporter(i, value, f.bool, (x, at, w));
                         continue;
                     }
                     if f.bool {

@@ -39,7 +39,7 @@ use serde_json::Value;
 use crate::RowPress;
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
-use crate::dialog::{DialogEvent, StitchDialog};
+use crate::dialog::{DialogEvent, ReporterContext, StitchDialog};
 use crate::palette::StitchPalette;
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
@@ -930,7 +930,17 @@ impl StitchCanvas {
         let block_id = before["block_id"].clone();
         let size = (self.view.width, self.view.height);
         let kit = self.kit.clone();
-        let dialog = cx.new(|cx| StitchDialog::new(kit, dialog, size, cx));
+        let dialog = cx.new(|cx| {
+            let mut dialog = StitchDialog::new(kit, dialog, size, cx);
+            dialog.reporter_context = Some(ReporterContext {
+                registry: self.registry.clone(),
+                definitions: self.doc.definitions.clone(),
+                variables: self.doc.variables.clone(),
+                lists: self.doc.lists.clone(),
+                dicts: vec![],
+            });
+            dialog
+        });
         let sub = cx.subscribe_in(
             &dialog,
             window,

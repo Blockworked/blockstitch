@@ -15,3 +15,5 @@ printf '%s\n' "$log" | sed -n 's/.*PARITY-SETTINGS //p' |
     python3 -m json.tool > "$here/fixtures/fields/settings.json"
 printf '%s\n' "$log" | sed -n 's/.*PARITY-REPORTER-SETTINGS //p' |
     python3 -m json.tool > "$here/fixtures/fields/reporter-settings.json"
+printf '%s\n' "$log" | sed -n 's/.*PARITY-NESTED-SETTINGS //p' |
+    python3 -m json.tool > "$here/fixtures/fields/nested-settings.json"

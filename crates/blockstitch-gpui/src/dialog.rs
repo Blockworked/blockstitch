@@ -6,8 +6,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use blockstitch_view::controls::{Control, Field};
-use blockstitch_view::dialogs::{AreaStyle, Dialog, DialogLook, DialogPanel, Kind, Part, Signal};
+use blockstitch_view::dialogs::{
+    AreaStyle, Dialog, DialogLook, DialogPanel, Kind, Part, ReporterControl, Signal,
+};
+use blockstitch_view::layout::Context as Layout;
 use blockstitch_view::measure::NORMAL;
+use blockstitch_view::rows::Registry;
+use blockstitch_view::tokens::BLOCK_TEXT;
 use gpui::{
     Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Render,
     ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
@@ -30,12 +35,22 @@ struct Overlay {
     _subs: Vec<Subscription>,
 }
 
+pub(crate) struct ReporterContext {
+    pub registry: Rc<Registry>,
+    pub definitions: Vec<Value>,
+    pub variables: Vec<String>,
+    pub lists: Vec<String>,
+    pub dicts: Vec<String>,
+}
+
 pub struct StitchDialog {
     kit: Rc<Kit>,
     pub dialog: Dialog,
     /// The window it is centred in.
     pub size: (f64, f64),
     overlays: HashMap<Part, Overlay>,
+    reporters: HashMap<(usize, Vec<usize>), Overlay>,
+    pub(crate) reporter_context: Option<ReporterContext>,
     focus: FocusHandle,
     /// The painted part with the keyboard: a button or checkbox.
     focus_part: Option<Part>,
@@ -84,6 +99,8 @@ impl StitchDialog {
             dialog,
             size,
             overlays: HashMap::new(),
+            reporters: HashMap::new(),
+            reporter_context: None,
             focus: cx.focus_handle(),
             focus_part: None,
             hovered: None,
@@ -113,7 +130,19 @@ impl StitchDialog {
             scroll: self.scroll,
             bare: true,
         };
-        self.dialog.paint(&p, self.size.0, self.size.1, &look)
+        let layout = self.reporter_context.as_ref().map(|context| Layout {
+            registry: &context.registry,
+            measure: p.measure,
+            variables: &context.variables,
+            lists: &context.lists,
+            dicts: &context.dicts,
+            definitions: &context.definitions,
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        });
+        self.dialog
+            .paint_with_reporters(&p, self.size.0, self.size.1, &look, layout.as_ref())
     }
 
     /// The live text field or area for `part`.
@@ -164,6 +193,19 @@ impl StitchDialog {
                     let s = self.dialog.click(Part::Outside);
                     self.send(s, cx);
                     return;
+                }
+                if hit == Part::Button(1) && matches!(&self.dialog.kind, Kind::Settings { .. }) {
+                    if let Some(((field, path), overlay)) =
+                        self.reporters.iter().find(|(_, overlay)| {
+                            overlay.control.focus_handle(cx).is_focused(window)
+                                && matches!(overlay.control.read(cx).control, Control::Field(_))
+                        })
+                    {
+                        let text = overlay
+                            .control
+                            .update(cx, |control, _| control.finish_inline());
+                        self.dialog.edit_reporter_leaf(*field, path, &text);
+                    }
                 }
                 if self.dialog.takes_focus(hit) {
                     self.focus_part = Some(hit);
@@ -306,6 +348,54 @@ impl StitchDialog {
         c
     }
 
+    fn sync_reporter(
+        &mut self,
+        input: &ReporterControl,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<StitchControl> {
+        let key = (input.field, input.path.clone());
+        let reporter = self.reporters.entry(key.clone()).or_insert_with(|| {
+            let kit = self.kit.clone();
+            let spec = input.control.clone();
+            let bare = matches!(spec, Control::Field(_)).then(|| Bare {
+                size: BLOCK_TEXT,
+                weight: NORMAL,
+                color: kit.painter().c("text"),
+                centred: false,
+                pad: 7.0,
+            });
+            let control = cx.new(|cx| {
+                let mut control = StitchControl::new(spec, kit, window, cx);
+                control.bare = bare;
+                control
+            });
+            let choices = input.choices.clone();
+            let sub = cx.subscribe(&control, move |this, control, event: &ControlEvent, cx| {
+                let text = match event {
+                    ControlEvent::EditingFinished | ControlEvent::Accepted => {
+                        control.read(cx).text()
+                    }
+                    ControlEvent::Selected(index) => choices.get(*index).map(|c| c.value.clone()),
+                    _ => None,
+                };
+                if let Some(text) = text {
+                    this.dialog.edit_reporter_leaf(key.0, &key.1, &text);
+                    cx.notify();
+                }
+            });
+            Overlay {
+                control,
+                _subs: vec![sub],
+            }
+        });
+        let (_, _, w, h) = input.bounds;
+        reporter
+            .control
+            .update(cx, |control, _| control.size = Some((w, h)));
+        reporter.control.clone()
+    }
+
     /// Gives the opening field the keyboard, as the QML's `onOpened` does.
     fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.opened = true;
@@ -347,6 +437,7 @@ impl Render for StitchDialog {
         let (ww, wh) = self.size;
         if !self.dialog.visible {
             self.overlays.clear();
+            self.reporters.clear();
             return div().w(px(ww as f32)).h(px(wh as f32));
         }
         let panel = self.paint(window, cx);
@@ -376,6 +467,17 @@ impl Render for StitchDialog {
                 kids.push(place(*x, *y, *w, *h).child(e));
             }
         }
+        for input in &panel.reporter_controls {
+            let (x, y, w, h) = input.bounds;
+            let control = self.sync_reporter(input, window, cx);
+            inner.push(place(x - view.0, y - view.1, w, h).child(control));
+        }
+        self.reporters.retain(|(field, path), _| {
+            panel
+                .reporter_controls
+                .iter()
+                .any(|input| input.field == *field && input.path == *path)
+        });
         if !inner.is_empty() {
             kids.push(
                 place(view.0, view.1, view.2, view.3)
