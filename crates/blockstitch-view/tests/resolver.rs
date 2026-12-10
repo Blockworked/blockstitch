@@ -68,3 +68,27 @@ fn resolved_rows_follow_the_instruction() {
     assert!(!cx.is_cap(&empty));
     assert!(cx.is_cap(&set));
 }
+
+#[test]
+fn a_value_slot_can_name_a_key_of_its_record() {
+    let row: Row = serde_json::from_value(json!({"head": [
+        {"kind": "value", "field": "GestureMs", "key": "gesture", "index": "ms"}
+    ]}))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("Key".into(), row)]));
+    let cx = Context {
+        registry: &registry,
+        measure: &Fixed,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    let short = json!({"id": "k", "type": "Key", "gesture": {"kind": "Double", "ms": {"kind": "Number", "value": 4}}});
+    let long = json!({"id": "k", "type": "Key", "gesture": {"kind": "Double", "ms": {"kind": "Text", "value": "a long wait written out in words"}}});
+    assert!(cx.block(&long).unwrap().w > cx.block(&short).unwrap().w);
+}

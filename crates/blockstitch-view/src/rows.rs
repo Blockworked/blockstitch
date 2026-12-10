@@ -90,9 +90,10 @@ pub enum Piece {
     Value {
         field: String,
         key: String,
-        /// The slot is entry `index` of the array under `key` (a call's args).
+        /// The slot is entry `index` of the array under `key` (a call's
+        /// args), or one key of the record there.
         #[serde(default)]
-        index: Option<usize>,
+        index: Option<PieceIndex>,
         #[serde(default)]
         unit: Option<String>,
         #[serde(default)]

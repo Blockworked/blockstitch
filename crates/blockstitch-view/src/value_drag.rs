@@ -871,14 +871,21 @@ pub fn lay_out(cx: &Context, board: &Board, look: &Look) -> Out<Vec<Node>> {
 
 /// Where a field's value sits in its block's JSON: the key, and an index
 /// into it when the key holds a list.
-fn field_key(cx: &Context, ins: &Value, field: &str) -> Option<(String, Option<usize>)> {
+fn field_key(
+    cx: &Context,
+    ins: &Value,
+    field: &str,
+) -> Option<(String, Option<crate::rows::PieceIndex>)> {
     match field {
         "Condition" => return Some(("condition".into(), None)),
         "RepeatCount" => return Some(("count".into(), None)),
         _ => {}
     }
     if let Some(n) = field.strip_prefix("CallArg:") {
-        return Some(("args".into(), Some(n.parse().ok()?)));
+        return Some((
+            "args".into(),
+            Some(crate::rows::PieceIndex::List(n.parse().ok()?)),
+        ));
     }
     let ty = str_of(ins, "type");
     let resolved = cx.registry.resolve(ty, ins);
@@ -893,7 +900,7 @@ fn field_key(cx: &Context, ins: &Value, field: &str) -> Option<(String, Option<u
             key,
             index,
             ..
-        } if f == field => Some((key.clone(), *index)),
+        } if f == field => Some((key.clone(), index.clone())),
         _ => None,
     })
 }
@@ -921,13 +928,19 @@ pub(crate) fn slot_mut<'v>(
     let o = ins.as_object_mut()?;
     let mut v = match i {
         None => o.entry(key).or_insert(Value::Null),
-        Some(i) => {
+        Some(crate::rows::PieceIndex::List(i)) => {
             let list = o.entry(key).or_insert_with(|| Value::Array(vec![]));
             let list = list.as_array_mut()?;
             if list.len() <= i {
                 list.resize(i + 1, Value::Null);
             }
             &mut list[i]
+        }
+        Some(crate::rows::PieceIndex::Field(k)) => {
+            let record = o
+                .entry(key)
+                .or_insert_with(|| Value::Object(Default::default()));
+            record.as_object_mut()?.entry(k).or_insert(Value::Null)
         }
     };
     for &step in path {
@@ -953,7 +966,7 @@ pub fn value_at<'v>(cx: &Context, strands: &'v [Value], at: &Location) -> Option
     let (key, index) = field_key(cx, ins, field_id)?;
     let value = ins.get(&key)?;
     let value = match index {
-        Some(index) => value.get(index)?,
+        Some(index) => index.get(value)?,
         None => value,
     };
     value_argument(value, path)

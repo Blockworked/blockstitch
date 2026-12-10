@@ -1209,7 +1209,7 @@ impl Context<'_> {
                 };
                 let slot = ins.get(key);
                 let slot = match index {
-                    Some(i) => slot.and_then(|a| a.get(*i)),
+                    Some(i) => slot.and_then(|a| i.get(a)),
                     None => slot,
                 };
                 let value = slot.filter(|v| truthy(v)).cloned().unwrap_or(fallback);
@@ -1746,7 +1746,11 @@ impl Context<'_> {
                             ..
                         }) => {
                             let choices = options.as_ref().map(|o| self.choices(o)).transpose()?;
-                            arg_chip(index.unwrap_or(0), *bool, choices)?
+                            let i = match index {
+                                Some(PieceIndex::List(i)) => *i,
+                                _ => 0,
+                            };
+                            arg_chip(i, *bool, choices)?
                         }
                         Item::Piece(Piece::Label { text }) => {
                             self.text(text, BLOCK_TEXT, DEMI_BOLD)
@@ -2159,7 +2163,7 @@ pub fn custom_call_row(def: &Value) -> Option<Row> {
                 Some(Piece::Value {
                     field: format!("CallArg:{index}"),
                     key: "args".into(),
-                    index: Some(index),
+                    index: Some(PieceIndex::List(index)),
                     unit: None,
                     bool,
                     r#box: multiline,
