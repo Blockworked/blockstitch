@@ -13,18 +13,12 @@ license = "GPL-3.0-or-later"
 [dependencies]
 blockstitch-core = { path = "../blockstitch-core" }
 blockstitch-view = { path = "../blockstitch-view" }
-# One Zed commit for every GPUI crate; bump on purpose.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf" }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf", features = ["wayland", "x11"] }
+# One upstream commit for every GPUI crate; bump on purpose.
+gpui = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9" }
+gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9", features = ["wayland", "x11"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
-
-# Zed's own crates.io patches that GPUI needs (from Zed's Cargo.toml at the same rev).
-[patch.crates-io]
-async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
-calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
-khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
 
 [profile.dev]
 opt-level = 1
@@ -32,4 +26,4 @@ opt-level = 1
 opt-level = 3
 
 [dev-dependencies]
-gpui = { git = "https://github.com/zed-industries/zed", rev = "ce8287d2db6a529656c58b26161187b499652caf", features = ["test-support"] }
+gpui = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9", features = ["test-support"] }

@@ -1,10 +1,10 @@
 # blockstitch-gpui (experimental)
 
-GPUI renderer for blockstitch's canvas, beside the QML one. Not used by any
-host yet; Qt stays the production frontend.
+Experimental GPUI renderer for the Blockstitch canvas. The Blockwork GPUI
+shell and toy host embed it. Qt remains the production frontend.
 
 It is its own Cargo workspace with its own `rust-toolchain.toml`, because it
-pins GPUI to a Zed commit that needs a newer Rust than the core crates. Build
+pins standalone GPUI, which needs a newer Rust than the core crates. Build
 and test from this folder: `cargo build`, `cargo test`.
 
 - `src/editor.rs`, `src/canvas.rs` and `src/palette.rs`: host an editable
