@@ -488,7 +488,11 @@ impl Context<'_> {
         } else {
             None
         };
-        let row_spec = call_row.as_ref().or_else(|| reg.row(ty));
+        let resolved = reg.resolve(ty, ins);
+        let row_spec = call_row
+            .as_ref()
+            .or(resolved.as_ref())
+            .or_else(|| reg.row(ty));
         let header = reg.is_header(ty);
         let cap = self.is_cap(ins);
         let wrap = reg.is_wrap(ty);
@@ -787,6 +791,10 @@ impl Context<'_> {
     /// `BlockRegistry.isCap`: a cap row, or a call to an "Ending" custom block.
     pub fn is_cap(&self, ins: &Value) -> bool {
         let ty = str_of(ins, "type");
+        // A shape that follows a field (`$conditional` in Blockwork's catalog).
+        if let Some(shape) = self.registry.resolve(ty, ins).and_then(|r| r.shape) {
+            return shape == crate::rows::Shape::Cap;
+        }
         if self.registry.is_cap(ty) {
             return true;
         }

@@ -880,7 +880,9 @@ fn field_key(cx: &Context, ins: &Value, field: &str) -> Option<(String, Option<u
     if let Some(n) = field.strip_prefix("CallArg:") {
         return Some(("args".into(), Some(n.parse().ok()?)));
     }
-    let row = cx.registry.row(str_of(ins, "type"))?;
+    let ty = str_of(ins, "type");
+    let resolved = cx.registry.resolve(ty, ins);
+    let row = resolved.as_ref().or_else(|| cx.registry.row(ty))?;
     let pieces = row
         .head
         .iter()

@@ -3,6 +3,7 @@
 //! (`defaultOperators`). Hosts register their own on top, as JSON.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use serde::Deserialize;
 
@@ -326,9 +327,22 @@ const BUILTIN_ICONS: &[(&str, &str)] = &[
     ("RunBranch", "git-branch"),
 ];
 
+/// The host's rows that depend on the instruction they draw, as QML's
+/// function-valued row properties (`when`, texts that follow a field).
+#[derive(Clone)]
+pub struct Resolver(pub Rc<dyn Fn(&str, &serde_json::Value) -> Option<Row>>);
+
+impl std::fmt::Debug for Resolver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Resolver")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Registry {
     pub rows: HashMap<String, Row>,
+    /// Tried before `rows` for a block on the canvas.
+    pub resolver: Option<Resolver>,
     pub builtin_rows: HashMap<String, Row>,
     pub operators: HashMap<String, Operator>,
     pub icons: HashMap<String, String>,
@@ -339,6 +353,7 @@ impl Default for Registry {
     fn default() -> Self {
         Self {
             rows: HashMap::new(),
+            resolver: None,
             builtin_rows: builtin_rows(),
             operators: builtin_operators(),
             icons: HashMap::new(),
@@ -363,6 +378,10 @@ impl Registry {
 
     pub fn row(&self, ty: &str) -> Option<&Row> {
         self.rows.get(ty).or_else(|| self.builtin_rows.get(ty))
+    }
+    /// The row `ins` draws with, when the host's resolver gives one.
+    pub fn resolve(&self, ty: &str, ins: &serde_json::Value) -> Option<Row> {
+        self.resolver.as_ref().and_then(|r| (r.0)(ty, ins))
     }
     pub fn operator(&self, op: &str) -> Option<&Operator> {
         self.operators.get(op)

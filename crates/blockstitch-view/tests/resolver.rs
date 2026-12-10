@@ -1,0 +1,70 @@
+//! A host's row resolver: a block lays out with the row its instruction
+//! resolves to, as QML's function-valued row properties do.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use blockstitch_view::layout::Context;
+use blockstitch_view::measure::TextMeasure;
+use blockstitch_view::rows::{Registry, Resolver, Row};
+use serde_json::{Value, json};
+
+struct Fixed;
+
+impl TextMeasure for Fixed {
+    fn text(&self, text: &str, _: f64, _: u16) -> (f64, f64) {
+        (text.chars().count() as f64 * 7.0, 16.0)
+    }
+    fn advance(&self, text: &str, _: f64, _: u16) -> f64 {
+        text.chars().count() as f64 * 7.0
+    }
+    fn input(&self, text: &str, _: f64, _: u16) -> f64 {
+        text.chars().count() as f64 * 7.0
+    }
+    fn edit(&self, text: &str, _: f64, _: u16) -> (f64, f64) {
+        (text.chars().count() as f64 * 7.0, 1.0)
+    }
+    fn line_height(&self, _: f64, _: u16) -> f64 {
+        16.0
+    }
+    fn wrap(&self, _: &str, _: f64, _: u16, _: f64) -> Vec<usize> {
+        vec![]
+    }
+}
+
+fn row(text: &str, shape: Option<&str>) -> Row {
+    let mut v = json!({"head": [{"kind": "label", "text": text}]});
+    if let Some(shape) = shape {
+        v["shape"] = shape.into();
+    }
+    serde_json::from_value(v).unwrap()
+}
+
+#[test]
+fn resolved_rows_follow_the_instruction() {
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("Capture".into(), row("static", None))]));
+    registry.resolver = Some(Resolver(Rc::new(|ty, ins: &Value| {
+        (ty == "Capture").then(|| match ins["image"].as_str() {
+            Some(_) => row("x", Some("cap")),
+            None => row("capture an image", None),
+        })
+    })));
+    let cx = Context {
+        registry: &registry,
+        measure: &Fixed,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    let empty = json!({"id": "a", "type": "Capture"});
+    let set = json!({"id": "a", "type": "Capture", "image": "data:"});
+    let (wide, narrow) = (cx.block(&empty).unwrap(), cx.block(&set).unwrap());
+    assert!(wide.w > narrow.w, "{} vs {}", wide.w, narrow.w);
+    assert!(!cx.is_cap(&empty));
+    assert!(cx.is_cap(&set));
+}
