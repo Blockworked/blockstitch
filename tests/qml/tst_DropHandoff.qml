@@ -171,8 +171,16 @@ Item {
             const moved = instruction("moved"), wrap = {id:"wrap",type:"IfElse",then_body:[],else_body:[moved]};
             canvas.strands = [{id:"source",x:40,y:40,instructions:[wrap]}];
             wait(40);
+            const original = JSON.parse(JSON.stringify(canvas.strands));
+            const o = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const edits = [];
+            canvas.instructionSplit.connect((strand, path, x, y) =>
+                edits.push({kind:"instructionSplit",strand:strand,path:path,x:x,y:y}));
+            canvas.tailMerged.connect((strand, path, target, targetPath, targetY) =>
+                edits.push({kind:"tailMerged",strand:strand,path:path,target:target,targetPath:targetPath,targetY:targetY}));
             const block = canvas.findBlockItem(canvas,"moved");
             const outer = canvas.findBlockItem(canvas,"wrap");
+            const idleMouths = outer.effMouthHeights;
             const start = block.mapToItem(null,10,10);
             const path = [{index:0,slot:1},{index:0}];
             canvas.beginDrag("source",path,1,start.x,start.y,10,10,block.width,block.height);
@@ -183,6 +191,7 @@ Item {
             canvas.moveDrag(destination.x+10,destination.y+10);
             compare(canvas.branchDragState.snapValid,data.attach);
             canvas.endDrag(destination.x+10,destination.y+10);
+            const releasedMouths = outer.effMouthHeights;
             for (let i = 0; i < 10; ++i) {
                 const position = block.mapToItem(null,0,0);
                 fuzzyCompare(position.x,destination.x,1,"drop x while the layout settles");
@@ -194,6 +203,8 @@ Item {
             canvas.strands = [{id:"source",x:40,y:40,instructions:[updated]}];
             if (!data.attach)
                 canvas.strands = canvas.strands.concat([{id:"detached",x:Math.round(at.x),y:Math.round(at.y),instructions:[moved]}]);
+            waitForRendering(canvas);
+            const firstConfirmedMouths = outer.effMouthHeights;
             wait(180);
             const landed = canvas.findBlockItem(canvas,"moved").mapToItem(null,0,0);
             fuzzyCompare(landed.x,destination.x,1,"confirmed x");
@@ -201,6 +212,13 @@ Item {
             const timeout = Array.from(canvas.dropSettle.resources).find(o => o.interval !== undefined);
             verify(!!timeout);
             compare(timeout.running,false,"document confirmation must stop the settle timeout");
+            console.log("PARITY-DROP-CONFIRMATION " + JSON.stringify({
+                tag:data.tag, strands:original, origin:[o.x,o.y], from:[start.x,start.y],
+                preview:[attachPoint.x+10,attachPoint.y+10], to:[destination.x+10,destination.y+10],
+                delay:0, deferred:200, landed:[landed.x,landed.y], idleMouths:idleMouths,
+                releasedMouths:releasedMouths, firstConfirmedMouths:firstConfirmedMouths,
+                mouths:outer.effMouthHeights, edits:edits
+            }));
         }
         function test_release_preserves_source_collapse_data() {
             return [{tag:"detach",attach:false},{tag:"attach",attach:true}];
@@ -251,8 +269,14 @@ Item {
                 {id:"wrap",type:"IfElse",then_body:[moved],else_body:[]}
             ]}];
             wait(40);
+            const original = JSON.parse(JSON.stringify(canvas.strands));
+            const o = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const edits = [];
+            canvas.instructionSplit.connect((strand, path, x, y) =>
+                edits.push({kind:"instructionSplit",strand:strand,path:path,x:x,y:y}));
             const block = canvas.findBlockItem(canvas,"moved");
             const outer = canvas.findBlockItem(canvas,"wrap");
+            const idleMouths = outer.effMouthHeights;
             const start = block.mapToItem(null,10,10);
             const destination = canvas.mapToItem(null,600,300);
             canvas.beginDrag("source",[{index:0,slot:0},{index:0}],1,start.x,start.y,10,10,block.width,block.height);
@@ -261,10 +285,12 @@ Item {
             canvas.endDrag(destination.x+10,destination.y+10);
             const at = canvas.workspacePoint(destination.x,destination.y);
             let previous = outer.effMouthHeights[0];
+            const releasedMouths = outer.effMouthHeights;
             canvas.strands = [{id:"source",x:40,y:40,instructions:[
                 {id:"wrap",type:"IfElse",then_body:[],else_body:[]}
             ]},{id:"detached",x:Math.round(at.x),y:Math.round(at.y),instructions:[moved]}];
             waitForRendering(canvas);
+            const firstConfirmedMouths = outer.effMouthHeights;
             const surface = all(outer).find(o => o.outlinePath !== undefined);
             const writer = surface.writer(); surface.trace(writer);
             compare(surface.outlinePath,writer.text(),"first rendered frame must draw the collapsed branch geometry");
@@ -275,6 +301,13 @@ Item {
                 previous = height;
             }
             compare(outer.effMouthHeights[0],26);
+            const landed = canvas.findBlockItem(canvas,"moved").mapToItem(null,0,0);
+            console.log("PARITY-DROP-CONFIRMATION " + JSON.stringify({
+                tag:data.tag, delay:data.delay, deferred:0, strands:original, origin:[o.x,o.y],
+                from:[start.x,start.y], to:[destination.x+10,destination.y+10],
+                idleMouths:idleMouths, releasedMouths:releasedMouths, firstConfirmedMouths:firstConfirmedMouths,
+                mouths:outer.effMouthHeights, landed:[landed.x,landed.y], edits:edits
+            }));
         }
         function test_detached_block_keeps_outline_during_confirmation_data() {
             return [{tag:"stationary",moveAway:false},{tag:"moved-away",moveAway:true}];

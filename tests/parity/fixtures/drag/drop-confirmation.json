@@ -1,0 +1,409 @@
+[
+    {
+        "tag": "immediate",
+        "delay": 0,
+        "deferred": 0,
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "IfElse",
+                        "then_body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ],
+                        "else_body": []
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            450
+        ],
+        "to": [
+            610,
+            310
+        ],
+        "idleMouths": [
+            50,
+            26
+        ],
+        "releasedMouths": [
+            26,
+            26
+        ],
+        "firstConfirmedMouths": [
+            26,
+            26
+        ],
+        "mouths": [
+            26,
+            26
+        ],
+        "landed": [
+            600,
+            300
+        ],
+        "edits": [
+            {
+                "kind": "instructionSplit",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "x": 100,
+                "y": -50
+            }
+        ]
+    },
+    {
+        "tag": "mid-collapse",
+        "delay": 40,
+        "deferred": 0,
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "IfElse",
+                        "then_body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ],
+                        "else_body": []
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            450
+        ],
+        "to": [
+            610,
+            310
+        ],
+        "idleMouths": [
+            50,
+            26
+        ],
+        "releasedMouths": [
+            26,
+            26
+        ],
+        "firstConfirmedMouths": [
+            26,
+            26
+        ],
+        "mouths": [
+            26,
+            26
+        ],
+        "landed": [
+            600,
+            300
+        ],
+        "edits": [
+            {
+                "kind": "instructionSplit",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "x": 100,
+                "y": -50
+            }
+        ]
+    },
+    {
+        "tag": "collapsed",
+        "delay": 180,
+        "deferred": 0,
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "IfElse",
+                        "then_body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ],
+                        "else_body": []
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            450
+        ],
+        "to": [
+            610,
+            310
+        ],
+        "idleMouths": [
+            50,
+            26
+        ],
+        "releasedMouths": [
+            26,
+            26
+        ],
+        "firstConfirmedMouths": [
+            26,
+            26
+        ],
+        "mouths": [
+            26,
+            26
+        ],
+        "landed": [
+            600,
+            300
+        ],
+        "edits": [
+            {
+                "kind": "instructionSplit",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "x": 100,
+                "y": -50
+            }
+        ]
+    },
+    {
+        "tag": "detach",
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "IfElse",
+                        "then_body": [],
+                        "else_body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            510
+        ],
+        "preview": [
+            570,
+            450
+        ],
+        "to": [
+            660,
+            310
+        ],
+        "delay": 0,
+        "deferred": 200,
+        "landed": [
+            650,
+            300
+        ],
+        "idleMouths": [
+            26,
+            50
+        ],
+        "releasedMouths": [
+            26,
+            26
+        ],
+        "firstConfirmedMouths": [
+            26,
+            26
+        ],
+        "mouths": [
+            26,
+            26
+        ],
+        "edits": [
+            {
+                "kind": "instructionSplit",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 1
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "x": 150,
+                "y": -50
+            }
+        ]
+    },
+    {
+        "tag": "attach",
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "IfElse",
+                        "then_body": [],
+                        "else_body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            510
+        ],
+        "preview": [
+            570,
+            450
+        ],
+        "to": [
+            570,
+            450
+        ],
+        "delay": 0,
+        "deferred": 200,
+        "landed": [
+            560,
+            440
+        ],
+        "idleMouths": [
+            26,
+            50
+        ],
+        "releasedMouths": [
+            50,
+            26
+        ],
+        "firstConfirmedMouths": [
+            50,
+            26
+        ],
+        "mouths": [
+            50,
+            26
+        ],
+        "edits": [
+            {
+                "kind": "tailMerged",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 1
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "target": "source",
+                "targetPath": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "targetY": null
+            }
+        ]
+    }
+]

@@ -30,6 +30,7 @@ rasterizing and text, not layout.
 | `source-collapse.sh`, `fixtures/drag/source-collapse.json` | G4: replay attach and detach edits and the collapsed source mouth through confirmation |
 | `drag-resize.sh`, `fixtures/drag/resize.json` | G4: replay the pointer landing and edit after a document refresh grows the canvas during a drag |
 | `snap-gap-resize.sh`, `drag-release.sh`, `fixtures/drag/` | G4: replay snap preview and landing at half scale, and block and palette handoffs at three zoom levels and the canvas edge |
+| `drop-confirmation.sh`, `fixtures/drag/drop-confirmation.json` | G4: `tests/canvas.rs` replays Qt's immediate, mid-animation and fully collapsed branch detachments, plus deferred nested detach and attach, comparing the edit, landing and painted mouth heights |
 | `zoom-buttons.sh`, `fixtures/scroll-view/zoom-buttons.json` | G4: replay zoom button clicks and the reset to the document origin |
 | `edit/`, `edit.sh`, `fixtures/edit/` | G4: typing into value fields on a real BlockCanvas; `blockstitch-view`'s field edit test and the GPUI canvas must send the same edits |
 | `fields/`, `fields.sh`, `fixtures/fields/` | G4: replay canvas component edits, instruction and operator palette drafts, key capture, selection versus panning, and custom settings including nested reporter edits |

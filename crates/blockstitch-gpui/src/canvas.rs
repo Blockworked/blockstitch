@@ -29,10 +29,10 @@ use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::{Step, StrandRef};
 use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, Entity,
-    EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels,
-    Point, Render, ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas,
-    div, point, prelude::*, px, size,
+    App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
+    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
+    Pixels, Point, Render, ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window,
+    canvas, div, point, prelude::*, px, size,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -320,6 +320,7 @@ pub struct StitchCanvas {
     _blur: Option<Subscription>,
     /// The drag's look, laid out again whenever its snap changes.
     frame: Option<(Frame, Vec<Item>)>,
+    frame_easing: bool,
     settled_block: Option<BlockDrag>,
     settled_trash: bool,
     palette_landing: Option<PaletteLanding>,
@@ -328,6 +329,7 @@ pub struct StitchCanvas {
     /// The drag's gap, mouths and wrap widths easing (`Motion.dur(140)`).
     motion: Motion,
     duration_scale: f64,
+    clock: BackgroundExecutor,
     born: Instant,
 }
 
@@ -432,6 +434,7 @@ impl StitchCanvas {
             _blink: blink,
             _blur: None,
             frame: None,
+            frame_easing: false,
             settled_block: None,
             settled_trash: false,
             palette_landing: None,
@@ -439,7 +442,8 @@ impl StitchCanvas {
             settle_timeout: None,
             motion: Motion::default(),
             duration_scale: 1.0,
-            born: Instant::now(),
+            clock: cx.background_executor().clone(),
+            born: cx.background_executor().now(),
         };
         c.set_document(doc);
         c
@@ -509,6 +513,7 @@ impl StitchCanvas {
         self.settled_trash = false;
         self.palette_landing = None;
         self.frame = None;
+        self.frame_easing = false;
         self.value_items.clear();
     }
 
@@ -2350,22 +2355,25 @@ impl StitchCanvas {
 
     /// Lays the canvas out as the drag shows it now.
     fn refresh_frame(&mut self) {
-        if self.block_drag().is_none() {
-            self.frame = None;
-            return;
-        }
+        let now = (self.clock.now() - self.born).as_secs_f64() * 1000.0;
         let mut motion = std::mem::take(&mut self.motion);
-        let frame = self.ease(&mut motion);
+        let frame = self.ease(&mut motion, now);
+        self.frame_easing = frame.is_some() && self.settled_block.is_none() && motion.running(now);
         self.motion = motion;
-        if let Some(f) = frame {
-            self.frame = Some(f);
-        }
+        self.frame = frame.map(|frame| {
+            let painter = blockstitch_view::paint::Painter {
+                registry: Some(&self.registry),
+                ..self.kit.painter()
+            };
+            let mut items = vec![];
+            painter.paint_frame(&frame, &mut items);
+            (frame, items)
+        });
     }
 
     /// The drag's frame with its gap, mouths and widths as they show now.
-    fn ease(&self, motion: &mut Motion) -> Option<(Frame, Vec<Item>)> {
+    fn ease(&self, motion: &mut Motion, now: f64) -> Option<Frame> {
         let d = self.block_drag()?;
-        let now = self.born.elapsed().as_secs_f64() * 1000.0;
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -2376,7 +2384,15 @@ impl StitchCanvas {
         let layout = self.layout();
         let target = d.look(&layout, &board);
         // Where everything is heading, for the wrap widths it gives.
-        let aim = d.frame_with(&layout, &board, &target, &mut |_, t| t).ok()?;
+        let mut aim = d.frame_with(&layout, &board, &target, &mut |_, t| t).ok()?;
+        // Qt disables layout behaviors at release while the host confirms.
+        if self.settled_block.is_some() {
+            aim.preview = None;
+            if self.settled_trash {
+                aim.above = None;
+            }
+            return Some(aim);
+        }
         let mut shown = Look {
             mouths: target.mouths.clone(),
             ..Default::default()
@@ -2408,24 +2424,10 @@ impl StitchCanvas {
             });
         }
         let shifts = &mut motion.shifts;
-        let frame = d.frame_with(&layout, &board, &shown, &mut |id, t| {
+        d.frame_with(&layout, &board, &shown, &mut |id, t| {
             shifts.value(id, t, 0.0, now)
-        });
-        let mut frame = frame.ok()?;
-        if self.settled_block.is_some() {
-            frame.preview = None;
-        }
-        if self.settled_trash {
-            frame.above = None;
-        }
-        let kit = self.kit.clone();
-        let painter = blockstitch_view::paint::Painter {
-            registry: Some(&self.registry),
-            ..kit.painter()
-        };
-        let mut items = vec![];
-        painter.paint_frame(&frame, &mut items);
-        Some((frame, items))
+        })
+        .ok()
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
@@ -2596,10 +2598,12 @@ impl Render for StitchCanvas {
         if self.tick() {
             window.request_animation_frame();
         }
-        let now = self.born.elapsed().as_secs_f64() * 1000.0;
-        if self.block_drag().is_some() && self.motion.running(now) {
+        // Draw the final frame even when the clock has already passed the tween.
+        if self.block_drag().is_some() && self.frame_easing {
             self.refresh_frame();
-            window.request_animation_frame();
+            if self.frame_easing {
+                window.request_animation_frame();
+            }
         }
         if self._blur.is_none() {
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {

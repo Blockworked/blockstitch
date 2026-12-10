@@ -1822,6 +1822,153 @@ fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestA
 }
 
 #[gpui::test]
+fn animated_branch_drops_keep_the_qt_confirmation_geometry(cx: &mut TestAppContext) {
+    use std::time::Duration;
+
+    use blockstitch_view::drag::{Edit, apply};
+    use blockstitch_view::scene::Item;
+    use gpui::VisualTestContext;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Trace {
+        tag: String,
+        strands: Vec<Value>,
+        origin: (f64, f64),
+        from: (f32, f32),
+        preview: Option<(f32, f32)>,
+        to: (f32, f32),
+        delay: u64,
+        deferred: u64,
+        landed: (f64, f64),
+        idle_mouths: Vec<f64>,
+        released_mouths: Vec<f64>,
+        first_confirmed_mouths: Vec<f64>,
+        mouths: Vec<f64>,
+        edits: Vec<Edit>,
+    }
+
+    let traces: Vec<Trace> = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/drag/drop-confirmation.json"
+    ))
+    .unwrap();
+    let clock = cx.executor();
+    for trace in traces {
+        let doc = Document {
+            strands: trace.strands,
+            ..Default::default()
+        };
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            StitchCanvas::new(
+                Rc::new(Kit::new(cx, false, None, vec![])),
+                Rc::new(Registry::default()),
+                doc.clone(),
+                (1000.0, 700.0),
+                trace.origin,
+                cx,
+            )
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        cx.update(|_, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                if let CanvasEvent::Edit(edit) = event {
+                    seen.borrow_mut().push(edit.clone());
+                }
+            })
+            .detach();
+            view.update(app, |canvas, _| canvas.show_origin(trace.origin));
+        });
+        let geometry = |cx: &mut VisualTestContext| {
+            cx.update(|window, app| {
+                window.refresh();
+                window.draw(app).clear(app);
+                let mut mouths = None;
+                let mut blocks = Vec::new();
+                for item in view.read(app).items() {
+                    if let Item::Path {
+                        x,
+                        y,
+                        opacity,
+                        surface: Some(surface),
+                        ..
+                    } = item
+                        && opacity == 1.0
+                    {
+                        if surface.shape == "wrap" {
+                            assert!(mouths.replace(surface.mouth_heights).is_none());
+                        } else {
+                            blocks.push((x, y));
+                        }
+                    }
+                }
+                assert_eq!(blocks.len(), 1, "one moved block in {}", trace.tag);
+                (mouths.expect("source wrapper"), blocks[0])
+            })
+        };
+        let assert_geometry = |cx: &mut VisualTestContext, mouths: &[f64], stage: &str| {
+            let (actual, position) = geometry(cx);
+            assert_eq!(actual, mouths, "{} at {stage}", trace.tag);
+            assert_eq!(position, trace.landed, "{} at {stage}", trace.tag);
+        };
+
+        assert_eq!(geometry(cx).0, trace.idle_mouths, "{}", trace.tag);
+        let none = Modifiers::none();
+        let p = |(x, y)| point(px(x), px(y));
+        cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
+        if let Some(preview) = trace.preview {
+            cx.simulate_mouse_move(p(preview), MouseButton::Left, none);
+            clock.advance_clock(Duration::from_millis(180));
+            geometry(cx);
+        }
+        cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+        clock.advance_clock(Duration::from_millis(trace.delay));
+        if trace.preview.is_none() {
+            let before = geometry(cx).0[0];
+            let idle = trace.idle_mouths[0];
+            let closed = trace.released_mouths[0];
+            match trace.delay {
+                0 => assert_eq!(before, idle),
+                40 => assert!(closed < before && before < idle, "{before}"),
+                _ => assert_eq!(before, closed),
+            }
+        }
+        cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
+        cx.run_until_parked();
+        assert_eq!(*seen.borrow(), trace.edits, "{}", trace.tag);
+        assert_geometry(cx, &trace.released_mouths, "release");
+        if trace.deferred > 0 {
+            cx.update(|_, app| view.update(app, |canvas, _| canvas.set_document(doc.clone())));
+            for _ in 0..trace.deferred / 20 {
+                clock.advance_clock(Duration::from_millis(20));
+                assert_geometry(cx, &trace.released_mouths, "awaiting the host");
+            }
+        }
+        cx.update(|_, app| {
+            view.update(app, |canvas, _| {
+                let mut landed = doc;
+                assert!(apply(
+                    &canvas.layout(),
+                    &mut landed.strands,
+                    &seen.borrow()[0],
+                    || { "detached".into() }
+                ));
+                canvas.set_document(landed);
+            });
+        });
+        assert_geometry(cx, &trace.first_confirmed_mouths, "first confirmed frame");
+        for _ in 0..12 {
+            clock.advance_clock(Duration::from_millis(20));
+            assert_geometry(cx, &trace.mouths, "after confirmation");
+        }
+        clock.advance_clock(Duration::from_millis(1501));
+        cx.run_until_parked();
+        assert_geometry(cx, &trace.mouths, "past the settle deadline");
+    }
+}
+
+#[gpui::test]
 fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
     use blockstitch_view::drag::Edit;
     use blockstitch_view::scene::Item;
