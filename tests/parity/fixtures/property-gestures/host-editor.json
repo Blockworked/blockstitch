@@ -1,0 +1,48 @@
+{
+"before": {
+"field": {
+"name": "tint",
+"type": "color",
+"default": "#FFFFFF"
+},
+"shown": "#FFFFFF",
+"value": {},
+"changes": [],
+"builtIn": false
+},
+"declined": {
+"field": {
+"name": "tint",
+"type": "color",
+"default": "#FFFFFF"
+},
+"shown": "#FFFFFF",
+"value": {},
+"changes": [
+{
+"tint": "#FF0000"
+}
+],
+"builtIn": false
+},
+"accepted": {
+"field": {
+"name": "tint",
+"type": "color",
+"default": "#FFFFFF"
+},
+"shown": "#FF0000",
+"value": {
+"tint": "#FF0000"
+},
+"changes": [
+{
+"tint": "#FF0000"
+},
+{
+"tint": "#FF0000"
+}
+],
+"builtIn": false
+}
+}

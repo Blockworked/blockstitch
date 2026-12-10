@@ -21,6 +21,33 @@ Item {
         onChanged: next => { last = next; count++; value = next; }
     }
 
+    Component {
+        id: hostColor
+        Item {
+            objectName: "host-color"
+            implicitHeight: 30
+            property var field
+            property var value
+            signal edited(var next)
+        }
+    }
+
+    Component {
+        id: hostForm
+        PropertyForm {
+            width: 400
+            fields: [{ name: "tint", type: "color", default: "#FFFFFF" }]
+            value: ({})
+            editors: ({ color: hostColor })
+            property bool accept: false
+            property var changes: []
+            onChanged: next => {
+                changes = changes.concat([next]);
+                if (accept) value = next;
+            }
+        }
+    }
+
     TestCase {
         name: "PropertyGestures"
         when: windowShown
@@ -87,6 +114,34 @@ Item {
                 if (ch === "\n") keyClick(Qt.Key_Return);
                 else keyClick(ch);
             }
+        }
+
+        // Replay tst_PropertyForm.qml's host editor with both host responses.
+        function test_hostEditorsWin() {
+            const custom = createTemporaryObject(hostForm, root);
+            verify(custom);
+            tryVerify(() => findChild(custom, "host-color") !== null);
+            const editor = findChild(custom, "host-color");
+            const snapshot = () => ({
+                field: editor.field,
+                shown: editor.value,
+                value: custom.value,
+                changes: custom.changes,
+                builtIn: findChild(custom, "property-text") !== null
+            });
+            const before = snapshot();
+            compare(before.shown, "#FFFFFF");
+            verify(!before.builtIn);
+
+            editor.edited("#FF0000");
+            compare(custom.changes[0].tint, "#FF0000");
+            compare(editor.value, "#FFFFFF");
+            const declined = snapshot();
+
+            custom.accept = true;
+            editor.edited("#FF0000");
+            compare(editor.value, "#FF0000");
+            console.log("PARITY-PROPERTY-HOST " + JSON.stringify({ before, declined, accepted: snapshot() }));
         }
 
         function test_gestures() {

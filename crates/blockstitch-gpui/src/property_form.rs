@@ -11,8 +11,8 @@ use blockstitch_view::property_form::{
     FormLook, FormPaint, Input, PropertyForm, Target, What, Widget,
 };
 use gpui::{
-    Context, CursorStyle, Entity, EventEmitter, Focusable, Render, Subscription, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, CursorStyle, Entity, EventEmitter, Focusable, Render, Subscription,
+    WeakEntity, Window, div, prelude::*, px,
 };
 use serde_json::Value;
 
@@ -23,6 +23,33 @@ use crate::popups::{Pointer, surface};
 pub enum PropertyEvent {
     /// The whole next record.
     Changed(Value),
+}
+
+/// Reports an edit from a host editor while its row is mounted.
+#[derive(Clone)]
+pub struct PropertyEdit {
+    form: WeakEntity<StitchPropertyForm>,
+    key: String,
+}
+
+impl PropertyEdit {
+    /// Emits the whole next record. The host decides whether to set it on the form.
+    pub fn submit(&self, value: Value, cx: &mut App) {
+        if let Some(form) = self.form.upgrade() {
+            form.update(cx, |form, cx| {
+                if let Some(target) = form.targets.get(&self.key).cloned() {
+                    form.send(&target, Input::Edited(value), cx);
+                }
+            });
+        }
+    }
+}
+
+type RenderEditor = dyn Fn(&Target, PropertyEdit, &mut Window, &mut App) -> AnyElement;
+
+struct HostEditor {
+    height: f64,
+    render: Box<RenderEditor>,
 }
 
 struct Overlay {
@@ -40,6 +67,7 @@ pub struct StitchPropertyForm {
     kit: Rc<Kit>,
     pub form: PropertyForm,
     pub width: f64,
+    editors: HashMap<String, HostEditor>,
     overlays: HashMap<String, Overlay>,
     targets: HashMap<String, Target>,
     hovered_heading: bool,
@@ -53,10 +81,31 @@ impl StitchPropertyForm {
             kit,
             form,
             width,
+            editors: HashMap::new(),
             overlays: HashMap::new(),
             targets: HashMap::new(),
             hovered_heading: false,
         }
+    }
+
+    /// Registers an editor for a schema type with the given height in pixels.
+    /// The renderer receives the current schema and effective value each frame.
+    pub fn with_editor<E: IntoElement>(
+        mut self,
+        kind: impl Into<String>,
+        height: f64,
+        render: impl Fn(&Target, PropertyEdit, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.editors.insert(
+            kind.into(),
+            HostEditor {
+                height,
+                render: Box::new(move |target, edit, window, cx| {
+                    render(target, edit, window, cx).into_any_element()
+                }),
+            },
+        );
+        self
     }
 
     /// What the form paints now, with every control left to its overlay.
@@ -65,6 +114,11 @@ impl StitchPropertyForm {
         let p = kit.painter();
         let look = FormLook {
             all_bare: true,
+            host_editor_heights: self
+                .editors
+                .iter()
+                .map(|(kind, editor)| (kind.clone(), editor.height))
+                .collect(),
             ..FormLook::default()
         };
         self.form.paint(&p, (0.0, 0.0), self.width, &look)
@@ -150,29 +204,15 @@ impl StitchPropertyForm {
         self.send(&t, input, cx);
     }
 
-    fn spec(widget: &Widget) -> Control {
-        match widget {
-            Widget::Control(c) => c.clone(),
-            Widget::Area(text) => Control::Field(Field {
-                text: text.clone(),
-                enabled: true,
-                multiline: true,
-                font_size: Some(12.0),
-                ..Default::default()
-            }),
-        }
-    }
-
     fn sync(
         &mut self,
         target: &Target,
-        widget: &Widget,
+        mut spec: Control,
         size: (f64, f64),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<StitchControl> {
         let key = target.key();
-        let mut spec = Self::spec(widget);
         if let Control::Field(f) = &mut spec
             && matches!(
                 target.what,
@@ -260,9 +300,37 @@ impl Render for StitchPropertyForm {
         let mut kids = vec![];
         let mut used = vec![];
         for ((x, y, w, h), t, widget) in &paint.controls {
-            let c = self.sync(t, widget, (*w, *h), window, cx);
-            used.push(t.key());
-            kids.push(place(*x, *y, *w, *h).child(c));
+            let key = t.key();
+            let child = match widget {
+                Widget::Control(control) => self
+                    .sync(t, control.clone(), (*w, *h), window, cx)
+                    .into_any_element(),
+                Widget::Area(text) => self
+                    .sync(
+                        t,
+                        Control::Field(Field {
+                            text: text.clone(),
+                            enabled: true,
+                            multiline: true,
+                            font_size: Some(12.0),
+                            ..Default::default()
+                        }),
+                        (*w, *h),
+                        window,
+                        cx,
+                    )
+                    .into_any_element(),
+                Widget::Host(kind) => {
+                    self.targets.insert(key.clone(), t.clone());
+                    let edit = PropertyEdit {
+                        form: cx.entity().downgrade(),
+                        key: key.clone(),
+                    };
+                    (self.editors[kind].render)(t, edit, window, cx)
+                }
+            };
+            used.push(key);
+            kids.push(place(*x, *y, *w, *h).child(child));
         }
         self.overlays.retain(|k, _| used.contains(k));
         self.targets.retain(|k, _| used.contains(k));

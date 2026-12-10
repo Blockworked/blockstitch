@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Drives a real PropertyForm through property-gestures/script.json
-# (qmltestrunner, offscreen), into fixtures/property-gestures/trace.json for
-# the Rust model and GPUI tests.
+# (qmltestrunner, offscreen), into fixtures/property-gestures/ for the Rust
+# model and GPUI tests.
 # Usage: tests/parity/property-gestures.sh [qmltestrunner]   (QMLTESTRUNNER works too)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -19,8 +19,13 @@ grep -q "PARITY-PROPERTY-GESTURE-DONE" "$state/log" || { grep -v "PARITY-PROPERT
 python3 -c '
 import json, sys
 steps = []
+host = []
 for line in open(sys.argv[1], encoding="utf-8"):
     at = line.find("PARITY-PROPERTY-GESTURE ")
     if at >= 0: steps.append(json.loads(line[at + len("PARITY-PROPERTY-GESTURE "):]))
-json.dump(steps, open(sys.argv[2], "w"), indent=0, ensure_ascii=False)' "$state/log" "$here/fixtures/property-gestures/trace.json"
+    at = line.find("PARITY-PROPERTY-HOST ")
+    if at >= 0: host.append(json.loads(line[at + len("PARITY-PROPERTY-HOST "):]))
+if len(host) != 1: sys.exit("expected one property host editor trace")
+json.dump(host[0], open(sys.argv[3], "w"), indent=0, ensure_ascii=False)
+json.dump(steps, open(sys.argv[2], "w"), indent=0, ensure_ascii=False)' "$state/log" "$here/fixtures/property-gestures/trace.json" "$here/fixtures/property-gestures/host-editor.json"
 echo "$here/fixtures/property-gestures/trace.json"

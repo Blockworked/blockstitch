@@ -37,6 +37,7 @@ pub enum What {
     Number,
     Text,
     Multiline,
+    Host,
     Json,
     Bool,
     Choice,
@@ -107,6 +108,8 @@ impl Target {
 pub enum Input {
     /// A field's editing finished with this text.
     Text(String),
+    /// A host editor supplied a replacement value.
+    Edited(Value),
     /// A switch was toggled to this.
     Toggle(bool),
     /// A combo's entry was activated.
@@ -123,6 +126,8 @@ pub enum Widget {
     Control(Control),
     /// A multi-line TextArea on its box, with its text.
     Area(String),
+    /// A host editor slot, keyed by schema type.
+    Host(String),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -145,6 +150,8 @@ pub struct FormLook {
     pub bare: HashSet<usize>,
     /// Leave every control out.
     pub all_bare: bool,
+    /// Implicit heights of host editors, by schema type.
+    pub host_editor_heights: HashMap<String, f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -610,6 +617,7 @@ struct Ctx<'a, 'b> {
     record: Value,
     flipped: &'a HashSet<String>,
     nests: &'a HashMap<String, bool>,
+    host_editor_heights: &'a HashMap<String, f64>,
     live_forms: HashSet<String>,
     live_nests: HashSet<String>,
     rows: Vec<String>,
@@ -761,7 +769,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
     fn widget(&self, w: Widget, h: f64, target: Target) -> Node {
         let iw = match &w {
             Widget::Control(c) => self.p.implicit_size(c).0,
-            Widget::Area(_) => 0.0,
+            Widget::Area(_) | Widget::Host(_) => 0.0,
         };
         Node::leaf(iw, h, Draw::Widget(Box::new(w), Box::new(target)))
     }
@@ -920,7 +928,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
         if kind != "list" && kind != "struct" {
             let slider =
                 widget == "slider" && present(field.get("min")) && present(field.get("max"));
-            let content = if slider {
+            let content = if let Some(&height) = self.host_editor_heights.get(&kind) {
+                self.widget(Widget::Host(kind.clone()), height, t(What::Host))
+            } else if slider {
                 let step = as_f64(field.pointer("/ui/step"))
                     .filter(|s| *s != 0.0)
                     .unwrap_or(if kind == "int" { 1.0 } else { 0.0 });
@@ -1280,6 +1290,7 @@ fn paint_leaf(node: &Node, (x, y, w, h): Rect, p: &Painter, look: &FormLook, out
             match &widget {
                 _ if bare => {}
                 Widget::Control(c) => p.paint_control(c, x, y, w, h, &mut out.items),
+                Widget::Host(_) => {}
                 Widget::Area(text) => {
                     out.items.push(Item::Rect {
                         x,
@@ -1353,6 +1364,7 @@ impl PropertyForm {
             record: self.value.clone(),
             flipped: &self.flipped,
             nests: &self.nests,
+            host_editor_heights: &look.host_editor_heights,
             live_forms: HashSet::new(),
             live_nests: HashSet::new(),
             rows: vec![],
@@ -1393,6 +1405,7 @@ impl PropertyForm {
                 self.nests.insert(key.clone(), !open);
                 return None;
             }
+            (What::Host, Input::Edited(value)) => value,
             (What::Bool, Input::Toggle(on)) => Value::Bool(on),
             (What::Number, Input::Text(text)) => {
                 let n = js_number(&text);

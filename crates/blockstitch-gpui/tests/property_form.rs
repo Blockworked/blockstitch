@@ -3,7 +3,7 @@
 //! buttons, headings) goes in as pointer and key events, and must report the
 //! records the QML reported and leave the same rows and texts.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use blockstitch_gpui::controls::Kit;
@@ -12,7 +12,7 @@ use blockstitch_view::controls::Control;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::property_form::{FormPaint, PropertyForm, What, Widget};
-use gpui::{Modifiers, TestAppContext, point, px, size};
+use gpui::{Modifiers, TestAppContext, VisualTestContext, div, point, prelude::*, px, size};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -76,6 +76,102 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+fn frame(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn host_editor_wins_and_reports_what_qml_reported(cx: &mut TestAppContext) {
+    let qt: Value = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/property-gestures/host-editor.json"
+    ))
+    .unwrap();
+    let shown = Rc::new(RefCell::new(None));
+    let change = Rc::new(RefCell::new(Vec::new()));
+    let accept = Rc::new(Cell::new(false));
+
+    let rendered = shown.clone();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        let fields = vec![json!({ "name": "tint", "type": "color", "default": "#FFFFFF" })];
+        StitchPropertyForm::new(kit, PropertyForm::new(fields, json!({})), 400.0).with_editor(
+            "color",
+            30.0,
+            move |target, edit, _, _| {
+                *rendered.borrow_mut() = Some((target.field.clone(), target.value.clone()));
+                div()
+                    .id("host-color")
+                    .size_full()
+                    .child(target.value.as_str().unwrap().to_owned())
+                    .on_click(move |_, _, cx| edit.submit(json!("#FF0000"), cx))
+            },
+        )
+    });
+
+    let changes = change.clone();
+    let accepting = accept.clone();
+    cx.update(|window, cx| {
+        window.activate_window();
+        cx.subscribe(&view, move |v, ev, cx| {
+            let PropertyEvent::Changed(next) = ev;
+            changes.borrow_mut().push(next.clone());
+            if accepting.get() {
+                v.update(cx, |v, cx| {
+                    v.form.value = next.clone();
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    });
+    frame(cx);
+
+    let (x, y, w, h) = cx.update(|_, cx| {
+        view.update(cx, |v, _| {
+            let paint = v.paint();
+            assert_eq!(paint.controls.len(), 1);
+            let (bounds, target, Widget::Host(kind)) = &paint.controls[0] else {
+                panic!("expected a host editor");
+            };
+            assert_eq!(kind, "color");
+            assert_eq!(target.what, What::Host);
+            *bounds
+        })
+    });
+    let snapshot = |cx: &mut VisualTestContext| {
+        let (field, shown) = shown.borrow().clone().expect("custom editor rendered");
+        cx.update(|_, cx| {
+            view.update(cx, |v, _| {
+                let built_in = v.paint().controls.iter().any(|(_, target, widget)| {
+                    matches!(widget, Widget::Control(_)) || v.control(&target.key()).is_some()
+                });
+                json!({
+                    "field": field,
+                    "shown": shown,
+                    "value": v.form.value,
+                    "changes": *change.borrow(),
+                    "builtIn": built_in,
+                })
+            })
+        })
+    };
+    assert_eq!(snapshot(cx), qt["before"]);
+
+    let at = point(px((x + w / 2.0) as f32), px((y + h / 2.0) as f32));
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+    assert_eq!(snapshot(cx), qt["declined"]);
+
+    accept.set(true);
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+    assert_eq!(snapshot(cx), qt["accepted"]);
+}
+
 #[gpui::test]
 fn every_property_gesture_reports_what_qml_reported(cx: &mut TestAppContext) {
     let read = |p: &str| std::fs::read_to_string(format!("{ROOT}/{p}")).unwrap();
@@ -113,13 +209,6 @@ fn every_property_gesture_reports_what_qml_reported(cx: &mut TestAppContext) {
     });
     let none = Modifiers::none();
     let at = |x: f64, y: f64| point(px(x as f32), px(y as f32));
-    let frame = |cx: &mut gpui::VisualTestContext| {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
-    };
     let click = |cx: &mut gpui::VisualTestContext, x: f64, y: f64| {
         cx.simulate_mouse_move(at(x, y), None, none);
         frame(cx);
