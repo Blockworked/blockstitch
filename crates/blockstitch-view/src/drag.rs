@@ -206,6 +206,40 @@ pub(crate) fn takes_press(kind: &Kind) -> bool {
     )
 }
 
+/// What hovering lights: block `block`, or only branch piece `piece` of
+/// its header's preview.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hover {
+    pub block: String,
+    pub piece: Option<usize>,
+}
+
+/// Whether a node of `kind` (`w` by `h`) takes hover at (`x`, `y`) from the
+/// block under it, as a hover-enabled control does in QML; a plain text field
+/// lets it through.
+fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
+    let inside = |l: f64, t: f64, w: f64, h: f64| x >= l && y >= t && x < l + w && y < t + h;
+    match kind {
+        // `BoxLeaf`: its text area and its expand button, not the padding.
+        Kind::BoxLeaf { .. } => {
+            inside(8.0, 7.0, w - 39.0, h - 14.0) || inside(w - 24.0, 3.0, 21.0, 21.0)
+        }
+        Kind::Chip {
+            draggable: true, ..
+        }
+        | Kind::Combo { .. }
+        | Kind::Button { .. }
+        | Kind::ReporterSettings { .. }
+        | Kind::AddComponent(_)
+        | Kind::RemoveComponent(_)
+        | Kind::EnumLeaf { .. }
+        | Kind::Keycap
+        | Kind::Pick
+        | Kind::Summary { .. } => inside(0.0, 0.0, w, h),
+        _ => false,
+    }
+}
+
 /// Every block's path in its strand, by id.
 pub(crate) fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (String, Vec<Step>)> {
     fn walk(
@@ -273,6 +307,37 @@ impl Board<'_> {
             w: node.w,
             h: node.h,
         })
+    }
+
+    /// What the pointer at (`x`, `y`) lights: the top block under it, or a
+    /// piece of its header's preview, unless a control that takes hover
+    /// (`takes_hover`) sits over it.
+    pub fn hover(&self, x: f64, y: f64) -> Option<Hover> {
+        let mut hit: Option<Hover> = None;
+        let mut piece = 0;
+        for n in self.nodes {
+            n.walk(0.0, 0.0, &mut |node, nx, ny| match &node.kind {
+                Kind::Block { id, surface, .. } => {
+                    piece = 0;
+                    if hit_test(surface, x - nx, y - ny) {
+                        hit = Some(Hover {
+                            block: id.clone(),
+                            piece: None,
+                        });
+                    }
+                }
+                Kind::PreviewPiece { .. } => {
+                    let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+                    if let Some(h) = hit.as_mut().filter(|_| over) {
+                        h.piece = Some(piece);
+                    }
+                    piece += 1;
+                }
+                k if takes_hover(k, x - nx, y - ny, node.w, node.h) => hit = None,
+                _ => {}
+            });
+        }
+        hit
     }
 
     pub(crate) fn strand(&self, id: &str) -> Option<&StrandRef<'_>> {

@@ -270,7 +270,7 @@ pub struct StitchCanvas {
     scroll: SmoothScroll,
     zoom: Zoom,
     last_frame: Option<Instant>,
-    hovered: Option<String>,
+    hovered: Option<blockstitch_view::drag::Hover>,
     held: Option<Held>,
     pan_press: Option<PanPress>,
     drag: Option<BlockDrag>,
@@ -888,8 +888,8 @@ impl StitchCanvas {
         let hovered = self.hovered.clone();
         for s in &mut self.strands {
             let mut node = s.node.clone();
-            if let Some(id) = &hovered {
-                light(&mut node, id);
+            if let Some(h) = &hovered {
+                light(&mut node, h);
             }
             s.items.clear();
             painter.paint(&node, 0.0, 0.0, &mut s.items);
@@ -1586,6 +1586,19 @@ impl StitchCanvas {
         board.pick(&self.layout(), x, y)
     }
 
+    /// The block lit under the pointer at `at` (view pixels).
+    fn pick_hover(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Hover> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        board.hover(x, y)
+    }
+
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
         if let Pointer::Move { at, .. } = *p {
@@ -1987,13 +2000,7 @@ impl StitchCanvas {
                         self.lay_out();
                         cx.notify();
                     }
-                    // The block under a hovered chip stays lit, as QML hovers both.
-                    let id = inside
-                        .then(|| match &self.hovered_chip {
-                            Some(c) => Some(c.block.clone()),
-                            None => self.pick(at).and_then(|p| self.block_id(&p)),
-                        })
-                        .flatten();
+                    let id = inside.then(|| self.pick_hover(at)).flatten();
                     if id != self.hovered {
                         self.hovered = id;
                         self.repaint();
@@ -2581,16 +2588,38 @@ fn wraps(node: &Node, f: &mut impl FnMut(&str, f64)) {
     }
 }
 
-/// Outlines block `id` and lifts it over its siblings, as hovering does.
-fn light(node: &mut Node, id: &str) -> bool {
-    if let Kind::Block { id: i, lit, .. } = &mut node.kind
-        && i == id
+/// Outlines the hovered block and lifts it over its siblings, as hovering
+/// does; a hovered preview piece lights alone.
+fn light(node: &mut Node, h: &blockstitch_view::drag::Hover) -> bool {
+    if let Kind::Block { id, lit, .. } = &mut node.kind
+        && *id == h.block
     {
-        *lit = true;
-        node.z = node.z.max(2.0);
+        match h.piece {
+            None => {
+                *lit = true;
+                node.z = node.z.max(2.0);
+            }
+            Some(i) => {
+                let mut n = 0;
+                light_piece(node, i, &mut n);
+            }
+        }
         return true;
     }
-    node.children.iter_mut().any(|c| light(c, id))
+    node.children.iter_mut().any(|c| light(c, h))
+}
+
+/// Lights preview piece `i`, counting pieces in `n`.
+fn light_piece(node: &mut Node, i: usize, n: &mut usize) -> bool {
+    if let Kind::PreviewPiece { lit, .. } = &mut node.kind {
+        *n += 1;
+        if *n == i + 1 {
+            *lit = true;
+            return true;
+        }
+        return false;
+    }
+    node.children.iter_mut().any(|c| light_piece(c, i, n))
 }
 
 impl Render for StitchCanvas {

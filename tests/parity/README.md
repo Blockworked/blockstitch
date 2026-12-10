@@ -58,6 +58,7 @@ rasterizing and text, not layout.
 | `dialogs-paint/`, `dialogs-paint.sh`, `fixtures/dialogs-paint/` | G4: NameDialog, TextEditorDialog, BlockSettingsDialog and a StitchScreenDialog in 12 states; `tests/dialogs.rs` must paint the same list |
 | `dialogs-gestures/`, `dialogs-gestures.sh`, `fixtures/dialogs-gestures/` | G4: 53 steps of typing, keys, buttons, the checkbox and presses outside, with the signals each dialog emits and its texts and changes after; `tests/dialog_gestures.rs` must match, and `blockstitch-gpui`'s `tests/dialog.rs` replays them as events |
 | `dialogs-gpui.sh` | G4: `blockstitch-gpui`'s dialogs (`bin/dialog`) screenshotted against `Dialogs.qml` in dialogs-paint states |
+| `hover/`, `hover.sh`, `fixtures/hover/` | G4: the pointer over a 16 px grid on three documents, dark and light, with every block silhouette painted after each move (box, outline color, paint order); `blockstitch-gpui`'s `tests/hover.rs` must light and lift the same, including controls that take hover from their block and a header preview's pieces |
 | `expand/`, `expand.sh`, `fixtures/expand/` | G4: the bigger text editor opened from a `BlockCanvas` (a text slot's expand button, Shift+Enter, a text box's button, a multi-line summary), typed into and closed in 8 gestures, with the points clicked, the text it opened with and the edits sent; `blockstitch-gpui`'s `tests/expand.rs` clicks the same points |
 
 Run: `tests/parity/run.sh <out-dir>`. It needs sway, grim, Qt 6 (`qml6`),

@@ -129,6 +129,14 @@ pub enum Kind {
         surface: Surface,
         fill: Option<&'static str>,
     },
+    /// A definition header's call-site preview: its surfaces light on
+    /// their own, not with the header (`BranchHeaderPreview`).
+    Preview,
+    /// One branch piece of that preview, lit while hovered.
+    PreviewPiece {
+        lit: bool,
+        hover: Tone,
+    },
     /// One group of a definition header's pieces; a component's is boxed.
     DefinitionGroup {
         component: bool,
@@ -959,19 +967,26 @@ impl Context<'_> {
             );
             let y = PV_HEAD + i as f64 * (PV_MOUTH + MID_HEIGHT);
             pieces.push(
-                Node::new(Kind::Group, pw, PV_MOUTH + TAB_DEPTH)
-                    .at(SPINE, y)
-                    .with(vec![
-                        Node::new(
-                            Kind::Surface {
-                                surface,
-                                fill: Some("panelRaised"),
-                            },
-                            pw,
-                            PV_MOUTH + TAB_DEPTH,
-                        ),
-                        r.at(14.0, ry),
-                    ]),
+                Node::new(
+                    Kind::PreviewPiece {
+                        lit: false,
+                        hover: tone.clone(),
+                    },
+                    pw,
+                    PV_MOUTH + TAB_DEPTH,
+                )
+                .at(SPINE, y)
+                .with(vec![
+                    Node::new(
+                        Kind::Surface {
+                            surface,
+                            fill: Some("panelRaised"),
+                        },
+                        pw,
+                        PV_MOUTH + TAB_DEPTH,
+                    ),
+                    r.at(14.0, ry),
+                ]),
             );
         }
         let width = 218.0_f64.max(fields_w + 42.0).max(SPINE + piece_max + 24.0);
@@ -1017,7 +1032,7 @@ impl Context<'_> {
         let node = Node::new(outer, outer_w, outer_h)
             .at(14.0, PV_TOP)
             .with(vec![
-                Node::new(Kind::Group, width, height)
+                Node::new(Kind::Preview, width, height)
                     .at(pad_x, pad_y)
                     .with(inner),
             ]);

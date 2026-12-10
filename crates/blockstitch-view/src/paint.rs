@@ -411,6 +411,10 @@ impl Painter<'_> {
                 };
                 Some((fill, stroke, lit.then_some(hover)))
             }
+            Kind::Preview => body.map(|(fill, stroke, _)| (fill, stroke, None)),
+            Kind::PreviewPiece { lit, hover } => {
+                body.map(|(fill, stroke, _)| (fill, stroke, lit.then_some(hover)))
+            }
             _ => body,
         };
         // Siblings paint in z order, then in order.
