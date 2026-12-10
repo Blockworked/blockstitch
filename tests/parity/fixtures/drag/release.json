@@ -1,0 +1,938 @@
+[
+    {
+        "tag": "0.5_canvas_center",
+        "zoom": 0.5,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            525,
+            375
+        ],
+        "to": [
+            305,
+            105
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -400,
+                "y": -500,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -400,
+                "y": -500
+            }
+        ]
+    },
+    {
+        "tag": "0.5_canvas_left",
+        "zoom": 0.5,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            650,
+            350
+        ],
+        "from": [
+            525,
+            375
+        ],
+        "to": [
+            13,
+            105
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -1284,
+                "y": -500,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -1284,
+                "y": -500
+            }
+        ]
+    },
+    {
+        "tag": "0.5_palette_center",
+        "zoom": 0.5,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            525,
+            375
+        ],
+        "to": [
+            305,
+            105
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -400,
+                "y": -500,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -400,
+                "y": -500,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "tag": "0.5_palette_left",
+        "zoom": 0.5,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            650,
+            350
+        ],
+        "from": [
+            525,
+            375
+        ],
+        "to": [
+            13,
+            105
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -1284,
+                "y": -500,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -1284,
+                "y": -500,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "tag": "1_canvas_center",
+        "zoom": 1,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            550,
+            400
+        ],
+        "to": [
+            310,
+            110
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -200,
+                "y": -250,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -200,
+                "y": -250
+            }
+        ]
+    },
+    {
+        "tag": "1_canvas_left",
+        "zoom": 1,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            1300,
+            350
+        ],
+        "from": [
+            550,
+            400
+        ],
+        "to": [
+            18,
+            110
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -1292,
+                "y": -250,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -1292,
+                "y": -250
+            }
+        ]
+    },
+    {
+        "tag": "1_palette_center",
+        "zoom": 1,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            550,
+            400
+        ],
+        "to": [
+            310,
+            110
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -200,
+                "y": -250,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -200,
+                "y": -250,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "tag": "1_palette_left",
+        "zoom": 1,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500,
+            350
+        ],
+        "origin": [
+            1300,
+            350
+        ],
+        "from": [
+            550,
+            400
+        ],
+        "to": [
+            18,
+            110
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -1292,
+                "y": -250,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -1292,
+                "y": -250,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "tag": "1.8_canvas_center",
+        "zoom": 1.8,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "origin": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "from": [
+            589.9999995231628,
+            439.99999952316284
+        ],
+        "to": [
+            318,
+            118
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -111,
+                "y": -139,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -111,
+                "y": -139
+            }
+        ]
+    },
+    {
+        "tag": "1.8_canvas_left",
+        "zoom": 1.8,
+        "palette": false,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "origin": [
+            2340,
+            350.00000000000006
+        ],
+        "from": [
+            589.9999995231628,
+            439.99999952316284
+        ],
+        "to": [
+            26,
+            118
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": -1296,
+                "y": -139,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "strandMoved",
+                "strand": "source",
+                "x": -1296,
+                "y": -139
+            }
+        ]
+    },
+    {
+        "tag": "1.8_palette_center",
+        "zoom": 1.8,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "origin": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "from": [
+            589.9999995231628,
+            439.99999952316284
+        ],
+        "to": [
+            318,
+            118
+        ],
+        "landing": [
+            300,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -111,
+                "y": -139,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -111,
+                "y": -139,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "tag": "1.8_palette_left",
+        "zoom": 1.8,
+        "palette": true,
+        "initial": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "before": [
+            500.00000000000006,
+            350.00000000000006
+        ],
+        "origin": [
+            2340,
+            350.00000000000006
+        ],
+        "from": [
+            589.9999995231628,
+            439.99999952316284
+        ],
+        "to": [
+            26,
+            118
+        ],
+        "landing": [
+            8,
+            100
+        ],
+        "confirmed": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "moved",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "added",
+                "x": -1296,
+                "y": -139,
+                "instructions": [
+                    {
+                        "id": "inserted",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "edits": [
+            {
+                "kind": "add_strand",
+                "x": -1296,
+                "y": -139,
+                "instruction": {
+                    "id": "inserted",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            }
+        ]
+    }
+]

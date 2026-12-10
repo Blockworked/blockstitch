@@ -334,14 +334,12 @@ Item {
             const landed = block.mapToItem(null,0,0);
             fuzzyCompare(landed.x,destination.x,1,"handoff x after resize");
             fuzzyCompare(landed.y,destination.y,1,"handoff y after resize");
-            if (data.zoom === 1) {
-                compare(edits.length,1);
-                console.log("PARITY-DRAG-RESIZE " + JSON.stringify({
-                    before:original, after:canvas.strands, origin:[origin.x,origin.y],
-                    from:[start.x,start.y], to:[destination.x+10,destination.y+10],
-                    landed:[landed.x,landed.y], edits:edits
-                }));
-            }
+            compare(edits.length,1);
+            console.log("PARITY-DRAG-RESIZE " + JSON.stringify({
+                zoom:data.zoom, before:original, after:canvas.strands, origin:[origin.x,origin.y],
+                from:[start.x,start.y], to:[destination.x+10*data.zoom,destination.y+10*data.zoom],
+                landed:[landed.x,landed.y], edits:edits
+            }));
         }
         function test_snap_gap_resize_during_drag() {
             const setup = createTemporaryObject(setupComponent, scene);
@@ -353,6 +351,11 @@ Item {
             const block = canvas.findBlockItem(canvas,"moved");
             canvas.revealInstruction("child");
             wait(400);
+            const strands = JSON.parse(JSON.stringify(canvas.strands));
+            const origin = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const edits = [];
+            canvas.strandsMerged.connect((strand, target, path, targetY) =>
+                edits.push({kind:"strandsMerged",strand:strand,target:target,path:path,targetY:targetY}));
             const child = canvas.findBlockItem(canvas,"child");
             const start = block.mapToItem(null,10,10);
             const destination = child.mapToItem(null,0,child.height-8);
@@ -365,6 +368,12 @@ Item {
             const landed = block.mapToItem(null,0,0);
             fuzzyCompare(landed.x,landing.x,1,"snap handoff x");
             fuzzyCompare(landed.y,landing.y,1,"snap handoff y");
+            compare(edits.length,1);
+            console.log("PARITY-SNAP-GAP-RESIZE " + JSON.stringify({
+                strands:strands, zoom:0.5, origin:[origin.x,origin.y],
+                from:[start.x,start.y], to:[destination.x+5,destination.y+5],
+                landing:[landing.x,landing.y], edits:edits
+            }));
         }
         function test_release_to_document_data() {
             const rows = [];
@@ -381,8 +390,15 @@ Item {
             canvas.strands = [{id:"source",x:40,y:40,instructions:[instruction("moved")]}];
             wait(40);
             canvas.setZoom(data.zoom);
+            const initial = JSON.parse(JSON.stringify(canvas.strands));
+            const before = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const block = canvas.findBlockItem(canvas,"moved");
+            const grab = block.mapToItem(null,10,10);
+            const edits = [];
+            canvas.strandMoved.connect((strand, x, y) => edits.push({kind:"strandMoved",strand:strand,x:x,y:y}));
             const flick = all(canvas).find(o => o.contentX !== undefined && o.contentWidth !== undefined);
             if (data.edge) flick.contentX = 0;
+            const origin = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
             const offset = 10 * data.zoom;
             const destination = canvas.mapToItem(null, data.edge ? 8 : 300, 100);
             if (data.palette) {
@@ -390,6 +406,7 @@ Item {
                 controller.move(destination.x + offset, destination.y + offset);
                 controller.end(destination.x + offset, destination.y + offset);
                 const edit = setup.edits[0];
+                edits.push(edit);
                 verify(!!edit);
                 watchedId = edit.instruction.id;
                 expected = destination;
@@ -404,7 +421,6 @@ Item {
                 wait(30);
                 setup.reply(true);
             } else {
-                const block = canvas.findBlockItem(canvas,"moved");
                 const start = block.mapToItem(null,10,10);
                 canvas.beginDrag("source",[{index:0}],1,start.x,start.y,10,10,block.width,block.height);
                 canvas.moveDrag(destination.x + offset,destination.y + offset);
@@ -417,6 +433,13 @@ Item {
             wait(150);
             watchedCanvas = null;
             compare(misses, [], "every rendered frame stays at the drop point");
+            compare(edits.length,1);
+            console.log("PARITY-RELEASE-TO-DOCUMENT " + JSON.stringify({
+                tag:data.tag, zoom:data.zoom, palette:data.palette, initial:initial,
+                before:[before.x,before.y], origin:[origin.x,origin.y], from:[grab.x,grab.y],
+                to:[destination.x+offset,destination.y+offset], landing:[destination.x,destination.y],
+                confirmed:canvas.strands, edits:edits
+            }));
         }
     }
 }

@@ -1828,6 +1828,7 @@ fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
 
     #[derive(Deserialize)]
     struct Trace {
+        zoom: f64,
         before: Vec<Value>,
         after: Vec<Value>,
         origin: (f64, f64),
@@ -1836,22 +1837,100 @@ fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
         landed: (f64, f64),
         edits: Vec<Edit>,
     }
-    let trace: Trace = serde_json::from_str(include_str!(
+    let traces: Vec<Trace> = serde_json::from_str(include_str!(
         "../../../tests/parity/fixtures/drag/resize.json"
     ))
     .unwrap();
+    for trace in traces {
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            let mut canvas = StitchCanvas::new(
+                Rc::new(Kit::new(cx, false, None, vec![])),
+                Rc::new(Registry::default()),
+                Document {
+                    strands: trace.before,
+                    ..Default::default()
+                },
+                (1000.0, 700.0),
+                (500.0, 350.0),
+                cx,
+            );
+            canvas.set_zoom(trace.zoom);
+            canvas.show_origin(trace.origin);
+            canvas
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        cx.update(|_, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                if let CanvasEvent::Edit(edit) = event {
+                    seen.borrow_mut().push(edit.clone());
+                }
+            })
+            .detach();
+        });
+        let none = Modifiers::none();
+        let p = |(x, y)| point(px(x), px(y));
+        cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
+        cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+        cx.update(|_, app| {
+            view.update(app, |canvas, _| {
+                canvas.set_document(Document {
+                    strands: trace.after,
+                    ..Default::default()
+                });
+            });
+        });
+        cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+        cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
+        cx.run_until_parked();
+        assert_eq!(*seen.borrow(), trace.edits);
+        cx.update(|_, app| {
+            assert!(view.read(app).items().iter().any(|item| {
+                matches!(item, Item::Path { x, y, surface: Some(_), .. } if (*x, *y) == trace.landed)
+            }));
+        });
+    }
+}
+
+#[gpui::test]
+fn a_zoomed_snap_lands_at_the_qt_preview(cx: &mut TestAppContext) {
+    use blockstitch_view::drag::{Edit, apply};
+    use blockstitch_view::scene::Item;
+    use gpui::VisualTestContext;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        strands: Vec<Value>,
+        zoom: f64,
+        origin: (f64, f64),
+        from: (f32, f32),
+        to: (f32, f32),
+        landing: (f64, f64),
+        edits: Vec<Edit>,
+    }
+
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/drag/snap-gap-resize.json"
+    ))
+    .unwrap();
+    let doc = Document {
+        strands: trace.strands,
+        ..Default::default()
+    };
     let (view, cx) = cx.add_window_view(|_, cx| {
-        StitchCanvas::new(
+        let mut canvas = StitchCanvas::new(
             Rc::new(Kit::new(cx, false, None, vec![])),
             Rc::new(Registry::default()),
-            Document {
-                strands: trace.before,
-                ..Default::default()
-            },
+            doc.clone(),
             (1000.0, 700.0),
-            trace.origin,
+            (500.0, 350.0),
             cx,
-        )
+        );
+        canvas.set_duration_scale(0.0);
+        canvas.set_zoom(trace.zoom);
+        canvas.show_origin(trace.origin);
+        canvas
     });
     cx.simulate_resize(size(px(1000.0), px(700.0)));
     let seen = Rc::new(RefCell::new(Vec::new()));
@@ -1864,25 +1943,234 @@ fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
         })
         .detach();
     });
+    let at_landing = |cx: &mut VisualTestContext, preview: bool| {
+        cx.update(|_, app| {
+            view.read(app).items().into_iter().any(|item| {
+                matches!(item, Item::Path { x, y, opacity, surface: Some(surface), .. }
+                    if surface.shape == "stack"
+                        && (opacity == 0.55) == preview
+                        && (x - trace.landing.0).abs() <= 1.0
+                        && (y - trace.landing.1).abs() <= 1.0)
+            })
+        })
+    };
     let none = Modifiers::none();
     let p = |(x, y)| point(px(x), px(y));
     cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
     cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
-    cx.update(|_, app| {
-        view.update(app, |canvas, _| {
-            canvas.set_document(Document {
-                strands: trace.after,
-                ..Default::default()
-            });
-        });
-    });
-    cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+    cx.run_until_parked();
+    assert!(at_landing(cx, true), "snap preview");
     cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
     cx.run_until_parked();
     assert_eq!(*seen.borrow(), trace.edits);
+    assert!(at_landing(cx, false), "held landing");
     cx.update(|_, app| {
-        assert!(view.read(app).items().iter().any(|item| {
-            matches!(item, Item::Path { x, y, surface: Some(_), .. } if (*x, *y) == trace.landed)
-        }));
+        view.update(app, |canvas, _| {
+            let mut landed = doc;
+            assert!(apply(
+                &canvas.layout(),
+                &mut landed.strands,
+                &seen.borrow()[0],
+                || "unused".into(),
+            ));
+            canvas.set_document(landed);
+        });
     });
+    assert!(at_landing(cx, false), "confirmed landing");
+}
+
+#[gpui::test]
+fn drops_hold_the_qt_landing_until_document_confirmation_at_each_zoom(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use gpui::VisualTestContext;
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        tag: String,
+        zoom: f64,
+        palette: bool,
+        initial: Vec<Value>,
+        before: (f64, f64),
+        origin: (f64, f64),
+        from: (f32, f32),
+        to: (f32, f32),
+        landing: (f64, f64),
+        confirmed: Vec<Value>,
+        edits: Vec<Value>,
+    }
+
+    let traces: Vec<Trace> = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/drag/release.json"
+    ))
+    .unwrap();
+    for trace in traces {
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            let mut canvas = StitchCanvas::new(
+                Rc::new(Kit::new(cx, false, None, vec![])),
+                Rc::new(Registry::default()),
+                Document {
+                    strands: trace.initial.clone(),
+                    ..Default::default()
+                },
+                (1000.0, 700.0),
+                trace.before,
+                cx,
+            );
+            canvas.set_zoom(trace.zoom);
+            canvas.show_origin(trace.before);
+            canvas
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        cx.update(|_, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                let edit = match event {
+                    CanvasEvent::Edit(edit) => serde_json::to_value(edit),
+                    CanvasEvent::Palette(edit) => serde_json::to_value(edit),
+                    _ => return,
+                };
+                seen.borrow_mut().push(norm(&edit.unwrap()));
+            })
+            .detach();
+        });
+        let at_landing = |cx: &mut VisualTestContext, phase| {
+            cx.update(|_, app| {
+                assert!(
+                    view.read(app).items().iter().any(|item| {
+                        matches!(item, Item::Path { x, y, surface: Some(surface), .. }
+                            if surface.shape == "stack"
+                                && (*x - trace.landing.0).abs() <= 1.0
+                                && (*y - trace.landing.1).abs() <= 1.0)
+                    }),
+                    "{} {phase}",
+                    trace.tag
+                );
+            });
+        };
+        let none = Modifiers::none();
+        let p = |(x, y)| point(px(x), px(y));
+        let to = (f64::from(trace.to.0), f64::from(trace.to.1));
+        if trace.palette {
+            cx.update(|_, app| {
+                view.update(app, |canvas, cx| {
+                    canvas.show_origin(trace.origin);
+                    let spec = json!({
+                        "kind":"instruction","instruction":trace.edits[0]["instruction"]
+                    });
+                    assert!(canvas.palette_begin(&spec, (10.0, 10.0), "inserted", cx));
+                    canvas.palette_move(to, cx);
+                    canvas.palette_end(to, cx);
+                });
+            });
+        } else {
+            // Pick up the source while visible, then scroll to the recorded drop view.
+            cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
+            cx.simulate_mouse_move(
+                p((trace.from.0 + 10.0, trace.from.1)),
+                MouseButton::Left,
+                none,
+            );
+            cx.update(|_, app| {
+                view.update(app, |canvas, _| canvas.show_origin(trace.origin));
+            });
+            cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+            cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
+        }
+        cx.run_until_parked();
+        assert_eq!(
+            *seen.borrow(),
+            trace.edits.iter().map(norm).collect::<Vec<_>>(),
+            "{}",
+            trace.tag
+        );
+        at_landing(cx, "held");
+        cx.update(|_, app| {
+            view.update(app, |canvas, _| {
+                canvas.set_document(Document {
+                    strands: trace.confirmed.clone(),
+                    ..Default::default()
+                });
+            });
+        });
+        at_landing(cx, "document shown");
+        if trace.palette {
+            cx.update(|_, app| {
+                view.update(app, |canvas, cx| {
+                    let drop = canvas
+                        .pending_palette_drop()
+                        .expect("awaiting Qt-style reply");
+                    canvas.reply_to_palette_drop(drop, true, cx);
+                });
+            });
+            at_landing(cx, "reply accepted");
+        }
+    }
+}
+
+#[gpui::test]
+fn zoom_buttons_follow_qt_center_and_reset(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        strand: Value,
+        before: (f64, f64),
+        steps: Vec<Step>,
+    }
+    #[derive(Deserialize)]
+    struct Step {
+        at: (f32, f32),
+        zoom: f64,
+        origin: (f64, f64),
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/scroll-view/zoom-buttons.json"
+    ))
+    .unwrap();
+    let strand_x = trace.strand["x"].as_f64().unwrap();
+    let strand_y = trace.strand["y"].as_f64().unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut canvas = StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            Document {
+                strands: vec![trace.strand],
+                ..Default::default()
+            },
+            (1000.0, 700.0),
+            trace.before,
+            cx,
+        );
+        canvas.set_duration_scale(0.0);
+        canvas
+    });
+    cx.simulate_resize(size(px(1000.0), px(700.0)));
+    let none = Modifiers::none();
+    for step in trace.steps {
+        let at = point(px(step.at.0), px(step.at.1));
+        cx.simulate_mouse_move(at, None, none);
+        cx.simulate_click(at, none);
+        cx.run_until_parked();
+        cx.update(|_, app| {
+            let canvas = view.read(app);
+            assert!((canvas.zoom() - step.zoom).abs() < 1e-6);
+            let at = canvas
+                .items()
+                .into_iter()
+                .find_map(|item| match item {
+                    Item::Path {
+                        x,
+                        y,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .expect("marker block");
+            assert!((at.0 - strand_x * step.zoom - step.origin.0).abs() < 1e-6);
+            assert!((at.1 - strand_y * step.zoom - step.origin.1).abs() < 1e-6);
+        });
+    }
 }

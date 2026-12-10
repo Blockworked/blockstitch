@@ -14,6 +14,36 @@ Item {
             for (const child of object.children || []) found = found.concat(all(child));
             return found;
         }
+        function test_zoom_buttons_keep_center_and_reset_origin() {
+            const canvas = createTemporaryObject(canvasComponent, scene);
+            const duration = Motion.durationScale;
+            Motion.durationScale = 0;
+            const strand = {id:"marker",x:40,y:40,instructions:[
+                {id:"mark",type:"Wait",duration:{kind:"Number",value:100}}
+            ]};
+            canvas.strands = [strand];
+            tryVerify(() => !!canvas.findBlockItem(canvas,"mark"));
+            const flick = all(canvas).find(o => o.contentX !== undefined && o.contentWidth !== undefined);
+            flick.contentX += 180;
+            flick.contentY += 70;
+            const origin = () => {
+                const p = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+                return [p.x,p.y];
+            };
+            const getZoom = () => canvas.zoom;
+            const before = origin();
+            const steps = [];
+            for (const [x,y,zoom] of [[962,566,1.1],[962,566,1.2],[962,614,1.1],[962,662,1]]) {
+                mouseClick(canvas,x,y);
+                tryVerify(() => Math.abs(getZoom() - zoom) < 0.0001);
+                steps.push({at:[x,y],zoom:getZoom(),origin:origin()});
+            }
+            compare(steps[3].origin,[500,350]);
+            Motion.durationScale = duration;
+            console.log("PARITY-ZOOM-BUTTONS " + JSON.stringify({
+                strand:strand,before:before,steps:steps
+            }));
+        }
         function test_left_edge_drop_keeps_view_and_grid() {
             const canvas = createTemporaryObject(canvasComponent, scene);
             wait(30);

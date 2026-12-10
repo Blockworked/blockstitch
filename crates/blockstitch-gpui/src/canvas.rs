@@ -278,6 +278,7 @@ pub struct StitchCanvas {
     hovered_chip: Option<blockstitch_view::layout::ChipAt>,
     held_value: Option<HeldValue>,
     row_press: Option<RowPress<PressedRow>>,
+    zoom_press: Option<usize>,
     value_drag: Option<ValueDrag>,
     /// A palette entry dragged over the canvas.
     palette: Option<PaletteDrag>,
@@ -400,6 +401,7 @@ impl StitchCanvas {
             hovered_chip: None,
             held_value: None,
             row_press: None,
+            zoom_press: None,
             value_drag: None,
             palette: None,
             palette_locked: false,
@@ -495,6 +497,7 @@ impl StitchCanvas {
     pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.document_generation += 1;
         self.drag = None;
+        self.zoom_press = None;
         self.clear_settle();
         self.set_document(doc);
         cx.notify();
@@ -653,13 +656,45 @@ impl StitchCanvas {
     /// Multiplies every duration, as `Motion.durationScale`: 0 is instant.
     pub fn set_duration_scale(&mut self, scale: f64) {
         self.duration_scale = scale;
+        self.scroll.speed = scale;
         self.motion = Motion::new(scale);
     }
 
-    /// Scrolls so document (0, 0) shows at `origin` in the view, at zoom 1.
+    /// Zooms around the viewport center without animation.
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.zoom_at_center(zoom, false);
+    }
+
+    fn zoom_at_center(&mut self, zoom: f64, smooth: bool) {
+        let center = (self.view.width / 2.0, self.view.height / 2.0);
+        self.zoom
+            .zoom_at(&mut self.view, &mut self.scroll, center, zoom, smooth, None);
+        self.last_frame = None;
+    }
+
+    fn activate_zoom_button(&mut self, button: usize) {
+        if button == 2 {
+            let center = (self.view.width / 2.0, self.view.height / 2.0);
+            self.zoom.zoom_to(
+                &mut self.view,
+                &mut self.scroll,
+                (WORLD_PAD, WORLD_PAD),
+                center,
+                1.0,
+                true,
+                None,
+            );
+            self.last_frame = None;
+        } else {
+            let step = if button == 0 { 0.1 } else { -0.1 };
+            self.zoom_at_center(self.zoom.target() + step, true);
+        }
+    }
+
+    /// Scrolls so document (0, 0) shows at `origin` in the view.
     pub fn show_origin(&mut self, origin: (f64, f64)) {
-        self.view.content_x = WORLD_PAD - origin.0;
-        self.view.content_y = WORLD_PAD - origin.1;
+        self.view.content_x = WORLD_PAD * self.zoom.zoom - origin.0;
+        self.view.content_y = WORLD_PAD * self.zoom.zoom - origin.1;
     }
 
     pub fn document(&self) -> &Document {
@@ -746,8 +781,8 @@ impl StitchCanvas {
             }
         }
         let world = (far.0 + WORLD_PAD, far.1 + WORLD_PAD);
-        self.view.content_width = world.0;
-        self.view.content_height = world.1;
+        self.view.content_width = world.0 * self.zoom.zoom;
+        self.view.content_height = world.1 * self.zoom.zoom;
         self.zoom.world = Some(world);
         if let Some(t) = &mut self.typing
             && !matches!(t.target, Writes::Comment { .. })
@@ -1595,6 +1630,38 @@ impl StitchCanvas {
             self.clear_settle();
             self.motion = Motion::new(self.duration_scale);
             cx.notify();
+        }
+        match *p {
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.zoom_press = zoom_button_at(self.view.width, self.view.height, at.0, at.1);
+                if self.zoom_press.is_some() {
+                    self.commit(cx);
+                    return;
+                }
+            }
+            Pointer::Move { .. } if self.zoom_press.is_some() => return,
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Left,
+            } => {
+                if let Some(pressed) = self.zoom_press.take() {
+                    if inside
+                        && zoom_button_at(self.view.width, self.view.height, at.0, at.1)
+                            == Some(pressed)
+                    {
+                        self.activate_zoom_button(pressed);
+                        cx.notify();
+                    }
+                    return;
+                }
+            }
+            _ => {}
         }
         match *p {
             // A block's menu opens on the press (BlockDragArea), a chip's
@@ -2447,11 +2514,12 @@ impl StitchCanvas {
     /// What the view shows now, in view pixels.
     pub fn items(&self) -> Vec<Item> {
         let (k, x0, y0) = (self.zoom.zoom, self.view.content_x, self.view.content_y);
+        let (world_width, world_height) = self.zoom.world.unwrap_or_default();
         let mut items = transform(
             &[grid(
                 (WORLD_PAD, WORLD_PAD),
-                self.view.content_width,
-                self.view.content_height,
+                world_width,
+                world_height,
                 self.kit.dark,
             )],
             k,

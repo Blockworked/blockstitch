@@ -1,0 +1,77 @@
+{
+    "strands": [
+        {
+            "id": "source",
+            "x": 300,
+            "y": 600,
+            "instructions": [
+                {
+                    "id": "moved",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            ]
+        },
+        {
+            "id": "target",
+            "x": 0,
+            "y": 700,
+            "instructions": [
+                {
+                    "id": "wrap",
+                    "type": "If",
+                    "condition": {
+                        "kind": "Bool"
+                    },
+                    "body": [
+                        {
+                            "id": "child",
+                            "type": "Wait",
+                            "duration": {
+                                "kind": "Number",
+                                "value": 100
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "zoom": 0.5,
+    "origin": [
+        457,
+        83
+    ],
+    "from": [
+        612,
+        388
+    ],
+    "to": [
+        472,
+        488
+    ],
+    "landing": [
+        467,
+        483
+    ],
+    "edits": [
+        {
+            "kind": "strandsMerged",
+            "strand": "source",
+            "target": "target",
+            "path": [
+                {
+                    "index": 0,
+                    "slot": 0
+                },
+                {
+                    "index": 1
+                }
+            ],
+            "targetY": null
+        }
+    ]
+}
