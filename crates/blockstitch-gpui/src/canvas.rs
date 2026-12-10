@@ -2064,15 +2064,6 @@ impl StitchCanvas {
         }
     }
 
-    fn block_id(&self, p: &blockstitch_view::drag::Picked) -> Option<String> {
-        let s = self.refs().into_iter().find(|s| s.id == p.strand)?;
-        let (base, last) = p.path.split_at(p.path.len() - 1);
-        let list = blockstitch_view::drag::list_for(&self.layout(), s.blocks, base);
-        list.get(last[0].index)
-            .and_then(|b| b["id"].as_str())
-            .map(str::to_string)
-    }
-
     fn drag_from_held(&self) -> Option<BlockDrag> {
         let held = self.held.as_ref()?;
         let refs = self.refs();
