@@ -1457,6 +1457,7 @@ impl Context<'_> {
 
         let mut items = vec![];
         match kind {
+            "" if value.is_null() => {}
             "Number" | "Text" => items.push((self.leaf(value, opts)?, Anchor::Centre)),
             "Var" | "Param" => {
                 let mut name = self.text(str_of(value, "name"), BLOCK_TEXT, DEMI_BOLD);
@@ -1588,7 +1589,7 @@ impl Context<'_> {
             flat: opts.flat_leaf,
             call: (kind == "Call").then(|| call_color.clone()),
             branches: !branches.is_empty(),
-            draggable: show_box && kind != "Bool",
+            draggable: show_box && kind != "Bool" && !value.is_null(),
             edge,
             reference,
         };

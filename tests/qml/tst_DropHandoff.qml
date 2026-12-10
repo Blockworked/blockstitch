@@ -210,7 +210,15 @@ Item {
             const canvas = setup.canvas;
             canvas.strands = [{id:"source",x:40,y:40,instructions:[{id:"wrap",type:"If",body:[instruction("moved")]}]},
                 {id:"target",x:400,y:40,instructions:[instruction("target-block")]}];
+            const edits = [];
+            canvas.instructionSplit.connect((strand, path, x, y) =>
+                edits.push({kind:"instructionSplit",strand:strand,path:path,x:x,y:y}));
+            canvas.tailMerged.connect((strand, path, target, targetPath, targetY) =>
+                edits.push({kind:"tailMerged",strand:strand,path:path,target:target,targetPath:targetPath,targetY:targetY}));
+            const original = JSON.parse(JSON.stringify(canvas.strands));
             wait(40);
+            const o = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const idle = canvas.findBlockItem(canvas,"wrap").effMouthHeights[0];
             const block = canvas.findBlockItem(canvas,"moved");
             const start = block.mapToItem(null,10,10);
             canvas.beginDrag("source",[{index:0,slot:0},{index:0}],1,start.x,start.y,10,10,block.width,block.height);
@@ -220,9 +228,17 @@ Item {
             compare(canvas.branchDragState.snapValid,data.attach);
             scene.observedSource = canvas.findBlockItem(canvas,"wrap");
             compare(scene.sourceAdjustment,-24);
+            tryVerify(() => scene.observedSource.effMouthHeights[0] < idle);
             scene.sourceAdjustments = [];
             canvas.endDrag(destination.x+10,destination.y+10);
             compare(scene.sourceAdjustments,[],"release must not briefly reopen the source branch");
+            compare(edits.length,1);
+            tryVerify(() => scene.observedSource.effMouthHeights[0] === 26);
+            console.log("PARITY-SOURCE-COLLAPSE " + JSON.stringify({
+                tag:data.tag, strands:original, origin:[o.x,o.y], from:[start.x,start.y],
+                to:[destination.x+10,destination.y+10], idle:idle,
+                mouth:scene.observedSource.effMouthHeights[0], edits:edits
+            }));
         }
         function test_detach_confirmation_does_not_reopen_source_data() {
             return [{tag:"immediate",delay:0}, {tag:"mid-collapse",delay:40}, {tag:"collapsed",delay:180}];

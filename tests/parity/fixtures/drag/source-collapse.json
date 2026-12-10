@@ -1,0 +1,151 @@
+[
+    {
+        "tag": "detach",
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "If",
+                        "body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": "target",
+                "x": 400,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "target-block",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            450
+        ],
+        "to": [
+            610,
+            310
+        ],
+        "idle": 50,
+        "mouth": 26,
+        "edits": [
+            {
+                "kind": "instructionSplit",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "x": 100,
+                "y": -50
+            }
+        ]
+    },
+    {
+        "tag": "attach",
+        "strands": [
+            {
+                "id": "source",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "wrap",
+                        "type": "If",
+                        "body": [
+                            {
+                                "id": "moved",
+                                "type": "Wait",
+                                "duration": {
+                                    "kind": "Number",
+                                    "value": 100
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": "target",
+                "x": 400,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "target-block",
+                        "type": "Wait",
+                        "duration": {
+                            "kind": "Number",
+                            "value": 100
+                        }
+                    }
+                ]
+            }
+        ],
+        "origin": [
+            500,
+            350
+        ],
+        "from": [
+            570,
+            450
+        ],
+        "to": [
+            910,
+            450
+        ],
+        "idle": 50,
+        "mouth": 26,
+        "edits": [
+            {
+                "kind": "tailMerged",
+                "strand": "source",
+                "path": [
+                    {
+                        "index": 0,
+                        "slot": 0
+                    },
+                    {
+                        "index": 0
+                    }
+                ],
+                "target": "target",
+                "targetPath": [
+                    {
+                        "index": 1
+                    }
+                ],
+                "targetY": null
+            }
+        ]
+    }
+]

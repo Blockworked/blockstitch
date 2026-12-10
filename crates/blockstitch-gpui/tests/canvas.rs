@@ -1719,3 +1719,104 @@ fn block_menu_replays_qt_host_rows_and_action(cx: &mut TestAppContext) {
     }
     assert_eq!(*seen.borrow(), trace.edits);
 }
+
+#[gpui::test]
+fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestAppContext) {
+    use blockstitch_view::drag::{Edit, apply};
+    use blockstitch_view::scene::Item;
+    use gpui::VisualTestContext;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        tag: String,
+        strands: Vec<Value>,
+        origin: (f64, f64),
+        from: (f32, f32),
+        to: (f32, f32),
+        idle: f64,
+        mouth: f64,
+        edits: Vec<Edit>,
+    }
+    let traces: Vec<Trace> = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/drag/source-collapse.json"
+    ))
+    .unwrap();
+    for trace in traces {
+        let doc = Document {
+            strands: trace.strands,
+            ..Default::default()
+        };
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            let mut canvas = StitchCanvas::new(
+                Rc::new(Kit::new(cx, false, None, vec![])),
+                Rc::new(Registry::default()),
+                doc.clone(),
+                (1000.0, 700.0),
+                trace.origin,
+                cx,
+            );
+            canvas.set_duration_scale(0.0);
+            canvas
+        });
+        cx.simulate_resize(size(px(1000.0), px(700.0)));
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        cx.update(|_, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                if let CanvasEvent::Edit(edit) = event {
+                    seen.borrow_mut().push(edit.clone());
+                }
+            })
+            .detach();
+        });
+        cx.update(|window, app| {
+            view.update(app, |canvas, _| canvas.show_origin(trace.origin));
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        let mouth = |cx: &mut VisualTestContext, stage: &str| {
+            cx.update(|_, app| {
+                view.read(app)
+                    .items()
+                    .into_iter()
+                    .find_map(|item| match item {
+                        Item::Path {
+                            surface: Some(surface),
+                            ..
+                        } if surface.shape == "wrap" => surface.mouth_heights.first().copied(),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing source wrapper at {stage} ({})", trace.tag))
+            })
+        };
+        let none = Modifiers::none();
+        let p = |(x, y)| point(px(x), px(y));
+        assert_eq!(mouth(cx, "idle"), trace.idle, "{}", trace.tag);
+        cx.simulate_mouse_move(p(trace.from), None, none);
+        cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
+        cx.simulate_mouse_move(p(trace.to), Some(MouseButton::Left), none);
+        cx.run_until_parked();
+        assert_eq!(mouth(cx, "moving"), trace.mouth, "{}", trace.tag);
+        cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
+        cx.run_until_parked();
+        assert_eq!(*seen.borrow(), trace.edits, "{}", trace.tag);
+        assert_eq!(mouth(cx, "released"), trace.mouth, "{}", trace.tag);
+        cx.update(|_, app| {
+            view.update(app, |canvas, _| canvas.set_document(doc.clone()));
+        });
+        assert_eq!(mouth(cx, "stale snapshot"), trace.mouth, "{}", trace.tag);
+        cx.update(|_, app| {
+            view.update(app, |canvas, _| {
+                let mut landed = doc;
+                assert!(apply(
+                    &canvas.layout(),
+                    &mut landed.strands,
+                    &seen.borrow()[0],
+                    || "detached".into()
+                ));
+                canvas.set_document(landed);
+            });
+        });
+        assert_eq!(mouth(cx, "confirmed"), trace.mouth, "{}", trace.tag);
+    }
+}
