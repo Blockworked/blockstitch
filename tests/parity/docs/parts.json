@@ -1,0 +1,34 @@
+{
+  "rows": {
+    "Start": {"shape": "header", "icon": "play", "head": [{"kind": "label", "text": "when started"}]},
+    "Say": {"icon": "message-square", "head": [{"kind": "label", "text": "say"}, {"kind": "value", "field": "SayText", "key": "text"}]},
+    "Holder": {"icon": "layers", "head": [{"kind": "label", "text": "build"}], "mouths": ["parts", "body"], "separators": ["then"], "mouthConnectors": ["part", ""]},
+    "Step": {"icon": "clock", "connector": "part", "head": [{"kind": "label", "text": "step"}]}
+  },
+  "variables": [],
+  "strands": [
+    {"id": "a", "x": -410, "y": -250, "instructions": [
+      {"id": "start", "type": "Start"},
+      {"id": "hold", "type": "Holder",
+        "parts": [
+          {"id": "p1", "type": "Step"},
+          {"id": "pm", "type": "Say", "text": {"kind": "Text", "value": "inside"}},
+          {"id": "p2", "type": "Step"}
+        ],
+        "body": [
+          {"id": "b1", "type": "Say", "text": {"kind": "Text", "value": "body"}},
+          {"id": "bm", "type": "Step"}
+        ]},
+      {"id": "tail", "type": "Say", "text": {"kind": "Text", "value": "done"}}
+    ]},
+    {"id": "b", "x": 20, "y": -250, "instructions": [
+      {"id": "s1", "type": "Step"},
+      {"id": "s2", "type": "Step"},
+      {"id": "sm", "type": "Say", "text": {"kind": "Text", "value": "odd"}}
+    ]},
+    {"id": "c", "x": 20, "y": -60, "instructions": [
+      {"id": "c1", "type": "Say", "text": {"kind": "Text", "value": "first"}},
+      {"id": "cm", "type": "Step"}
+    ]}
+  ]
+}

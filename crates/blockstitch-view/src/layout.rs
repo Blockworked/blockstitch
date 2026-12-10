@@ -43,6 +43,8 @@ pub enum Kind {
         /// Outlined in `hover`, as a hovered or dragged block is.
         lit: bool,
         hover: Tone,
+        /// Run and debug marks, and whether it sits where it doesn't fit.
+        marks: crate::marks::Marks,
     },
     Mouth,
     Chip {
@@ -244,7 +246,17 @@ impl Node {
     pub fn walk<'a>(&'a self, x: f64, y: f64, f: &mut impl FnMut(&'a Node, f64, f64)) {
         let (x, y) = (x + self.x, y + self.y);
         f(self, x, y);
-        for c in &self.children {
+        // In paint order, so the last hit is the top one.
+        let z = crate::marks::z;
+        if self.children.windows(2).all(|p| z(&p[0]) <= z(&p[1])) {
+            for c in &self.children {
+                c.walk(x, y, f);
+            }
+            return;
+        }
+        let mut kids: Vec<&Node> = self.children.iter().collect();
+        kids.sort_by(|a, b| z(a).total_cmp(&z(b)));
+        for c in kids {
             c.walk(x, y, f);
         }
     }
@@ -406,7 +418,16 @@ impl Context<'_> {
             .map(|b| self.block(b))
             .collect::<Out<Vec<_>>>();
         self.origin.replace(outer);
-        let mut col = column(STACK_SPACING, blocks?);
+        let mut blocks = blocks?;
+        // StrandView: the list takes its first block's connector.
+        let place = blocks.first().and_then(|b| match &b.kind {
+            Kind::Block { ty, .. } => Some(self.registry.connector(ty).to_string()),
+            _ => None,
+        });
+        if let Some(place) = place {
+            self.place(&mut blocks, &place);
+        }
+        let mut col = column(STACK_SPACING, blocks);
         col.kind = Kind::Strand { id: id.into() };
         Ok(col.at(x, y))
     }
@@ -635,6 +656,7 @@ impl Context<'_> {
                     surface,
                     lit: false,
                     hover,
+                    marks: Default::default(),
                 },
                 w,
                 h,
@@ -659,8 +681,12 @@ impl Context<'_> {
         let bodies = self.bodies(ins);
         let slots = bodies.len();
         let mut mouths = Vec::with_capacity(slots);
-        for body in &bodies {
-            let (content, height, cap_end) = self.mouth(body)?;
+        for (k, body) in bodies.iter().enumerate() {
+            let (mut content, height, cap_end) = self.mouth(body)?;
+            // BlockMouth: a branch call's mouths take any block.
+            if ty != "BranchCallBlock" {
+                self.place(&mut content.children, reg.mouth_connector(ty, k));
+            }
             mouths.push((content, height, cap_end));
         }
         let look = |k: usize| {
@@ -737,6 +763,7 @@ impl Context<'_> {
                 surface,
                 lit: false,
                 hover,
+                marks: Default::default(),
             },
             w,
             h,
@@ -1045,6 +1072,15 @@ impl Context<'_> {
                     .with(inner),
             ]);
         Ok((node, outer_w, outer_h, pad_x, pad_y))
+    }
+
+    /// Marks the blocks whose connector isn't `place`, the one their list takes.
+    fn place(&self, blocks: &mut [Node], place: &str) {
+        for b in blocks {
+            if let Kind::Block { ty, marks, .. } = &mut b.kind {
+                marks.misplaced = self.registry.connector(ty) != place;
+            }
+        }
     }
 
     /// Whether the block, and each of its mouths, takes square part tabs.

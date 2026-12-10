@@ -172,7 +172,7 @@ pub(crate) fn walk<'n>(
     let at = chip_at(trail);
     f(node, x, y, at);
     let mut kids: Vec<&Node> = node.children.iter().collect();
-    kids.sort_by(|a, b| a.z.total_cmp(&b.z));
+    kids.sort_by(|a, b| crate::marks::z(a).total_cmp(&crate::marks::z(b)));
     for c in kids {
         walk(c, x, y, trail, f);
     }
@@ -325,6 +325,29 @@ pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
         });
     }
     top.flatten()
+}
+
+/// The chip hovering at `(x, y)` outlines: the topmost draggable chip
+/// there, unless a block or a control that takes hover sits over it. Text
+/// fields and bare leaves let hover through to the chip around them.
+pub fn hover_chip(board: &Board, x: f64, y: f64) -> Option<ChipAt> {
+    let mut top: Option<ChipAt> = None;
+    for n in board.nodes {
+        walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
+            let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+            match &node.kind {
+                Kind::Block { surface, .. } if crate::drag::hit_test(surface, x - nx, y - ny) => {
+                    top = None;
+                }
+                Kind::Chip {
+                    draggable: true, ..
+                } if over => top = at.filter(|_| node.slot.is_some()),
+                k if crate::drag::takes_hover(k, x - nx, y - ny, node.w, node.h) => top = None,
+                _ => {}
+            }
+        });
+    }
+    top
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

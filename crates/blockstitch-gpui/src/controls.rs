@@ -200,7 +200,7 @@ impl Kit {
     pub fn new(cx: &App, dark: bool, table: Option<Table>, mut fonts: Vec<FontMetrics>) -> Self {
         let measure = Measure::new(cx, table);
         for size in 9..=32 {
-            for weight in [NORMAL, 500, 600, 700] {
+            for weight in [NORMAL, 500, 600, 700, 900] {
                 let size = f64::from(size);
                 if !fonts
                     .iter()

@@ -5,6 +5,7 @@
 use crate::icons::Icons;
 use crate::layout::centred;
 use crate::layout::{Edge, Kind, Node, Tone};
+use crate::marks::Marks;
 use crate::measure::{NORMAL, TextMeasure};
 use crate::scene::{Item, Text};
 use crate::silhouette;
@@ -46,6 +47,15 @@ pub fn theme(name: &str, dark: bool) -> &'static str {
 
 const CLEAR: &str = "#00000000";
 
+/// The fill and outline of the block a surface belongs to.
+struct Body {
+    fill: &'static str,
+    outline: String,
+    /// The outline while lit (hovered, running, flashed...).
+    lit: Option<String>,
+    width: f64,
+}
+
 impl Painter<'_> {
     pub fn c(&self, name: &str) -> String {
         theme(name, self.dark).into()
@@ -81,14 +91,7 @@ impl Painter<'_> {
     }
 
     /// `body`: the fill and outline of the block a surface belongs to.
-    fn paint_in(
-        &self,
-        node: &Node,
-        x: f64,
-        y: f64,
-        body: Option<(&str, &str, Option<&Tone>)>,
-        out: &mut Vec<Item>,
-    ) {
+    fn paint_in(&self, node: &Node, x: f64, y: f64, body: Option<&Body>, out: &mut Vec<Item>) {
         let (x, y) = (x + node.x, y + node.y);
         let (w, h) = (node.w, node.h);
         let rect = |color: String, radius: f64, border: Option<String>| Item::Rect {
@@ -108,12 +111,12 @@ impl Painter<'_> {
                 x,
                 y,
                 svg: silhouette::to_svg(&silhouette::outline(surface)),
-                fill: Some(self.c(fill.unwrap_or(body.map_or("block", |b| b.0)))),
+                fill: Some(self.c(fill.unwrap_or(body.map_or("block", |b| b.fill)))),
                 stroke: Some(match body {
-                    Some((_, _, Some(lit))) => self.tone(lit),
-                    _ => self.c(body.map_or("border", |b| b.1)),
+                    Some(b) => b.lit.clone().unwrap_or_else(|| b.outline.clone()),
+                    None => self.c("border"),
                 }),
-                stroke_width: 1.3,
+                stroke_width: body.map_or(1.3, |b| b.width),
                 opacity: 1.0,
                 scale: 1.0,
                 surface: Some(surface.clone()),
@@ -401,48 +404,150 @@ impl Painter<'_> {
             _ => {}
         }
         // InstructionBlock.displayColor and its outline.
+        let own;
         let body = match &node.kind {
-            Kind::Block { ty, lit, hover, .. } => {
+            Kind::Block {
+                ty,
+                lit,
+                hover,
+                marks,
+                ..
+            } => {
                 let (fill, stroke) = match ty.as_str() {
                     "RunBranch" => ("panelRaised", "border"),
                     "CallBlock" | "BranchCallBlock" | "BlockHeader" => ("block", "border"),
                     _ if self.part(ty) => ("partBlock", "partBlockOutline"),
                     _ => ("block", "border"),
                 };
-                Some((fill, stroke, lit.then_some(hover)))
+                // InstructionBlock's surface: hoverColor, outlineWidth and outline.
+                let shown = *lit || marks.outlined();
+                let lit = shown.then(|| {
+                    if marks.misplaced {
+                        self.c("danger")
+                    } else if marks.paused {
+                        self.c("warning")
+                    } else if marks.running {
+                        self.c("running")
+                    } else if marks.flashing && marks.mark.is_some() {
+                        self.c("danger")
+                    } else {
+                        self.tone(hover)
+                    }
+                });
+                own = Body {
+                    fill,
+                    outline: self.c(if marks.misplaced { "danger" } else { stroke }),
+                    lit,
+                    width: if marks.running || marks.paused {
+                        2.6
+                    } else if marks.misplaced {
+                        2.0
+                    } else {
+                        1.3
+                    },
+                };
+                Some(&own)
             }
-            Kind::Preview => body.map(|(fill, stroke, _)| (fill, stroke, None)),
+            // BranchHeaderPreview and a reporter's branches (ValueChip's
+            // reporterBranchSurface): their own surfaces, outlined plainly.
+            Kind::Preview | Kind::Chip { branches: true, .. } => {
+                own = Body {
+                    fill: body.map_or("block", |b| b.fill),
+                    outline: self.c("border"),
+                    lit: None,
+                    width: 1.3,
+                };
+                Some(&own)
+            }
             Kind::PreviewPiece { lit, hover } => {
-                body.map(|(fill, stroke, _)| (fill, stroke, lit.then_some(hover)))
+                own = Body {
+                    fill: body.map_or("block", |b| b.fill),
+                    outline: self.c("border"),
+                    lit: lit.then(|| self.tone(hover)),
+                    width: 1.3,
+                };
+                Some(&own)
             }
             _ => body,
         };
         // Siblings paint in z order, then in order.
         let mut kids: Vec<&Node> = node.children.iter().collect();
-        kids.sort_by(|a, b| a.z.total_cmp(&b.z));
+        kids.sort_by(|a, b| crate::marks::z(a).total_cmp(&crate::marks::z(b)));
         for c in kids {
             self.paint_in(c, x, y, body, out);
         }
-        // A lit wrap block redraws its outline over what its mouths hold.
-        if let Kind::Block {
-            surface,
-            lit: true,
-            hover,
-            ..
-        } = &node.kind
-            && surface.shape == "wrap"
-        {
-            out.push(Item::Path {
-                x,
-                y,
-                svg: silhouette::to_svg(&silhouette::outline(surface)),
-                fill: Some(CLEAR.into()),
-                stroke: Some(self.tone(hover)),
-                stroke_width: 1.3,
+        if let Kind::Block { surface, marks, .. } = &node.kind {
+            // A lit wrap block redraws its outline over what its mouths hold.
+            if let Some(b) = body.filter(|_| surface.shape == "wrap")
+                && let Some(lit) = &b.lit
+            {
+                out.push(Item::Path {
+                    x,
+                    y,
+                    svg: silhouette::to_svg(&silhouette::outline(surface)),
+                    fill: Some(CLEAR.into()),
+                    stroke: Some(lit.clone()),
+                    stroke_width: b.width,
+                    opacity: 1.0,
+                    scale: 1.0,
+                    surface: None,
+                });
+            }
+            self.paint_marks(marks, x, y, w, h, out);
+        }
+    }
+
+    /// A block's breakpoint bar and marker, over everything in it (z 30).
+    fn paint_marks(&self, marks: &Marks, x: f64, y: f64, w: f64, h: f64, out: &mut Vec<Item>) {
+        if marks.breakpoint {
+            let (bx, by, bw, bh) = crate::marks::breakpoint_bar(h);
+            out.push(Item::Rect {
+                x: x + bx,
+                y: y + by,
+                w: bw,
+                h: bh,
+                color: self.c("danger"),
+                radius: 2.0,
+                border: None,
+                border_width: 0.0,
                 opacity: 1.0,
-                scale: 1.0,
-                surface: None,
             });
+        }
+        if marks.mark.is_some() {
+            let (mx, my, mw, mh) = crate::marks::marker(w);
+            let (mx, my) = (x + mx, y + my);
+            out.push(Item::Rect {
+                x: mx,
+                y: my,
+                w: mw,
+                h: mh,
+                color: self.c("danger"),
+                radius: 9.0,
+                border: Some(self.c("canvas")),
+                border_width: 2.0,
+                opacity: 1.0,
+            });
+            let (tw, th) = self.measure.text("!", 11.0, 900);
+            out.push(Item::Text(Text {
+                x: mx + ((mw - tw) / 2.0).floor(),
+                y: my + ((mh - th) / 2.0).floor(),
+                w: tw,
+                h: th,
+                text: "!".into(),
+                color: "#ffffff".into(),
+                opacity: 1.0,
+                size: 11.0,
+                weight: 900.0,
+                italic: false,
+                baseline: self.font(11.0, 900).ascent,
+                h_align: 1,
+                left_padding: 0.0,
+                content_width: tw,
+                elide: false,
+                line_height: 0.0,
+                breaks: vec![],
+                family: None,
+            }));
         }
     }
 

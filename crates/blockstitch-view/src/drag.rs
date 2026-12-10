@@ -207,17 +207,18 @@ pub(crate) fn takes_press(kind: &Kind) -> bool {
 }
 
 /// What hovering lights: block `block`, or only branch piece `piece` of
-/// its header's preview.
+/// its header's preview, or only parameter `param` of its header.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hover {
     pub block: String,
     pub piece: Option<usize>,
+    pub param: Option<usize>,
 }
 
 /// Whether a node of `kind` (`w` by `h`) takes hover at (`x`, `y`) from the
 /// block under it, as a hover-enabled control does in QML; a plain text field
 /// lets it through.
-fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
+pub(crate) fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
     let inside = |l: f64, t: f64, w: f64, h: f64| x >= l && y >= t && x < l + w && y < t + h;
     match kind {
         // `BoxLeaf`: its text area and its expand button, not the padding.
@@ -315,16 +316,35 @@ impl Board<'_> {
     pub fn hover(&self, x: f64, y: f64) -> Option<Hover> {
         let mut hit: Option<Hover> = None;
         let mut piece = 0;
+        // The header whose parameter chips the walk is in (`PaletteValue`s).
+        let mut header: Option<&str> = None;
+        let mut param = 0;
         for n in self.nodes {
             n.walk(0.0, 0.0, &mut |node, nx, ny| match &node.kind {
-                Kind::Block { id, surface, .. } => {
+                Kind::Block {
+                    id, ty, surface, ..
+                } => {
                     piece = 0;
+                    param = 0;
+                    header = (ty == "BlockHeader").then_some(id.as_str());
                     if hit_test(surface, x - nx, y - ny) {
                         hit = Some(Hover {
                             block: id.clone(),
                             piece: None,
+                            param: None,
                         });
                     }
+                }
+                Kind::Chip { .. } if header.is_some() => {
+                    let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+                    if over && let Some(block) = header {
+                        hit = Some(Hover {
+                            block: block.into(),
+                            piece: None,
+                            param: Some(param),
+                        });
+                    }
+                    param += 1;
                 }
                 Kind::PreviewPiece { .. } => {
                     let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;

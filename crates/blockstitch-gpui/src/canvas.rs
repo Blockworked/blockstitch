@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use blockstitch_core::diagnostics::CanvasMarks;
 use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
@@ -18,6 +19,7 @@ use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
 use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
+use blockstitch_view::marks::{MarkHit, RunState, mark_at};
 use blockstitch_view::measure::NORMAL;
 use blockstitch_view::menus::{self, HostItem, Menu, MenuSetup, Sent, Target};
 use blockstitch_view::motion::Behaviors;
@@ -49,6 +51,8 @@ use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf
 pub const WORLD_PAD: f64 = 2000.0;
 /// Glows and outlines reach a little past a strand's box.
 const STRAND_BLEED: f64 = 12.0;
+/// How long a revealed block stays outlined (`CanvasState.flashTimer`).
+const FLASH: Duration = Duration::from_millis(1600);
 
 /// What a canvas shows: strands plus the names its dropdowns offer.
 #[derive(Debug, Clone, Default)]
@@ -120,6 +124,10 @@ pub enum CanvasEvent {
     Collection(CollectionEdit),
     /// A comment was moved, collapsed or typed into.
     Note(NoteEdit),
+    /// A block's breakpoint bar was clicked (to remove it).
+    BreakpointClicked(String),
+    /// A block's marker was clicked.
+    MarkClicked(String),
 }
 
 /// Deletion commands sent when the editor's palette receives a canvas drag.
@@ -309,6 +317,10 @@ pub struct StitchCanvas {
     menu_setup: MenuSetup,
     block_menu_provider: Option<BlockMenuProvider>,
     commented: HashSet<String>,
+    /// Run and debug marks, and a press on a breakpoint bar or marker.
+    run: RunState,
+    mark_press: Option<(MarkHit, (f64, f64))>,
+    _flash: Option<Task<()>>,
     menu: Option<OpenMenu>,
     choice_menu: Option<(Entity<StitchMenu>, Subscription)>,
     /// What a right press landed on, for the menus that open on release.
@@ -426,6 +438,9 @@ impl StitchCanvas {
             menu_setup: MenuSetup::default(),
             block_menu_provider: None,
             commented: HashSet::new(),
+            run: RunState::default(),
+            mark_press: None,
+            _flash: None,
             menu: None,
             choice_menu: None,
             right_press: None,
@@ -545,6 +560,62 @@ impl StitchCanvas {
     /// The blocks with a comment, whose menu offers "Comment".
     pub fn set_commented(&mut self, ids: HashSet<String>) {
         self.commented = ids;
+    }
+
+    /// Running, paused and marked blocks from the host's run diagnostics
+    /// (`BlockCanvas.runMarks`).
+    pub fn set_run_marks(&mut self, marks: &CanvasMarks, cx: &mut Context<Self>) {
+        self.run.running = marks.running_ids.iter().cloned().collect();
+        self.run.paused = marks.paused_ids.iter().cloned().collect();
+        self.run.marks = marks.block_marks.clone();
+        self.repaint();
+        cx.notify();
+    }
+
+    /// The blocks with a breakpoint (`BlockCanvas.breakpointIds`).
+    pub fn set_breakpoints(&mut self, ids: HashSet<String>, cx: &mut Context<Self>) {
+        self.run.breakpoints = ids;
+        self.repaint();
+        cx.notify();
+    }
+
+    /// The marks shown now.
+    pub fn run_state(&self) -> &RunState {
+        &self.run
+    }
+
+    /// Outlines block `id` for a moment (`CanvasState.flash`).
+    pub fn flash(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.run.flash = Some(id.into());
+        self.repaint();
+        cx.notify();
+        let wait = self.clock.timer(FLASH);
+        self._flash = Some(cx.spawn(async move |this, cx| {
+            wait.await;
+            let _ = this.update(cx, |this, cx| {
+                this.run.flash = None;
+                this.repaint();
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Stops a flash early.
+    pub fn clear_flash(&mut self, cx: &mut Context<Self>) {
+        self._flash = None;
+        if self.run.flash.take().is_some() {
+            self.repaint();
+            cx.notify();
+        }
+    }
+
+    /// The breakpoint bar or marker a click at `at` (view pixels) lands on.
+    fn mark_at(&self, at: (f64, f64)) -> Option<MarkHit> {
+        if self.run.breakpoints.is_empty() && self.run.marks.is_empty() {
+            return None;
+        }
+        let (x, y) = self.world(at);
+        mark_at(self.strands.iter().map(|s| &s.node), x, y)
     }
 
     /// The open right-click menu, if any.
@@ -887,6 +958,7 @@ impl StitchCanvas {
         };
         let hovered = self.hovered.clone();
         for s in &mut self.strands {
+            self.run.apply(&mut s.node);
             let mut node = s.node.clone();
             if let Some(h) = &hovered {
                 light(&mut node, h);
@@ -1595,8 +1667,28 @@ impl StitchCanvas {
             nodes: &nodes,
             origin: (WORLD_PAD, WORLD_PAD),
         };
+        // A breakpoint bar or marker takes hover from its block.
+        if self.mark_at(at).is_some() {
+            return None;
+        }
         let (x, y) = self.world(at);
         board.hover(x, y)
+    }
+
+    /// The value chip outlined under the pointer at `at` (view pixels).
+    fn pick_hover_chip(&self, at: (f64, f64)) -> Option<blockstitch_view::layout::ChipAt> {
+        if self.mark_at(at).is_some() {
+            return None;
+        }
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        value_drag::hover_chip(&board, x, y)
     }
 
     /// What the pointer did, in view pixels.
@@ -1643,6 +1735,37 @@ impl StitchCanvas {
             && !self.focus.is_focused(window)
         {
             window.focus(&self.focus, cx);
+        }
+        // TapHandler on a breakpoint bar or marker: a click that doesn't drag.
+        match *p {
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => self.mark_press = self.mark_at(at).map(|m| (m, at)),
+            Pointer::Move { at, .. } => {
+                if self.mark_press.as_ref().is_some_and(|(_, from)| {
+                    (at.0 - from.0).hypot(at.1 - from.1) >= blockstitch_view::drag::DRAG_THRESHOLD
+                }) {
+                    self.mark_press = None;
+                }
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if let Some((m, _)) = self.mark_press.take()
+                    && self.mark_at(at).as_ref() == Some(&m)
+                {
+                    cx.emit(match m {
+                        MarkHit::Breakpoint(id) => CanvasEvent::BreakpointClicked(id),
+                        MarkHit::Marker(id) => CanvasEvent::MarkClicked(id),
+                    });
+                }
+            }
+            _ => {}
         }
         if matches!(p, Pointer::Down { inside: true, .. }) && self.settle_timeout.is_some() {
             self.clear_settle();
@@ -1994,7 +2117,7 @@ impl StitchCanvas {
                         self.over_leaf = over_leaf;
                         cx.notify();
                     }
-                    let chip = inside.then(|| self.pick_value(at)).flatten().map(|s| s.at);
+                    let chip = inside.then(|| self.pick_hover_chip(at)).flatten();
                     if chip != self.hovered_chip {
                         self.hovered_chip = chip;
                         self.lay_out();
@@ -2585,19 +2708,36 @@ fn light(node: &mut Node, h: &blockstitch_view::drag::Hover) -> bool {
     if let Kind::Block { id, lit, .. } = &mut node.kind
         && *id == h.block
     {
-        match h.piece {
-            None => {
-                *lit = true;
-                node.z = node.z.max(2.0);
-            }
-            Some(i) => {
+        match (h.piece, h.param) {
+            (Some(i), _) => {
                 let mut n = 0;
                 light_piece(node, i, &mut n);
+            }
+            (None, Some(i)) => {
+                let mut n = 0;
+                light_param(node, i, &mut n);
+            }
+            (None, None) => {
+                *lit = true;
+                node.z = node.z.max(2.0);
             }
         }
         return true;
     }
     node.children.iter_mut().any(|c| light(c, h))
+}
+
+/// Outlines header parameter chip `i`, counting chips in `n`.
+fn light_param(node: &mut Node, i: usize, n: &mut usize) -> bool {
+    if let Kind::Chip { edge, .. } = &mut node.kind {
+        *n += 1;
+        if *n == i + 1 {
+            *edge = blockstitch_view::layout::Edge::Lit;
+            return true;
+        }
+        return false;
+    }
+    node.children.iter_mut().any(|c| light_param(c, i, n))
 }
 
 /// Lights preview piece `i`, counting pieces in `n`.

@@ -236,7 +236,10 @@ impl Host {
                 graph.replace_instruction(&edit.strand, &path(&edit.path), instruction);
                 Ok(())
             }),
-            CanvasEvent::Collection(_) | CanvasEvent::KeyCaptureRequested(_) => Ok(false),
+            CanvasEvent::Collection(_)
+            | CanvasEvent::KeyCaptureRequested(_)
+            | CanvasEvent::BreakpointClicked(_)
+            | CanvasEvent::MarkClicked(_) => Ok(false),
         }
     }
 
