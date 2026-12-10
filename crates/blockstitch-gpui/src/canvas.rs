@@ -449,7 +449,27 @@ impl StitchCanvas {
             Some(landing) => landing.confirmed(&doc),
             None => self.doc.strands != doc.strands || self.doc.floating != doc.floating,
         };
+        let previous_drag = self.drag.take().filter(|drag| {
+            let source = |doc: &Document| doc.strands.iter().position(|s| s["id"] == drag.strand);
+            source(&self.doc)
+                .zip(source(&doc))
+                .is_some_and(|(old, new)| self.doc.strands[old] == doc.strands[new])
+        });
         self.doc = doc;
+        if let Some(previous) = previous_drag {
+            self.lay_out();
+            if let Some(mut drag) = self.drag_from_held() {
+                let (x, y) = self.world(self.pointer_at);
+                drag.snap = previous.snap;
+                drag.move_to(x, y);
+                if self.trash_target.is_some() && !self.contains(self.pointer_at) {
+                    drag.snap = None;
+                }
+                self.drag = Some(drag);
+                self.refresh_frame();
+                return;
+            }
+        }
         if self.settle_timeout.is_some() && !confirms_drop {
             self.lay_out();
             return;
@@ -474,6 +494,7 @@ impl StitchCanvas {
     /// Opens another document and cancels gestures and outstanding drops in this one.
     pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.document_generation += 1;
+        self.drag = None;
         self.clear_settle();
         self.set_document(doc);
         cx.notify();
@@ -1973,10 +1994,8 @@ impl StitchCanvas {
             .map(str::to_string)
     }
 
-    fn begin_drag(&mut self, cx: &mut Context<Self>) {
-        let Some(held) = &self.held else {
-            return;
-        };
+    fn drag_from_held(&self) -> Option<BlockDrag> {
+        let held = self.held.as_ref()?;
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -1984,11 +2003,13 @@ impl StitchCanvas {
             nodes: &nodes,
             origin: (WORLD_PAD, WORLD_PAD),
         };
-        let drag = BlockDrag::begin(&self.layout(), &board, &held.press)
+        BlockDrag::begin(&self.layout(), &board, &held.press)
             .ok()
-            .flatten();
-        drop(refs);
-        self.drag = drag;
+            .flatten()
+    }
+
+    fn begin_drag(&mut self, cx: &mut Context<Self>) {
+        self.drag = self.drag_from_held();
         if self.hovered.take().is_some() {
             self.repaint();
         }

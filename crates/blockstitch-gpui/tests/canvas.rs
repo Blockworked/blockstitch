@@ -1820,3 +1820,69 @@ fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestA
         assert_eq!(mouth(cx, "confirmed"), trace.mouth, "{}", trace.tag);
     }
 }
+
+#[gpui::test]
+fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
+    use blockstitch_view::drag::Edit;
+    use blockstitch_view::scene::Item;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        before: Vec<Value>,
+        after: Vec<Value>,
+        origin: (f64, f64),
+        from: (f32, f32),
+        to: (f32, f32),
+        landed: (f64, f64),
+        edits: Vec<Edit>,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/drag/resize.json"
+    ))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            Document {
+                strands: trace.before,
+                ..Default::default()
+            },
+            (1000.0, 700.0),
+            trace.origin,
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(1000.0), px(700.0)));
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    cx.update(|_, app| {
+        let seen = seen.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Edit(edit) = event {
+                seen.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+    });
+    let none = Modifiers::none();
+    let p = |(x, y)| point(px(x), px(y));
+    cx.simulate_mouse_down(p(trace.from), MouseButton::Left, none);
+    cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+    cx.update(|_, app| {
+        view.update(app, |canvas, _| {
+            canvas.set_document(Document {
+                strands: trace.after,
+                ..Default::default()
+            });
+        });
+    });
+    cx.simulate_mouse_move(p(trace.to), MouseButton::Left, none);
+    cx.simulate_mouse_up(p(trace.to), MouseButton::Left, none);
+    cx.run_until_parked();
+    assert_eq!(*seen.borrow(), trace.edits);
+    cx.update(|_, app| {
+        assert!(view.read(app).items().iter().any(|item| {
+            matches!(item, Item::Path { x, y, surface: Some(_), .. } if (*x, *y) == trace.landed)
+        }));
+    });
+}

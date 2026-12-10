@@ -1,0 +1,75 @@
+{
+    "before": [
+        {
+            "id": "source",
+            "x": 40,
+            "y": 40,
+            "instructions": [
+                {
+                    "id": "moved",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            ]
+        }
+    ],
+    "after": [
+        {
+            "id": "source",
+            "x": 40,
+            "y": 40,
+            "instructions": [
+                {
+                    "id": "moved",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            ]
+        },
+        {
+            "id": "distant",
+            "x": 2000,
+            "y": 1600,
+            "instructions": [
+                {
+                    "id": "other",
+                    "type": "Wait",
+                    "duration": {
+                        "kind": "Number",
+                        "value": 100
+                    }
+                }
+            ]
+        }
+    ],
+    "origin": [
+        500,
+        350
+    ],
+    "from": [
+        550,
+        400
+    ],
+    "to": [
+        310,
+        110
+    ],
+    "landed": [
+        300,
+        100
+    ],
+    "edits": [
+        {
+            "kind": "strandMoved",
+            "strand": "source",
+            "x": -200,
+            "y": -250
+        }
+    ]
+}

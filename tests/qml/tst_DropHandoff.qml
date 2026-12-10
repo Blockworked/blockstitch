@@ -309,24 +309,39 @@ Item {
             mouseMove(scene,900,600);
             tryCompare(surface,"hovered",false);
         }
-        function test_canvas_resize_during_drag() {
+        function test_canvas_resize_during_drag_data() {
+            return [{tag:"half",zoom:0.5},{tag:"actual",zoom:1}];
+        }
+        function test_canvas_resize_during_drag(data) {
             const setup = createTemporaryObject(setupComponent, scene);
             const canvas = setup.canvas;
             canvas.strands = [{id:"source",x:40,y:40,instructions:[instruction("moved")]}];
             wait(40);
-            canvas.setZoom(0.5);
+            canvas.setZoom(data.zoom);
+            const original = JSON.parse(JSON.stringify(canvas.strands));
+            const origin = canvas.workspaceItem.mapToItem(canvas, canvas.originOffsetX, canvas.originOffsetY);
+            const edits = [];
+            canvas.strandMoved.connect((strand, x, y) => edits.push({kind:"strandMoved",strand:strand,x:x,y:y}));
             const block = canvas.findBlockItem(canvas,"moved");
             const start = block.mapToItem(null,10,10);
             const destination = canvas.mapToItem(null,300,100);
             canvas.beginDrag("source",[{index:0}],1,start.x,start.y,10,10,block.width,block.height);
-            canvas.moveDrag(destination.x+5,destination.y+5);
+            canvas.moveDrag(destination.x+10*data.zoom,destination.y+10*data.zoom);
             canvas.strands = canvas.strands.concat([{id:"distant",x:2000,y:1600,instructions:[instruction("other")]}]);
             wait(40);
-            canvas.moveDrag(destination.x+5,destination.y+5);
-            canvas.endDrag(destination.x+5,destination.y+5);
+            canvas.moveDrag(destination.x+10*data.zoom,destination.y+10*data.zoom);
+            canvas.endDrag(destination.x+10*data.zoom,destination.y+10*data.zoom);
             const landed = block.mapToItem(null,0,0);
             fuzzyCompare(landed.x,destination.x,1,"handoff x after resize");
             fuzzyCompare(landed.y,destination.y,1,"handoff y after resize");
+            if (data.zoom === 1) {
+                compare(edits.length,1);
+                console.log("PARITY-DRAG-RESIZE " + JSON.stringify({
+                    before:original, after:canvas.strands, origin:[origin.x,origin.y],
+                    from:[start.x,start.y], to:[destination.x+10,destination.y+10],
+                    landed:[landed.x,landed.y], edits:edits
+                }));
+            }
         }
         function test_snap_gap_resize_during_drag() {
             const setup = createTemporaryObject(setupComponent, scene);
