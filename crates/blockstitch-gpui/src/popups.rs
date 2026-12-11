@@ -5,7 +5,7 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use blockstitch_view::popups::{Dialog, MenuItem, Page, Rect, scroll_handle};
+use blockstitch_view::popups::{Dialog, MENU_WIDTH, MenuItem, Page, Rect, scroll_handle};
 use blockstitch_view::scene::Item;
 use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
@@ -127,6 +127,8 @@ pub struct StitchMenu {
     pub items: Vec<MenuItem>,
     at: Point<Pixels>,
     pub highlighted: Option<usize>,
+    /// Its width: `MENU_WIDTH` unless the host sets one (Qt's `width`).
+    pub width: f64,
     focus: FocusHandle,
     open: bool,
 }
@@ -155,6 +157,7 @@ impl StitchMenu {
             items,
             at,
             highlighted: None,
+            width: MENU_WIDTH,
             focus,
             open: true,
         }
@@ -244,7 +247,7 @@ impl Render for StitchMenu {
             return div().into_any_element();
         }
         let painter = self.kit.painter();
-        let b = painter.menu_box(&self.items, 0.0, 0.0);
+        let b = painter.menu_box(&self.items, 0.0, 0.0, self.width);
         let mut items = vec![];
         painter.paint_menu(&self.items, b, self.highlighted, &mut items);
         let entity = cx.entity();

@@ -17,7 +17,7 @@ pub const COMBO_ROW: f64 = 32.0;
 const COMBO_LIST_MAX: f64 = 264.0;
 const MENU_ROW: f64 = 34.0;
 const MENU_PADDING: f64 = 5.0;
-/// StitchMenu's fixed width.
+/// StitchMenu's default width (`implicitWidth`).
 pub const MENU_WIDTH: f64 = 220.0;
 /// A dialog's footer: button box padding above and below a button.
 const FOOTER: f64 = 8.0 + 38.0 + 18.0;
@@ -150,10 +150,10 @@ impl Painter<'_> {
         out.push(Item::Unclip);
     }
 
-    /// A menu at (x, y): its box.
-    pub fn menu_box(&self, items: &[MenuItem], x: f64, y: f64) -> Rect {
+    /// A menu `w` wide at (x, y): its box.
+    pub fn menu_box(&self, items: &[MenuItem], x: f64, y: f64, w: f64) -> Rect {
         let h = items.len() as f64 * MENU_ROW + 2.0 * MENU_PADDING;
-        (x, y, MENU_WIDTH, h)
+        (x, y, w, h)
     }
 
     /// Which row of a menu at `b` is at `py`, if any.

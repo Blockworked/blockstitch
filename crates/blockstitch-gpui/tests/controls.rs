@@ -221,3 +221,62 @@ fn password_field_masks_and_keeps_the_value_off_the_clipboard(cx: &mut TestAppCo
         Some("before")
     );
 }
+
+#[gpui::test]
+fn menu_takes_a_host_width(cx: &mut TestAppContext) {
+    use blockstitch_gpui::popups::{MenuEvent, StitchMenu};
+    use blockstitch_view::popups::{MENU_WIDTH, MenuItem};
+    let items: Vec<MenuItem> =
+        serde_json::from_value(serde_json::json!([{"text": "Copy"}, {"text": "Rename"}])).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        let menu = StitchMenu::new(kit, items, point(px(10.0), px(10.0)), window, cx);
+        assert_eq!(menu.width, MENU_WIDTH);
+        menu
+    });
+    view.update(cx, |m, cx| {
+        m.width = 170.0;
+        cx.notify();
+    });
+    let seen = Rc::new(std::cell::RefCell::new(vec![]));
+    let s = seen.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&view, move |_, ev: &MenuEvent, _| {
+            s.borrow_mut().push(ev.clone())
+        })
+        .detach();
+    });
+    cx.run_until_parked();
+    // Inside the default 220 but past 170: outside, so it closes.
+    let past = point(px(10.0 + 175.0), px(10.0 + 5.0 + 17.0));
+    cx.simulate_mouse_move(past, None, Modifiers::none());
+    cx.simulate_click(past, Modifiers::none());
+    assert_eq!(*seen.borrow(), [MenuEvent::Closed]);
+}
+
+#[gpui::test]
+fn menu_rows_reach_a_host_width(cx: &mut TestAppContext) {
+    use blockstitch_gpui::popups::{MenuEvent, StitchMenu};
+    use blockstitch_view::popups::MenuItem;
+    let items: Vec<MenuItem> =
+        serde_json::from_value(serde_json::json!([{"text": "Copy"}, {"text": "Rename"}])).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        let mut menu = StitchMenu::new(kit, items, point(px(10.0), px(10.0)), window, cx);
+        menu.width = 260.0;
+        menu
+    });
+    let seen = Rc::new(std::cell::RefCell::new(vec![]));
+    let s = seen.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&view, move |_, ev: &MenuEvent, _| {
+            s.borrow_mut().push(ev.clone())
+        })
+        .detach();
+    });
+    cx.run_until_parked();
+    let row = point(px(10.0 + 240.0), px(10.0 + 5.0 + 34.0 + 17.0));
+    cx.simulate_mouse_move(row, None, Modifiers::none());
+    cx.simulate_click(row, Modifiers::none());
+    assert_eq!(*seen.borrow(), [MenuEvent::Triggered(1), MenuEvent::Closed]);
+}

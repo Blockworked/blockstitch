@@ -6,7 +6,7 @@ use blockstitch_view::controls::{Combo, Control, Field};
 use blockstitch_view::icons::Icons;
 use blockstitch_view::measure::{Measured, Table, TextMeasure};
 use blockstitch_view::paint::{FontMetrics, Painter};
-use blockstitch_view::popups::{Dialog, MenuItem, Page};
+use blockstitch_view::popups::{Dialog, MENU_WIDTH, MenuItem, Page};
 use blockstitch_view::scene::Item;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -83,7 +83,7 @@ fn paint(which: &str, p: &Painter, out: &mut Vec<Item>) {
                 {"text": "Delete block", "iconName": "trash-2", "danger": true, "shortcutText": "Del"}
             ]))
             .unwrap();
-            let b = p.menu_box(&items, 40.0, 40.0);
+            let b = p.menu_box(&items, 40.0, 40.0, MENU_WIDTH);
             p.paint_menu(&items, b, Some(0), out);
         }
         "dialog" => {
