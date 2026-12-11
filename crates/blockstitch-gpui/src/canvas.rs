@@ -15,7 +15,7 @@ use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::collections::{CollectionEdit, DictData, ListData};
 use blockstitch_view::comments::{self, Card, Comment, CommentDrag, Floating, NoteEdit, Part};
 use blockstitch_view::dialogs::{Dialog, SettingsDraft, Signal};
-use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, Press};
+use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, HeaderPiece, HeaderSource, Press};
 use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
@@ -128,6 +128,24 @@ pub enum CanvasEvent {
     BreakpointClicked(String),
     /// A block's marker was clicked.
     MarkClicked(String),
+    /// A header's branch piece or parameter is dragged out as a palette
+    /// entry (`paletteDragStarted`): its spec, the press in window
+    /// coordinates and where in the piece it was held. The host runs it as
+    /// a palette drag, as `StitchEditor` does.
+    PaletteDragStarted {
+        spec: Value,
+        at: (f64, f64),
+        offset: (f64, f64),
+    },
+    PaletteDragMoved((f64, f64)),
+    PaletteDragEnded((f64, f64)),
+    PaletteDragCanceled,
+    /// A click on a header's branch piece (`runBranchRequested`).
+    RunBranchRequested {
+        strand: String,
+        path: Vec<Step>,
+        name: String,
+    },
 }
 
 /// Deletion commands sent when the editor's palette receives a canvas drag.
@@ -261,6 +279,15 @@ const LEAF_PAD: f64 = 7.0;
 /// Half of Qt's default cursorFlashTime.
 const BLINK: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// A press on a header's branch piece or parameter (`BlockDragArea`).
+struct HeaderPress {
+    source: HeaderSource,
+    /// View pixels, and world pixels within the piece.
+    at: (f64, f64),
+    offset: (f64, f64),
+    dragging: bool,
+}
+
 /// A press on a value block, waiting to pass the threshold.
 struct HeldValue {
     source: SlotRect,
@@ -320,6 +347,8 @@ pub struct StitchCanvas {
     /// Run and debug marks, and a press on a breakpoint bar or marker.
     run: RunState,
     mark_press: Option<(MarkHit, (f64, f64))>,
+    /// A press on a header piece, until it drags or lets go.
+    header_press: Option<HeaderPress>,
     _flash: Option<Task<()>>,
     menu: Option<OpenMenu>,
     choice_menu: Option<(Entity<StitchMenu>, Subscription)>,
@@ -440,6 +469,7 @@ impl StitchCanvas {
             commented: HashSet::new(),
             run: RunState::default(),
             mark_press: None,
+            header_press: None,
             _flash: None,
             menu: None,
             choice_menu: None,
@@ -606,6 +636,146 @@ impl StitchCanvas {
         if self.run.flash.take().is_some() {
             self.repaint();
             cx.notify();
+        }
+    }
+
+    /// A press, drag or release on a header's branch piece or parameter,
+    /// which `BlockDragArea` sends as a palette drag or a tap. True when it
+    /// took the pointer.
+    fn header_pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match *p {
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let refs = self.refs();
+                let nodes = self.board_nodes();
+                let board = Board {
+                    strands: &refs,
+                    nodes: &nodes,
+                    origin: (WORLD_PAD, WORLD_PAD),
+                };
+                let (x, y) = self.world(at);
+                let Some(source) = board.header_source(&self.layout(), x, y) else {
+                    return false;
+                };
+                drop(refs);
+                if !self.focus.is_focused(window) {
+                    window.focus(&self.focus, cx);
+                }
+                self.commit(cx);
+                self.header_press = Some(HeaderPress {
+                    offset: (x - source.x, y - source.y),
+                    source,
+                    at,
+                    dragging: false,
+                });
+                true
+            }
+            Pointer::Move { at, .. } => {
+                let Some(press) = &mut self.header_press else {
+                    return false;
+                };
+                let window_at = |p: (f64, f64)| {
+                    let o = self.window_origin.get();
+                    (p.0 + f64::from(o.x), p.1 + f64::from(o.y))
+                };
+                if !press.dragging {
+                    if (at.0 - press.at.0).hypot(at.1 - press.at.1)
+                        < blockstitch_view::drag::DRAG_THRESHOLD
+                    {
+                        return true;
+                    }
+                    press.dragging = true;
+                    let (from, offset) = (press.at, press.offset);
+                    let spec = self.header_spec(&self.header_press.as_ref().unwrap().source);
+                    cx.emit(CanvasEvent::PaletteDragStarted {
+                        spec,
+                        at: window_at(from),
+                        offset,
+                    });
+                }
+                cx.emit(CanvasEvent::PaletteDragMoved(window_at(at)));
+                true
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let Some(press) = self.header_press.take() else {
+                    return false;
+                };
+                let o = self.window_origin.get();
+                if press.dragging {
+                    cx.emit(CanvasEvent::PaletteDragEnded((
+                        at.0 + f64::from(o.x),
+                        at.1 + f64::from(o.y),
+                    )));
+                } else if let HeaderPiece::Branch(name) = press.source.kind {
+                    cx.emit(CanvasEvent::RunBranchRequested {
+                        strand: press.source.strand,
+                        path: press.source.path,
+                        name,
+                    });
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The palette spec a header piece drags out (`BranchHeaderPreview`'s
+    /// pvDrag, the header's `PaletteValue`s).
+    fn header_spec(&self, source: &HeaderSource) -> Value {
+        let header = self
+            .doc
+            .strands
+            .iter()
+            .find(|s| s["id"] == source.strand.as_str())
+            .and_then(|s| {
+                let blocks = s["instructions"].as_array()?;
+                let (last, base) = source.path.split_last()?;
+                blockstitch_view::drag::list_for(&self.layout(), blocks, base).get(last.index)
+            });
+        let block_id = header.map(|h| h["block_id"].clone()).unwrap_or(Value::Null);
+        let def = block_id
+            .as_str()
+            .and_then(|id| self.doc.definitions.iter().find(|d| d["id"] == id));
+        // InstructionBlock.customColor: the definition's, else the accent.
+        let color = def
+            .and_then(|d| d["color"].as_str())
+            .filter(|c| !c.is_empty())
+            .map_or_else(
+                || theme("accent", self.kit.dark).to_string(),
+                str::to_lowercase,
+            );
+        match &source.kind {
+            HeaderPiece::Branch(name) => serde_json::json!({
+                "kind": "branch",
+                "color": color,
+                "instruction": {"id": "palette-branch", "type": "RunBranch", "name": name},
+            }),
+            HeaderPiece::Param(value) => {
+                let boolean = def
+                    .and_then(|d| d["pieces"].as_array())
+                    .into_iter()
+                    .flatten()
+                    .any(|p| {
+                        p["kind"] == "Input"
+                            && p["name"] == value["name"]
+                            && p["value_type"] == "Bool"
+                    });
+                serde_json::json!({
+                    "kind": "value",
+                    "value": value,
+                    "forceBoolean": boolean,
+                    "color": color,
+                    "originBlockId": block_id,
+                })
+            }
         }
     }
 
@@ -1735,6 +1905,9 @@ impl StitchCanvas {
             && !self.focus.is_focused(window)
         {
             window.focus(&self.focus, cx);
+        }
+        if self.header_pointer(p, window, cx) {
+            return;
         }
         // TapHandler on a breakpoint bar or marker: a click that doesn't drag.
         match *p {

@@ -142,7 +142,12 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         CanvasEvent::Edit(edit) => edit,
-                        CanvasEvent::BreakpointClicked(_) | CanvasEvent::MarkClicked(_) => return,
+                        CanvasEvent::BreakpointClicked(_) | CanvasEvent::MarkClicked(_)
+                        | CanvasEvent::PaletteDragStarted { .. }
+                        | CanvasEvent::PaletteDragMoved(_)
+                        | CanvasEvent::PaletteDragEnded(_)
+                        | CanvasEvent::PaletteDragCanceled
+                        | CanvasEvent::RunBranchRequested { .. } => return,
                         CanvasEvent::Trash(edit) => {
                             println!("PARITY-TRASH {}", serde_json::to_string(edit).unwrap());
                             return;

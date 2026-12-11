@@ -1,0 +1,932 @@
+[
+{
+"zoom": 1,
+"origin": [
+450,
+350
+],
+"gestures": [
+{
+"source": "piece",
+"name": "body",
+"gesture": "tap",
+"path": [
+[
+499,
+19
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"body"
+]
+]
+},
+{
+"source": "piece",
+"name": "body",
+"gesture": "wobble",
+"path": [
+[
+499,
+19
+],
+[
+502,
+21
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"body"
+]
+]
+},
+{
+"source": "piece",
+"name": "body",
+"gesture": "drag",
+"path": [
+[
+499,
+19
+],
+[
+502,
+21
+],
+[
+529,
+39
+],
+[
+619,
+109
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "body"
+}
+},
+499,
+19,
+75,
+29
+],
+[
+"paletteDragMoved",
+529,
+39
+],
+[
+"paletteDragMoved",
+619,
+109
+],
+[
+"paletteDragEnded",
+619,
+109
+]
+]
+},
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "tap",
+"path": [
+[
+499,
+103
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"fallback"
+]
+]
+},
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "wobble",
+"path": [
+[
+499,
+103
+],
+[
+502,
+105
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"fallback"
+]
+]
+},
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "drag",
+"path": [
+[
+499,
+103
+],
+[
+502,
+105
+],
+[
+529,
+123
+],
+[
+619,
+193
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "fallback"
+}
+},
+499,
+103,
+75,
+29
+],
+[
+"paletteDragMoved",
+529,
+123
+],
+[
+"paletteDragMoved",
+619,
+193
+],
+[
+"paletteDragEnded",
+619,
+193
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "tap",
+"path": [
+[
+881,
+151
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"d",
+[
+{
+"index": 0
+}
+],
+"steps"
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "wobble",
+"path": [
+[
+881,
+151
+],
+[
+884,
+153
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"d",
+[
+{
+"index": 0
+}
+],
+"steps"
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "drag",
+"path": [
+[
+881,
+151
+],
+[
+884,
+153
+],
+[
+911,
+171
+],
+[
+1001,
+241
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "steps"
+}
+},
+881,
+151,
+75,
+29
+],
+[
+"paletteDragMoved",
+911,
+171
+],
+[
+"paletteDragMoved",
+1001,
+241
+],
+[
+"paletteDragEnded",
+1001,
+241
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "tap",
+"path": [
+[
+859,
+359
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"e",
+[
+{
+"index": 0
+}
+],
+"cleanup"
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "wobble",
+"path": [
+[
+859,
+359
+],
+[
+862,
+361
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"e",
+[
+{
+"index": 0
+}
+],
+"cleanup"
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "drag",
+"path": [
+[
+859,
+359
+],
+[
+862,
+361
+],
+[
+889,
+379
+],
+[
+979,
+449
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "cleanup"
+}
+},
+859,
+359,
+75,
+29
+],
+[
+"paletteDragMoved",
+889,
+379
+],
+[
+"paletteDragMoved",
+979,
+449
+],
+[
+"paletteDragEnded",
+979,
+449
+]
+]
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "tap",
+"path": [
+[
+887,
+305
+]
+],
+"sent": []
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "wobble",
+"path": [
+[
+887,
+305
+],
+[
+890,
+307
+]
+],
+"sent": []
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "drag",
+"path": [
+[
+887,
+305
+],
+[
+890,
+307
+],
+[
+917,
+325
+],
+[
+1007,
+395
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "value",
+"value": {
+"kind": "Param",
+"name": "code"
+},
+"forceBoolean": false,
+"color": "#006fc9",
+"originBlockId": "d7"
+},
+887,
+305,
+20.046875,
+14
+],
+[
+"paletteDragMoved",
+917,
+325
+],
+[
+"paletteDragMoved",
+1007,
+395
+],
+[
+"paletteDragEnded",
+1007,
+395
+]
+]
+}
+]
+},
+{
+"zoom": 0.6,
+"origin": [
+119.99999999999997,
+159.99999999999997
+],
+"gestures": [
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "tap",
+"path": [
+[
+149,
+12
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"fallback"
+]
+]
+},
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "wobble",
+"path": [
+[
+149,
+12
+],
+[
+152,
+14
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"b",
+[
+{
+"index": 0
+}
+],
+"fallback"
+]
+]
+},
+{
+"source": "piece",
+"name": "fallback",
+"gesture": "drag",
+"path": [
+[
+149,
+12
+],
+[
+152,
+14
+],
+[
+179,
+32
+],
+[
+269,
+102
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "fallback"
+}
+},
+149,
+12,
+74.33332902855362,
+29.333326445685767
+],
+[
+"paletteDragMoved",
+179,
+32
+],
+[
+"paletteDragMoved",
+269,
+102
+],
+[
+"paletteDragEnded",
+269,
+102
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "tap",
+"path": [
+[
+379,
+41
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"d",
+[
+{
+"index": 0
+}
+],
+"steps"
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "wobble",
+"path": [
+[
+379,
+41
+],
+[
+382,
+43
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"d",
+[
+{
+"index": 0
+}
+],
+"steps"
+]
+]
+},
+{
+"source": "piece",
+"name": "steps",
+"gesture": "drag",
+"path": [
+[
+379,
+41
+],
+[
+382,
+43
+],
+[
+409,
+61
+],
+[
+499,
+131
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "steps"
+}
+},
+379.00000000000006,
+41,
+75.66666143470367,
+29.666662626796462
+],
+[
+"paletteDragMoved",
+409.00000000000006,
+61.00000000000001
+],
+[
+"paletteDragMoved",
+499,
+131
+],
+[
+"paletteDragEnded",
+499,
+131
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "tap",
+"path": [
+[
+365,
+165
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"e",
+[
+{
+"index": 0
+}
+],
+"cleanup"
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "wobble",
+"path": [
+[
+365,
+165
+],
+[
+368,
+167
+]
+],
+"sent": [
+[
+"runBranchRequested",
+"e",
+[
+{
+"index": 0
+}
+],
+"cleanup"
+]
+]
+},
+{
+"source": "piece",
+"name": "cleanup",
+"gesture": "drag",
+"path": [
+[
+365,
+165
+],
+[
+368,
+167
+],
+[
+395,
+185
+],
+[
+485,
+255
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "branch",
+"color": "#006fc9",
+"instruction": {
+"id": "palette-branch",
+"type": "RunBranch",
+"name": "cleanup"
+}
+},
+365.00000000000006,
+165,
+74.33332902855366,
+28.333329823282185
+],
+[
+"paletteDragMoved",
+395.00000000000006,
+185
+],
+[
+"paletteDragMoved",
+485.00000000000006,
+255
+],
+[
+"paletteDragEnded",
+485.00000000000006,
+255
+]
+]
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "tap",
+"path": [
+[
+382,
+133
+]
+],
+"sent": []
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "wobble",
+"path": [
+[
+382,
+133
+],
+[
+385,
+135
+]
+],
+"sent": []
+},
+{
+"source": "param",
+"name": "code",
+"gesture": "drag",
+"path": [
+[
+382,
+133
+],
+[
+385,
+135
+],
+[
+412,
+153
+],
+[
+502,
+223
+]
+],
+"sent": [
+[
+"paletteDragStarted",
+{
+"kind": "value",
+"value": {
+"kind": "Param",
+"name": "code"
+},
+"forceBoolean": false,
+"color": "#006fc9",
+"originBlockId": "d7"
+},
+382.00000000000006,
+133,
+19.713536236021522,
+13.999998609225022
+],
+[
+"paletteDragMoved",
+412.00000000000006,
+153
+],
+[
+"paletteDragMoved",
+502.00000000000006,
+223
+],
+[
+"paletteDragEnded",
+502.00000000000006,
+223
+]
+]
+}
+]
+}
+]

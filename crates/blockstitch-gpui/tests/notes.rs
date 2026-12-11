@@ -124,7 +124,12 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                 | CanvasEvent::Trash(_)
                 | CanvasEvent::InstructionEdited(_)
                 | CanvasEvent::BreakpointClicked(_)
-                | CanvasEvent::MarkClicked(_) => return,
+                | CanvasEvent::MarkClicked(_)
+                | CanvasEvent::PaletteDragStarted { .. }
+                | CanvasEvent::PaletteDragMoved(_)
+                | CanvasEvent::PaletteDragEnded(_)
+                | CanvasEvent::PaletteDragCanceled
+                | CanvasEvent::RunBranchRequested { .. } => return,
             };
             // The trace names Details' argument `details`.
             if v["kind"] == "detailsRequested" {

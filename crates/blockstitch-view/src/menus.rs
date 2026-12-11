@@ -285,7 +285,13 @@ pub fn target(cx: &Context, board: &Board, x: f64, y: f64) -> Target {
                     top = None;
                 }
                 Kind::Chip { .. } if over => {
-                    let value = node.held.as_deref().cloned().unwrap_or(Value::Null);
+                    // A header parameter holds its drag value but opens a bare menu.
+                    let value = node
+                        .held
+                        .as_deref()
+                        .filter(|_| node.slot.is_some())
+                        .cloned()
+                        .unwrap_or(Value::Null);
                     // An empty boolean slot opens nothing of its own.
                     if str_of(&value, "kind") != "Bool" {
                         top = Some(Target::Value(value));

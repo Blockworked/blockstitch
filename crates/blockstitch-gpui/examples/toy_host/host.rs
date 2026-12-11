@@ -239,7 +239,12 @@ impl Host {
             CanvasEvent::Collection(_)
             | CanvasEvent::KeyCaptureRequested(_)
             | CanvasEvent::BreakpointClicked(_)
-            | CanvasEvent::MarkClicked(_) => Ok(false),
+            | CanvasEvent::MarkClicked(_)
+            | CanvasEvent::PaletteDragStarted { .. }
+            | CanvasEvent::PaletteDragMoved(_)
+            | CanvasEvent::PaletteDragEnded(_)
+            | CanvasEvent::PaletteDragCanceled
+            | CanvasEvent::RunBranchRequested { .. } => Ok(false),
         }
     }
 

@@ -243,7 +243,12 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                     | CanvasEvent::KeyCaptureRequested(_)
                     | CanvasEvent::Trash(_)
                     | CanvasEvent::BreakpointClicked(_)
-                    | CanvasEvent::MarkClicked(_) => return,
+                    | CanvasEvent::MarkClicked(_)
+                    | CanvasEvent::PaletteDragStarted { .. }
+                    | CanvasEvent::PaletteDragMoved(_)
+                    | CanvasEvent::PaletteDragEnded(_)
+                    | CanvasEvent::PaletteDragCanceled
+                    | CanvasEvent::RunBranchRequested { .. } => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })

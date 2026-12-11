@@ -215,6 +215,29 @@ pub struct Hover {
     pub param: Option<usize>,
 }
 
+/// What a custom block header lets the pointer drag out as a palette entry.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HeaderPiece {
+    /// A branch of its call-site preview, by name (a `RunBranch`).
+    Branch(String),
+    /// A parameter chip, holding its `Param` value.
+    Param(Value),
+}
+
+/// A header piece under the pointer, with its header block and box.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeaderSource {
+    pub kind: HeaderPiece,
+    /// The header block's id, strand and path.
+    pub block: String,
+    pub strand: String,
+    pub path: Vec<Step>,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// Whether a node of `kind` (`w` by `h`) takes hover at (`x`, `y`) from the
 /// block under it, as a hover-enabled control does in QML; a plain text field
 /// lets it through.
@@ -358,6 +381,57 @@ impl Board<'_> {
             });
         }
         hit
+    }
+
+    /// The header piece a press at (`x`, `y`) starts a palette drag from:
+    /// a branch piece of its call-site preview or a parameter chip, when
+    /// it is on top there.
+    pub fn header_source(&self, cx: &Context, x: f64, y: f64) -> Option<HeaderSource> {
+        let mut hit: Option<HeaderSource> = None;
+        let mut header: Option<&str> = None;
+        for n in self.nodes {
+            n.walk(0.0, 0.0, &mut |node, nx, ny| {
+                let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+                let at = |kind| HeaderSource {
+                    kind,
+                    block: header.unwrap_or_default().into(),
+                    strand: String::new(),
+                    path: vec![],
+                    x: nx,
+                    y: ny,
+                    w: node.w,
+                    h: node.h,
+                };
+                match &node.kind {
+                    Kind::Block {
+                        id, ty, surface, ..
+                    } => {
+                        header = (ty == "BlockHeader").then_some(id.as_str());
+                        if hit_test(surface, x - nx, y - ny) {
+                            hit = None;
+                        }
+                    }
+                    Kind::PreviewPiece { .. } if over && header.is_some() => {
+                        let mut name = None;
+                        node.walk(0.0, 0.0, &mut |n, _, _| {
+                            if let (None, Kind::Text { text, .. }) = (&name, &n.kind) {
+                                name = Some(text.clone());
+                            }
+                        });
+                        hit = Some(at(HeaderPiece::Branch(name.unwrap_or_default())));
+                    }
+                    Kind::Chip { .. } if over && header.is_some() => {
+                        if let Some(value) = &node.held {
+                            hit = Some(at(HeaderPiece::Param((**value).clone())));
+                        }
+                    }
+                    _ => {}
+                }
+            });
+        }
+        let mut hit = hit?;
+        (hit.strand, hit.path) = paths(cx, self.strands).remove(&hit.block)?;
+        Some(hit)
     }
 
     pub(crate) fn strand(&self, id: &str) -> Option<&StrandRef<'_>> {

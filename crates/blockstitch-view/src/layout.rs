@@ -859,7 +859,10 @@ impl Context<'_> {
                                 force_boolean: str_of(p, "value_type") == "Bool",
                                 ..Default::default()
                             };
-                            self.chip(&param, &opts)?
+                            // The value its palette drag carries.
+                            let mut chip = self.chip(&param, &opts)?;
+                            chip.held = Some(Box::new(param));
+                            chip
                         };
                         kids.push((centred_in(inner, None, 30.0), Anchor::Centre));
                     }

@@ -67,7 +67,19 @@ impl StitchEditor {
             this.on_palette(ev, cx)
         });
         // The canvas's events reach the host from here.
-        let from_canvas = cx.subscribe(&canvas, |_, _, ev: &CanvasEvent, cx| cx.emit(ev.clone()));
+        // A header piece dragged off the canvas runs as a palette drag.
+        let from_canvas = cx.subscribe(&canvas, |this, _, ev: &CanvasEvent, cx| {
+            match ev {
+                CanvasEvent::PaletteDragStarted { spec, at, offset } => {
+                    this.begin_ghost(spec, *at, *offset, false, cx)
+                }
+                CanvasEvent::PaletteDragMoved(at) => this.move_ghost(*at, cx),
+                CanvasEvent::PaletteDragEnded(at) => this.end_ghost(*at, cx),
+                CanvasEvent::PaletteDragCanceled => this.cancel_ghost(cx),
+                _ => {}
+            }
+            cx.emit(ev.clone());
+        });
         canvas.update(cx, |canvas, _| canvas.set_trash_target(palette.downgrade()));
         let track_trash = cx.observe(&canvas, |this, canvas, cx| {
             let trash = canvas.read(cx).trash_state(cx);
@@ -87,48 +99,64 @@ impl StitchEditor {
         match ev {
             PaletteEvent::DragStarted {
                 spec, at, offset, ..
-            } => {
-                let id = blockstitch_core::graph::new_id();
-                let node = self.canvas.update(cx, |c, cx| {
-                    c.palette_begin(spec, *offset, &id, cx)
-                        .then(|| c.palette_ghost().cloned())
-                        .flatten()
-                });
-                if node.is_none() {
-                    self.palette.update(cx, |p, cx| p.cancel_drag(cx));
-                }
-                self.ghost = node.map(|node| Ghost {
-                    node,
-                    offset: *offset,
-                    at: *at,
-                });
-            }
-            PaletteEvent::DragMoved(at) => {
-                if let Some(g) = &mut self.ghost {
-                    g.at = *at;
-                    let p = self.to_canvas(*at, cx);
-                    self.canvas.update(cx, |c, cx| c.palette_move(p, cx));
-                }
-            }
-            PaletteEvent::DragEnded(at) => {
-                if self.ghost.take().is_some() {
-                    let p = self.to_canvas(*at, cx);
-                    self.canvas.update(cx, |c, cx| c.palette_end(p, cx));
-                }
-            }
+            } => return self.begin_ghost(spec, *at, *offset, true, cx),
+            PaletteEvent::DragMoved(at) => return self.move_ghost(*at, cx),
+            PaletteEvent::DragEnded(at) => return self.end_ghost(*at, cx),
             PaletteEvent::Activated(spec) => {
                 let id = blockstitch_core::graph::new_id();
                 self.canvas
                     .update(cx, |c, cx| c.palette_activate(spec, &id, cx));
             }
-            PaletteEvent::DragCanceled => {
-                if self.ghost.take().is_some() {
-                    self.canvas.update(cx, |c, cx| c.palette_cancel(cx));
-                }
-            }
+            PaletteEvent::DragCanceled => return self.cancel_ghost(cx),
             _ => return,
         }
         cx.notify();
+    }
+
+    /// A palette drag picked up at window point `at`, `offset` into its entry.
+    fn begin_ghost(
+        &mut self,
+        spec: &serde_json::Value,
+        at: (f64, f64),
+        offset: (f64, f64),
+        from_palette: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let id = blockstitch_core::graph::new_id();
+        let node = self.canvas.update(cx, |c, cx| {
+            c.palette_begin(spec, offset, &id, cx)
+                .then(|| c.palette_ghost().cloned())
+                .flatten()
+        });
+        if node.is_none() && from_palette {
+            self.palette.update(cx, |p, cx| p.cancel_drag(cx));
+        }
+        self.ghost = node.map(|node| Ghost { node, offset, at });
+        cx.notify();
+    }
+
+    fn move_ghost(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
+        if let Some(g) = &mut self.ghost {
+            g.at = at;
+            let p = self.to_canvas(at, cx);
+            self.canvas.update(cx, |c, cx| c.palette_move(p, cx));
+            cx.notify();
+        }
+    }
+
+    fn end_ghost(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
+        if self.ghost.take().is_some() {
+            let p = self.to_canvas(at, cx);
+            self.canvas.update(cx, |c, cx| c.palette_end(p, cx));
+            cx.notify();
+        }
+    }
+
+    fn cancel_ghost(&mut self, cx: &mut Context<Self>) {
+        if self.ghost.take().is_some() {
+            self.canvas.update(cx, |c, cx| c.palette_cancel(cx));
+            cx.notify();
+        }
     }
 
     fn to_canvas(&self, (x, y): (f64, f64), cx: &App) -> (f64, f64) {
