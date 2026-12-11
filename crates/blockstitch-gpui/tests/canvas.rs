@@ -248,7 +248,8 @@ fn replay(trace: &str, cx: &mut TestAppContext) {
                     | CanvasEvent::PaletteDragMoved(_)
                     | CanvasEvent::PaletteDragEnded(_)
                     | CanvasEvent::PaletteDragCanceled
-                    | CanvasEvent::RunBranchRequested { .. } => return,
+                    | CanvasEvent::RunBranchRequested { .. }
+                    | CanvasEvent::PieceActionRequested { .. } => return,
                 };
                 s.borrow_mut().push(norm(&v.unwrap()));
             })
@@ -1246,7 +1247,7 @@ fn custom_statement_settings_replay_qt_conflict_and_apply(cx: &mut TestAppContex
         let block = view.read(app).layout().block(&trace.instruction).unwrap();
         let mut button = None;
         block.walk(40.0, 40.0, &mut |node, x, y| {
-            if matches!(&node.kind, Kind::Button { screen: Some(id) } if id == "options") {
+            if matches!(&node.kind, Kind::Button { screen: Some(id), .. } if id == "options") {
                 button = Some(point(
                     px((x + node.w / 2.0) as f32),
                     px((y + node.h / 2.0) as f32),
@@ -1471,7 +1472,7 @@ fn settings_replays_qt_nested_leaf_edit_on_apply(cx: &mut TestAppContext) {
         let node = view.read(app).layout().block(&trace.instruction).unwrap();
         let mut button = None;
         node.walk(40.0, 40.0, &mut |node, x, y| {
-            if matches!(&node.kind, Kind::Button { screen: Some(id) } if id == "options") {
+            if matches!(&node.kind, Kind::Button { screen: Some(id), .. } if id == "options") {
                 button = Some(point(
                     px((x + node.w / 2.0) as f32),
                     px((y + node.h / 2.0) as f32),

@@ -129,7 +129,8 @@ fn every_note_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                 | CanvasEvent::PaletteDragMoved(_)
                 | CanvasEvent::PaletteDragEnded(_)
                 | CanvasEvent::PaletteDragCanceled
-                | CanvasEvent::RunBranchRequested { .. } => return,
+                | CanvasEvent::RunBranchRequested { .. }
+                | CanvasEvent::PieceActionRequested { .. } => return,
             };
             // The trace names Details' argument `details`.
             if v["kind"] == "detailsRequested" {

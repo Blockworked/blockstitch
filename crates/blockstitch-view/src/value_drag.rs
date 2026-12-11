@@ -390,6 +390,11 @@ pub enum RowControl {
         location: Location,
         button: String,
     },
+    /// A button piece without a screen (`pieceActionRequested`).
+    Action {
+        at: InstructionAt,
+        action: String,
+    },
     Components {
         at: InstructionAt,
         options: Vec<crate::rows::Component>,
@@ -427,7 +432,7 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
                 | Kind::TextField { .. }
                 | Kind::EnumLeaf { .. }
                 | Kind::Keycap
-                | Kind::Button { screen: Some(_) }
+                | Kind::Button { .. }
                 | Kind::ReporterSettings { .. }
                 | Kind::AddComponent(_)
                 | Kind::RemoveComponent(_)
@@ -516,10 +521,18 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         ),
         Kind::Button {
             screen: Some(button),
+            ..
         } => (
             RowControl::Screen {
                 at: instruction_at()?,
                 button: button.clone(),
+            },
+            vec![],
+        ),
+        Kind::Button { action, .. } => (
+            RowControl::Action {
+                at: instruction_at()?,
+                action: action.clone().unwrap_or_default(),
             },
             vec![],
         ),

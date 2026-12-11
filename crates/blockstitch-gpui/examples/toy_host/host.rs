@@ -244,7 +244,8 @@ impl Host {
             | CanvasEvent::PaletteDragMoved(_)
             | CanvasEvent::PaletteDragEnded(_)
             | CanvasEvent::PaletteDragCanceled
-            | CanvasEvent::RunBranchRequested { .. } => Ok(false),
+            | CanvasEvent::RunBranchRequested { .. }
+            | CanvasEvent::PieceActionRequested { .. } => Ok(false),
         }
     }
 

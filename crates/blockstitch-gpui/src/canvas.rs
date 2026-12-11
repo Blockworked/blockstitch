@@ -140,6 +140,11 @@ pub enum CanvasEvent {
     PaletteDragMoved((f64, f64)),
     PaletteDragEnded((f64, f64)),
     PaletteDragCanceled,
+    /// A click on a button piece without a screen (`pieceActionRequested`).
+    PieceActionRequested {
+        action: String,
+        at: value_drag::InstructionAt,
+    },
     /// A click on a header's branch piece (`runBranchRequested`).
     RunBranchRequested {
         strand: String,
@@ -195,6 +200,15 @@ struct PanPress {
     start: (f64, f64),
     content: (f64, f64),
     moving: bool,
+    /// An action button under the press, clicked unless the pan steals it.
+    click: Option<ButtonClick>,
+}
+
+struct ButtonClick {
+    action: String,
+    at: value_drag::InstructionAt,
+    /// The button's box, world pixels.
+    rect: (f64, f64, f64, f64),
 }
 
 struct PaletteLanding {
@@ -725,6 +739,27 @@ impl StitchCanvas {
             }
             _ => false,
         }
+    }
+
+    /// The action button (no screen) under `at`, view pixels.
+    fn action_button(&self, at: (f64, f64)) -> Option<ButtonClick> {
+        let refs = self.refs();
+        let nodes = self.board_nodes();
+        let board = Board {
+            strands: &refs,
+            nodes: &nodes,
+            origin: (WORLD_PAD, WORLD_PAD),
+        };
+        let (x, y) = self.world(at);
+        let hit = value_drag::pick_row_control(&self.layout(), &board, x, y)?;
+        let value_drag::RowControl::Action { at, action } = hit.target else {
+            return None;
+        };
+        Some(ButtonClick {
+            action,
+            at,
+            rect: (hit.x, hit.y, hit.width, hit.bottom - hit.y),
+        })
     }
 
     /// The palette spec a header piece drags out (`BranchHeaderPreview`'s
@@ -1634,6 +1669,10 @@ impl StitchCanvas {
             );
             return true;
         }
+        // An action button clicks on release, unless the canvas pans first.
+        if let RowControl::Action { .. } = choice.target {
+            return false;
+        }
         self.commit(cx);
         if let RowControl::Screen {
             at: address,
@@ -1706,7 +1745,8 @@ impl StitchCanvas {
                         | RowControl::TextField { .. }
                         | RowControl::KeyCapture(_)
                         | RowControl::Screen { .. }
-                        | RowControl::ReporterScreen { .. } => {
+                        | RowControl::ReporterScreen { .. }
+                        | RowControl::Action { .. } => {
                             return;
                         }
                         RowControl::Value(location) => CanvasEvent::Value(ValueEdit::ValueEdited {
@@ -2162,6 +2202,7 @@ impl StitchCanvas {
                         start: at,
                         content: (self.view.content_x, self.view.content_y),
                         moving: false,
+                        click: self.action_button(at),
                     });
                 }
             }
@@ -2309,8 +2350,22 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } => {
-                if self.pan_press.take().is_some_and(|pan| pan.moving) {
-                    cx.notify();
+                match self.pan_press.take() {
+                    Some(pan) if pan.moving => cx.notify(),
+                    // MouseArea's clicked: released over the button.
+                    Some(PanPress {
+                        click: Some(click), ..
+                    }) => {
+                        let (x, y) = self.world(at);
+                        let (l, t, w, h) = click.rect;
+                        if x >= l && y >= t && x < l + w && y < t + h {
+                            cx.emit(CanvasEvent::PieceActionRequested {
+                                action: click.action,
+                                at: click.at,
+                            });
+                        }
+                    }
+                    _ => {}
                 }
                 self.held = None;
                 if let Some(mut d) = self.drag.take() {

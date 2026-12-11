@@ -147,7 +147,8 @@ fn main() -> anyhow::Result<()> {
                         | CanvasEvent::PaletteDragMoved(_)
                         | CanvasEvent::PaletteDragEnded(_)
                         | CanvasEvent::PaletteDragCanceled
-                        | CanvasEvent::RunBranchRequested { .. } => return,
+                        | CanvasEvent::RunBranchRequested { .. }
+            | CanvasEvent::PieceActionRequested { .. } => return,
                         CanvasEvent::Trash(edit) => {
                             println!("PARITY-TRASH {}", serde_json::to_string(edit).unwrap());
                             return;

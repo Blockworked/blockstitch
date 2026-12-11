@@ -90,9 +90,10 @@ pub enum Kind {
         index: Option<PieceIndex>,
         focused: bool,
     },
-    /// A row's button piece.
+    /// A row's button piece: opens `screen`, else sends `action`.
     Button {
         screen: Option<String>,
+        action: Option<String>,
     },
     ReporterSettings {
         screen: String,
@@ -1350,7 +1351,7 @@ impl Context<'_> {
                 icon,
                 image,
                 screen,
-                ..
+                action,
             } => {
                 if image
                     .as_ref()
@@ -1373,6 +1374,7 @@ impl Context<'_> {
                 Ok(Node::new(
                     Kind::Button {
                         screen: screen.clone(),
+                        action: action.clone(),
                     },
                     w,
                     h,

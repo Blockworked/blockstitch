@@ -1,0 +1,372 @@
+[
+{
+"zoom": 1,
+"origin": [
+450,
+350
+],
+"gestures": [
+{
+"name": "blockScreenButton_pick",
+"gesture": "tap",
+"path": [
+[
+322,
+125
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"pick",
+"a",
+[
+{
+"index": 0
+}
+],
+{
+"id": "tap",
+"type": "Tap",
+"button": "Right",
+"target": ""
+}
+]
+],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "inside",
+"path": [
+[
+322,
+125
+],
+[
+325,
+127
+],
+[
+328,
+128
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"pick",
+"a",
+[
+{
+"index": 0
+}
+],
+{
+"id": "tap",
+"type": "Tap",
+"button": "Right",
+"target": ""
+}
+]
+],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "off",
+"path": [
+[
+322,
+125
+],
+[
+352,
+145
+],
+[
+442,
+215
+]
+],
+"sent": [],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "back",
+"path": [
+[
+322,
+125
+],
+[
+382,
+165
+],
+[
+323,
+125
+]
+],
+"sent": [],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_info",
+"gesture": "tap",
+"path": [
+[
+211,
+175
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"info",
+"a",
+[
+{
+"index": 1
+}
+],
+{
+"id": "note",
+"type": "Note",
+"note": "hello there"
+}
+]
+],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_info",
+"gesture": "inside",
+"path": [
+[
+211,
+175
+],
+[
+214,
+177
+],
+[
+217,
+178
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"info",
+"a",
+[
+{
+"index": 1
+}
+],
+{
+"id": "note",
+"type": "Note",
+"note": "hello there"
+}
+]
+],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_info",
+"gesture": "off",
+"path": [
+[
+211,
+175
+],
+[
+241,
+195
+],
+[
+331,
+265
+]
+],
+"sent": [],
+"origin": [
+450,
+350
+]
+},
+{
+"name": "blockScreenButton_info",
+"gesture": "back",
+"path": [
+[
+211,
+175
+],
+[
+271,
+215
+],
+[
+212,
+175
+]
+],
+"sent": [],
+"origin": [
+450,
+350
+]
+}
+]
+},
+{
+"zoom": 0.6,
+"origin": [
+119.99999999999997,
+159.99999999999997
+],
+"gestures": [
+{
+"name": "blockScreenButton_pick",
+"gesture": "tap",
+"path": [
+[
+43,
+25
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"pick",
+"a",
+[
+{
+"index": 0
+}
+],
+{
+"id": "tap",
+"type": "Tap",
+"button": "Right",
+"target": ""
+}
+]
+],
+"origin": [
+119.99999999999997,
+159.99999999999997
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "inside",
+"path": [
+[
+43,
+25
+],
+[
+46,
+27
+],
+[
+49,
+28
+]
+],
+"sent": [
+[
+"pieceActionRequested",
+"pick",
+"a",
+[
+{
+"index": 0
+}
+],
+{
+"id": "tap",
+"type": "Tap",
+"button": "Right",
+"target": ""
+}
+]
+],
+"origin": [
+119.99999999999997,
+159.99999999999997
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "off",
+"path": [
+[
+43,
+25
+],
+[
+73,
+45
+],
+[
+163,
+115
+]
+],
+"sent": [],
+"origin": [
+119.99999999999997,
+159.99999999999997
+]
+},
+{
+"name": "blockScreenButton_pick",
+"gesture": "back",
+"path": [
+[
+43,
+25
+],
+[
+103,
+65
+],
+[
+44,
+25
+]
+],
+"sent": [],
+"origin": [
+120.99999999999997,
+159.99999999999997
+]
+}
+]
+}
+]
