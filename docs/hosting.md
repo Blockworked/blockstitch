@@ -163,7 +163,10 @@ The GPUI controls kit has a few hooks for host dialogs and menus:
 
 - A text field with `password: true` shows bullets and never copies or cuts
   its value (`echoMode: TextInput.Password`). `StitchControl::can_copy`
-  enables a text menu's Copy and Cut.
+  enables a text menu's Copy and Cut, and `edit(EditAction::Delete, cx)`
+  removes the selection for its Delete.
+- `StitchCanvas::reveal_instruction(id, cx)` scrolls a block into view and
+  outlines it (`BlockCanvas.revealInstruction`), for run traces and errors.
 - `StitchMenu::width` defaults to 220 (`MENU_WIDTH`); set it after `new`.
 - `StitchDialog::set_button_enabled(index, enabled, cx)` turns a footer
   button off, so it ignores clicks (Create off until a title is typed).

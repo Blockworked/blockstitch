@@ -644,6 +644,44 @@ impl StitchCanvas {
         }));
     }
 
+    /// Scrolls block `id` into view and outlines it
+    /// (`BlockCanvas.revealInstruction`). False when no block has that id.
+    pub fn reveal_instruction(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        let mut found = None;
+        for s in &self.strands {
+            s.node.walk(0.0, 0.0, &mut |n, x, y| {
+                if found.is_none()
+                    && let Kind::Block { id: block, .. } = &n.kind
+                    && block == id
+                {
+                    found = Some((x, y, n.w, n.h));
+                }
+            });
+        }
+        let Some((x, y, w, h)) = found else {
+            return false;
+        };
+        let k = self.zoom.zoom;
+        let center_x = (x + w.min(self.view.width / k) / 2.0) * k;
+        let center_y = (y + h.min(60.0) / 2.0) * k;
+        let (left, top) = (
+            center_x - self.view.width / 2.0,
+            center_y - self.view.height / 2.0,
+        );
+        self.zoom.glide = None;
+        self.scroll.scroll_to(
+            &mut self.view,
+            left,
+            top,
+            true,
+            0.0,
+            0.0,
+        );
+        self.last_frame = None;
+        self.flash(id, cx);
+        true
+    }
+
     /// Stops a flash early.
     pub fn clear_flash(&mut self, cx: &mut Context<Self>) {
         self._flash = None;

@@ -266,6 +266,8 @@ pub enum EditAction {
     Cut,
     Copy,
     Paste,
+    /// Removes the selection without copying it.
+    Delete,
     SelectAll,
     Undo,
     Redo,
@@ -941,6 +943,12 @@ impl StitchControl {
             EditAction::Paste => {
                 self.paste(cx);
                 return;
+            }
+            EditAction::Delete => {
+                if f.edit.selection().is_empty() {
+                    return;
+                }
+                f.edit.key(Key::Delete, false)
             }
             EditAction::SelectAll => f.edit.key(Key::SelectAll, false),
             EditAction::Undo => f.edit.key(Key::Undo, false),

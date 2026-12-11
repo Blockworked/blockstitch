@@ -1801,6 +1801,54 @@ fn block_menu_rows_take_labels_from_the_clicked_strand(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn reveal_instruction_centers_and_flashes_the_block(cx: &mut TestAppContext) {
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/menu/host.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("MenuTest".into(), trace.row)]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let strand = |id: &str, x: i64, y: i64| {
+            json!({"id": id, "x": x, "y": y, "instructions": [{"id": format!("{id}a"), "type": "MenuTest"}]})
+        };
+        let mut canvas = StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![strand("s1", 20, 20), strand("s2", 1400, 3000)],
+                ..Default::default()
+            },
+            (900.0, 600.0),
+            (0.0, 0.0),
+            cx,
+        );
+        canvas.set_duration_scale(0.0);
+        canvas
+    });
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    cx.run_until_parked();
+    let revealed = view.update(cx, |c, cx| {
+        let missing = c.reveal_instruction("gone", cx);
+        (missing, c.reveal_instruction("s2a", cx))
+    });
+    assert_eq!(revealed, (false, true));
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let canvas = view.read(app);
+        assert_eq!(canvas.run_state().flash.as_deref(), Some("s2a"));
+        let picked = canvas.pick_block((450.0, 300.0)).expect("a block at the view's center");
+        assert_eq!(picked.strand, "s2");
+    });
+}
+
+#[gpui::test]
 fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestAppContext) {
     use blockstitch_view::drag::{Edit, apply};
     use blockstitch_view::scene::Item;

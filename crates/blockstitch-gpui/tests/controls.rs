@@ -223,6 +223,26 @@ fn password_field_masks_and_keeps_the_value_off_the_clipboard(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn text_menu_delete_removes_only_a_selection(cx: &mut TestAppContext) {
+    use blockstitch_gpui::controls::EditAction;
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "field", "props": {"text": ""}}),
+    );
+    cx.simulate_input("hello");
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("kept".into()));
+    view.update(cx, |v, cx| v.edit(EditAction::Delete, cx));
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "hello");
+    cx.simulate_keystrokes("shift-left shift-left");
+    view.update(cx, |v, cx| v.edit(EditAction::Delete, cx));
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "hel");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+        Some("kept")
+    );
+}
+
+#[gpui::test]
 fn menu_takes_a_host_width(cx: &mut TestAppContext) {
     use blockstitch_gpui::popups::{MenuEvent, StitchMenu};
     use blockstitch_view::popups::{MENU_WIDTH, MenuItem};
