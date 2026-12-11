@@ -264,13 +264,26 @@ impl Painter<'_> {
 
     /// The modal dim and the dialog's panel: returns the content's box.
     pub fn paint_dialog_back(&self, d: &Dialog, ww: f64, wh: f64, out: &mut Vec<Item>) -> Rect {
+        self.paint_dialog_back_inset(d, ww, wh, (0.0, 0.0), out)
+    }
+
+    /// The same with the dim kept `inset.0` inside the window and rounded
+    /// by `inset.1`, clear of a frame's shadow margin (Blockwork's AppDialog).
+    pub fn paint_dialog_back_inset(
+        &self,
+        d: &Dialog,
+        ww: f64,
+        wh: f64,
+        (margin, radius): (f64, f64),
+        out: &mut Vec<Item>,
+    ) -> Rect {
         out.push(Item::Rect {
-            x: 0.0,
-            y: 0.0,
-            w: ww,
-            h: wh,
+            x: margin,
+            y: margin,
+            w: (ww - 2.0 * margin).max(0.0),
+            h: (wh - 2.0 * margin).max(0.0),
             color: "#a3101113".into(),
-            radius: 0.0,
+            radius,
             border: None,
             border_width: 0.0,
             opacity: 1.0,

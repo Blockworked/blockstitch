@@ -215,3 +215,34 @@ fn every_popup_paints_like_qml() {
     }
     assert!(report.is_empty(), "{}", report.join("\n"));
 }
+
+#[test]
+fn a_dialog_dim_can_stop_at_the_shadow_margin() {
+    let measure = Measure(Table::new(&[]));
+    let icons = Icons::default();
+    let fonts = [];
+    let p = Painter {
+        dark: true,
+        registry: None,
+        measure: &measure,
+        fonts: &fonts,
+        icons: &icons,
+    };
+    let d = Dialog {
+        width: 380.0,
+        ..Dialog::default()
+    };
+    let (mut plain, mut inset) = (vec![], vec![]);
+    let a = p.paint_dialog_back(&d, 900.0, 600.0, &mut plain);
+    let b = p.paint_dialog_back_inset(&d, 900.0, 600.0, (18.0, 10.0), &mut inset);
+    assert_eq!(a, b, "the box stays centred in the whole window");
+    let dim = |items: &[Item]| match &items[0] {
+        Item::Rect {
+            x, y, w, h, radius, ..
+        } => (*x, *y, *w, *h, *radius),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(dim(&plain), (0.0, 0.0, 900.0, 600.0, 0.0));
+    assert_eq!(dim(&inset), (18.0, 18.0, 864.0, 564.0, 10.0));
+    assert_eq!(plain[1..], inset[1..]);
+}

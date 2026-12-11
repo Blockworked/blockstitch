@@ -285,10 +285,15 @@ pub struct StitchDialog {
     kit: Rc<Kit>,
     pub spec: Dialog,
     content: AnyView,
-    buttons: Vec<Entity<StitchControl>>,
-    close: Option<Entity<StitchControl>>,
+    buttons: Vec<(Entity<StitchControl>, Subscription)>,
+    close: Option<(Entity<StitchControl>, Subscription)>,
     focus: FocusHandle,
-    _subscriptions: Vec<Subscription>,
+    /// What takes the keyboard once the dialog first paints (`onOpened`).
+    open_focus: Option<FocusHandle>,
+    /// How far the dim stays inside the window, and its corner radius: a
+    /// frame's shadow margin and corners (Blockwork's AppDialog).
+    pub dim_margin: f64,
+    pub dim_radius: f64,
 }
 
 impl EventEmitter<DialogEvent> for StitchDialog {}
@@ -307,34 +312,30 @@ impl StitchDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        use blockstitch_view::controls::Control;
         use blockstitch_view::paint::Painter;
-        let mut subs = vec![];
-        let mut button = |b, window: &mut Window, cx: &mut Context<Self>, ev: DialogEvent| {
-            let k = kit.clone();
-            let e = cx.new(|cx| StitchControl::new(Control::Button(b), k, window, cx));
-            subs.push(cx.subscribe(&e, move |_, _, c: &ControlEvent, cx| {
-                if *c == ControlEvent::Clicked {
-                    cx.emit(ev.clone());
-                }
-            }));
-            e
-        };
         let buttons = spec
             .buttons
             .iter()
             .enumerate()
             .map(|(i, (t, primary))| {
-                button(
+                Self::button(
+                    &kit,
                     Painter::dialog_button(t, *primary),
+                    DialogEvent::Button(i),
                     window,
                     cx,
-                    DialogEvent::Button(i),
                 )
             })
             .collect();
-        let close = (spec.show_close && !spec.title.is_empty())
-            .then(|| button(Painter::dialog_close(), window, cx, DialogEvent::Rejected));
+        let close = (spec.show_close && !spec.title.is_empty()).then(|| {
+            Self::button(
+                &kit,
+                Painter::dialog_close(),
+                DialogEvent::Rejected,
+                window,
+                cx,
+            )
+        });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         StitchDialog {
@@ -344,8 +345,70 @@ impl StitchDialog {
             buttons,
             close,
             focus,
-            _subscriptions: subs,
+            open_focus: None,
+            dim_margin: 0.0,
+            dim_radius: 0.0,
         }
+    }
+
+    fn button(
+        kit: &Rc<Kit>,
+        b: blockstitch_view::controls::Button,
+        ev: DialogEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<StitchControl>, Subscription) {
+        use blockstitch_view::controls::Control;
+        let k = kit.clone();
+        let e = cx.new(|cx| StitchControl::new(Control::Button(b), k, window, cx));
+        let sub = cx.subscribe(&e, move |_, _, c: &ControlEvent, cx| {
+            if *c == ControlEvent::Clicked {
+                cx.emit(ev.clone());
+            }
+        });
+        (e, sub)
+    }
+
+    /// Enables or disables footer button `index`, as binding a standard
+    /// button's `enabled` does (OK off until a title is typed).
+    pub fn set_button_enabled(&mut self, index: usize, enabled: bool, cx: &mut Context<Self>) {
+        use blockstitch_view::controls::Control;
+        let Some((button, _)) = self.buttons.get(index) else {
+            return;
+        };
+        button.update(cx, |c, cx| {
+            if let Control::Button(b) = &mut c.control
+                && b.enabled != enabled
+            {
+                b.enabled = enabled;
+                cx.notify();
+            }
+        });
+    }
+
+    /// Shows or hides the close button (`showClose: !busy`).
+    pub fn set_show_close(&mut self, show: bool, window: &mut Window, cx: &mut Context<Self>) {
+        use blockstitch_view::paint::Painter;
+        self.spec.show_close = show;
+        let wanted = show && !self.spec.title.is_empty();
+        if wanted && self.close.is_none() {
+            self.close = Some(Self::button(
+                &self.kit,
+                Painter::dialog_close(),
+                DialogEvent::Rejected,
+                window,
+                cx,
+            ));
+        } else if !wanted {
+            self.close = None;
+        }
+        cx.notify();
+    }
+
+    /// Gives `handle` the keyboard once the dialog opens, as a dialog's
+    /// `onOpened: field.forceActiveFocus()` does.
+    pub fn focus_on_open(&mut self, handle: FocusHandle) {
+        self.open_focus = Some(handle);
     }
 }
 
@@ -364,7 +427,16 @@ impl Render for StitchDialog {
         let (ww, wh) = (f64::from(vp.width), f64::from(vp.height));
         let painter = self.kit.painter();
         let mut back = vec![];
-        let content = painter.paint_dialog_back(&self.spec, ww, wh, &mut back);
+        let content = painter.paint_dialog_back_inset(
+            &self.spec,
+            ww,
+            wh,
+            (self.dim_margin, self.dim_radius),
+            &mut back,
+        );
+        if let Some(handle) = self.open_focus.take() {
+            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        }
         let mut title = vec![];
         painter.paint_dialog_title(&self.spec, ww, wh, &mut title);
         let panel = painter.dialog_box(&self.spec, ww, wh);
@@ -406,7 +478,7 @@ impl Render for StitchDialog {
                         self.buttons
                             .iter()
                             .zip(boxes)
-                            .map(|(b, r)| place(r).child(b.clone())),
+                            .map(|((b, _), r)| place(r).child(b.clone())),
                     )
                     .child(
                         place((0.0, 0.0, ww, wh)).child(
@@ -421,7 +493,8 @@ impl Render for StitchDialog {
                     )
                     .children(
                         self.close
-                            .clone()
+                            .as_ref()
+                            .map(|(c, _)| c.clone())
                             .zip(close)
                             .map(|(c, r)| place(r).child(c)),
                     ),

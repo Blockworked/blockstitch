@@ -727,7 +727,7 @@ impl StitchControl {
         }
         let w = self.box_size().0;
         match &mut self.control {
-            Control::Button(_) if within => cx.emit(ControlEvent::Clicked),
+            Control::Button(b) if within && b.enabled => cx.emit(ControlEvent::Clicked),
             Control::Check(c) if within => {
                 c.checked = !c.checked;
                 cx.emit(ControlEvent::Toggled(c.checked));
