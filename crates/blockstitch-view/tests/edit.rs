@@ -116,3 +116,33 @@ fn edits_like_qt() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+#[test]
+fn password_reads_words_off_the_mask_and_never_copies() {
+    let mut e = LineEdit::new("ab cd.ef");
+    e.password = true;
+    // Bullets hold no spaces or separators: one word, end to end.
+    e.key(Key::Home, false);
+    e.key(Key::WordRight, false);
+    assert_eq!(e.cursor(), 8);
+    e.key(Key::WordLeft, true);
+    assert_eq!(e.selection(), 0..8);
+    assert_eq!(e.copy(), None);
+    assert_eq!(e.cut(), None);
+    assert_eq!(e.text(), "ab cd.ef", "a password cut takes nothing");
+    // One step per UTF-16 unit, as Qt's mask has one bullet per unit.
+    let mut e = LineEdit::new("a\u{1F600}");
+    e.password = true;
+    e.key(Key::Left, false);
+    assert_eq!(e.cursor(), 2);
+    e.select_word_at(0);
+    assert_eq!(e.selection(), 0..3);
+    e.key(Key::Backspace, false);
+    assert_eq!(e.text(), "");
+    e.key(Key::Undo, false);
+    assert_eq!(
+        e.text(),
+        "a\u{1F600}",
+        "undo still works, as TextInput's does"
+    );
+}

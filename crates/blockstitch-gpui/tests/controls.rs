@@ -187,3 +187,37 @@ fn menu_skips_disabled_rows(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down down enter");
     assert_eq!(*seen.borrow(), [MenuEvent::Triggered(2), MenuEvent::Closed]);
 }
+
+#[gpui::test]
+fn password_field_masks_and_keeps_the_value_off_the_clipboard(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "field", "props": {"text": "", "password": true}}),
+    );
+    cx.simulate_input("s3cret");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "s3cret");
+    cx.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            let mut actual = None;
+            let shown = v.text_for_range(0..6, &mut actual, window, cx).unwrap();
+            assert_eq!(shown, "\u{25cf}".repeat(6), "an input method sees the mask");
+        })
+    });
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into()));
+    cx.simulate_keystrokes("ctrl-a ctrl-c ctrl-x shift-delete ctrl-insert");
+    assert!(!view.read_with(cx, |v, _| v.can_copy()));
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+        Some("before")
+    );
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "s3cret");
+    // Paste and typing still work, and a new text stays masked.
+    cx.simulate_keystrokes("ctrl-v");
+    assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "before");
+    view.update(cx, |v, cx| v.set_text("next", cx));
+    cx.simulate_keystrokes("end ctrl-shift-left ctrl-c");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+        Some("before")
+    );
+}

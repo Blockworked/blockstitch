@@ -36,16 +36,22 @@ pub(crate) struct FieldState {
 }
 
 impl FieldState {
-    /// The text with any preedit spliced in at the cursor.
+    /// The text with any preedit spliced in at the cursor, masked one
+    /// bullet per UTF-16 unit for a password.
     pub(crate) fn display(&self) -> String {
         let text = self.edit.text();
-        match &self.preedit {
+        let text = match &self.preedit {
             Some(p) => {
                 let at = byte_of(&text, self.edit.cursor().min(self.edit.len()));
                 format!("{}{}{}", &text[..at], p.text, &text[at..])
             }
             None => text,
+        };
+        if self.edit.password {
+            let n = text.encode_utf16().count();
+            return std::iter::repeat_n(blockstitch_view::edit::MASK, n).collect();
         }
+        text
     }
     pub(crate) fn preedit_range(&self) -> Option<Range<usize>> {
         let p = self.preedit.as_ref()?;

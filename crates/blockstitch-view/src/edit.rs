@@ -58,7 +58,13 @@ pub struct LineEdit {
     pub read_only: bool,
     /// `maximumLength` in UTF-16 units: typing past it is cut off.
     pub max_length: Option<usize>,
+    /// `echoMode: TextInput.Password`: no copy or cut, and words and
+    /// graphemes are read off the mask, one bullet per UTF-16 unit.
+    pub password: bool,
 }
+
+/// The password mask character (Qt's default `passwordMaskCharacter`).
+pub const MASK: char = '\u{25cf}';
 
 /// QTextEngine's word separators, which Ctrl+arrows stop at.
 fn word_separator(u: u16) -> bool {
@@ -150,8 +156,20 @@ impl LineEdit {
         !self.text.is_empty() && self.sel_end > self.sel_start
     }
 
+    /// The unit the layout sees at `i`: a bullet in password mode.
+    fn unit(&self, i: usize) -> u16 {
+        if self.password {
+            MASK as u16
+        } else {
+            self.text[i]
+        }
+    }
+
     /// Grapheme boundaries in UTF-16 units, both ends included.
     fn boundaries(&self) -> Vec<usize> {
+        if self.password {
+            return (0..=self.text.len()).collect();
+        }
         let s = self.text();
         let mut out = vec![0];
         let mut at = 0;
@@ -176,41 +194,41 @@ impl LineEdit {
     }
     /// QTextLayout::nextCursorPosition with SkipWords.
     pub fn next_word(&self, mut pos: usize) -> usize {
-        let (t, len) = (&self.text, self.text.len());
+        let len = self.text.len();
         if pos >= len {
             return pos;
         }
-        if word_separator(t[pos]) {
+        if word_separator(self.unit(pos)) {
             pos += 1;
-            while pos < len && word_separator(t[pos]) {
+            while pos < len && word_separator(self.unit(pos)) {
                 pos += 1;
             }
         } else {
-            while pos < len && !white_space(t[pos]) && !word_separator(t[pos]) {
+            while pos < len && !white_space(self.unit(pos)) && !word_separator(self.unit(pos)) {
                 pos += 1;
             }
         }
-        while pos < len && white_space(t[pos]) {
+        while pos < len && white_space(self.unit(pos)) {
             pos += 1;
         }
         pos
     }
     /// QTextLayout::previousCursorPosition with SkipWords.
     pub fn previous_word(&self, mut pos: usize) -> usize {
-        let t = &self.text;
-        if pos == 0 || pos > t.len() {
+        if pos == 0 || pos > self.text.len() {
             return pos;
         }
-        while pos > 0 && white_space(t[pos - 1]) {
+        while pos > 0 && white_space(self.unit(pos - 1)) {
             pos -= 1;
         }
-        if pos > 0 && word_separator(t[pos - 1]) {
+        if pos > 0 && word_separator(self.unit(pos - 1)) {
             pos -= 1;
-            while pos > 0 && word_separator(t[pos - 1]) {
+            while pos > 0 && word_separator(self.unit(pos - 1)) {
                 pos -= 1;
             }
         } else {
-            while pos > 0 && !white_space(t[pos - 1]) && !word_separator(t[pos - 1]) {
+            while pos > 0 && !white_space(self.unit(pos - 1)) && !word_separator(self.unit(pos - 1))
+            {
                 pos -= 1;
             }
         }
@@ -292,7 +310,7 @@ impl LineEdit {
         let c = self.previous_word(next);
         self.move_cursor(c, false);
         let mut end = self.next_word(c);
-        while end > cursor && end > 0 && white_space(self.text[end - 1]) {
+        while end > cursor && end > 0 && white_space(self.unit(end - 1)) {
             end -= 1;
         }
         self.move_cursor(end, true);
@@ -562,7 +580,7 @@ impl LineEdit {
 
     /// Ctrl+X: returns what goes on the clipboard, if anything.
     pub fn cut(&mut self) -> Option<String> {
-        if self.read_only {
+        if self.read_only || self.password {
             return None;
         }
         let copied = self.copy();
@@ -572,7 +590,7 @@ impl LineEdit {
 
     /// Ctrl+C.
     pub fn copy(&self) -> Option<String> {
-        self.has_selection().then(|| self.selected_text())
+        (self.has_selection() && !self.password).then(|| self.selected_text())
     }
 
     pub fn key(&mut self, key: Key, shift: bool) {

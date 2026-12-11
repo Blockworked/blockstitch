@@ -226,8 +226,22 @@ pub struct Field {
     pub read_only: bool,
     /// Ctrl+Enter in a TextArea finishes it (`Accepted`) instead of adding a line.
     pub ctrl_enter_accepts: bool,
+    /// `echoMode: TextInput.Password`: shown masked, never copied or cut.
+    pub password: bool,
     #[serde(flatten)]
     pub state: State,
+}
+
+impl Field {
+    /// The text as it shows: masked for a password.
+    pub fn shown_text(&self) -> String {
+        if self.password {
+            let n = self.text.encode_utf16().count();
+            std::iter::repeat_n(crate::edit::MASK, n).collect()
+        } else {
+            self.text.clone()
+        }
+    }
 }
 
 const BUTTON_TEXT: f64 = 13.0;
@@ -332,7 +346,7 @@ impl Painter<'_> {
                 let text = if f.text.is_empty() {
                     0.0
                 } else {
-                    self.measure.input(&f.text, size, NORMAL)
+                    self.measure.input(&f.shown_text(), size, NORMAL)
                 };
                 let held = if f.placeholder_text.is_empty() || !f.text.is_empty() {
                     0.0
@@ -727,11 +741,11 @@ impl Painter<'_> {
         if !f.text.is_empty() {
             let color = f.color.clone().unwrap_or_else(|| self.c("text"));
             let mut t = self.label("", size, (x, y, w, h), color, 1.0);
-            t.text = f.text.clone();
+            t.text = f.shown_text();
             t.family = f.mono.then(|| "monospace".into());
             t.left_padding = left;
             t.baseline = 5.0 + (h - 10.0 - line) / 2.0 + ascent;
-            t.content_width = self.measure.input(&f.text, size, NORMAL);
+            t.content_width = self.measure.input(&t.text, size, NORMAL);
             out.push(Item::Text(t));
         } else if !f.placeholder_text.is_empty() {
             let mut t = self.label(

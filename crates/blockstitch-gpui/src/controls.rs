@@ -358,6 +358,7 @@ impl StitchControl {
                 let mut edit = LineEdit::new(&f.text);
                 edit.max_length = f.max_length;
                 edit.read_only = f.read_only;
+                edit.password = f.password;
                 Some(FieldState {
                     edit,
                     ..FieldState::default()
@@ -418,9 +419,10 @@ impl StitchControl {
     /// Replaces a field's text, as a binding to `text` does, without `Edited`.
     pub fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(f) = &mut self.field {
-            let max = f.edit.max_length;
-            f.edit = LineEdit::new(text);
-            f.edit.max_length = max;
+            let old = std::mem::replace(&mut f.edit, LineEdit::new(text));
+            f.edit.max_length = old.max_length;
+            f.edit.read_only = old.read_only;
+            f.edit.password = old.password;
             if let Control::Field(c) = &mut self.control {
                 c.text = text.into();
             }
@@ -956,6 +958,12 @@ impl StitchControl {
                 !f.edit.selection().is_empty(),
             )
         })
+    }
+
+    /// Whether Copy (and so Cut) has something to take: a selection, and
+    /// not a password (`TextEditingMenu.canCopy`).
+    pub fn can_copy(&self) -> bool {
+        self.field.as_ref().is_some_and(|f| f.edit.copy().is_some())
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) -> bool {
