@@ -153,6 +153,26 @@ Custom statement settings submit `CanvasEvent::InstructionEdited`. Reporter
 settings submit `ValueEdit::ValueReplaced`; replace the value at that location
 in one edit so the reporter keeps its saved value.
 
+`StitchCanvas::set_block_menu_provider` builds a block's host rows each time
+its menu opens, from the clicked instruction, strand ID and path, as a QML
+`blockMenu` item's `when` and `text` functions do. Leave a row out to hide it
+(Run strand only on a strand's top block, `path.len() == 1 && path[0].index
+== 0`) or name it per strand ("Recording Target (current)").
+
+The GPUI controls kit has a few hooks for host dialogs and menus:
+
+- A text field with `password: true` shows bullets and never copies or cuts
+  its value (`echoMode: TextInput.Password`). `StitchControl::can_copy`
+  enables a text menu's Copy and Cut.
+- `StitchMenu::width` defaults to 220 (`MENU_WIDTH`); set it after `new`.
+- `StitchDialog::set_button_enabled(index, enabled, cx)` turns a footer
+  button off, so it ignores clicks (Create off until a title is typed).
+  `set_show_close(show, window, cx)` hides the close button while busy.
+- `StitchDialog::dim_margin` and `dim_radius` keep the dim inside a
+  frame's shadow margin and corners, as Blockwork's AppDialog does.
+- `StitchDialog::focus_on_open(handle)` gives a content field the keyboard
+  once the dialog first paints (`onOpened: field.forceActiveFocus()`).
+
 The palette groups blocks by category. Give it `sections` to order them
 within one: `[{category, title, action, items}]`, where `items` names
 instruction types and ops plus `@variables`, `@lists` or `@dicts`, and

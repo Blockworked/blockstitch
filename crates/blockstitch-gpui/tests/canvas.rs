@@ -1729,6 +1729,78 @@ fn block_menu_replays_qt_host_rows_and_action(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn block_menu_rows_take_labels_from_the_clicked_strand(cx: &mut TestAppContext) {
+    use blockstitch_view::menus::HostItem;
+    use serde_json::json;
+
+    #[derive(Deserialize)]
+    struct Trace {
+        row: Row,
+    }
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../tests/parity/fixtures/menu/host.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([("MenuTest".into(), trace.row)]));
+    // Blockwork's recording target: the current strand says so.
+    let current = Rc::new(RefCell::new("s1".to_string()));
+    let target = current.clone();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let strand = |id: &str, y: i64| {
+            json!({"id": id, "x": 20, "y": y, "instructions": [{"id": format!("{id}a"), "type": "MenuTest"}]})
+        };
+        let mut canvas = StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![strand("s1", 20), strand("s2", 220)],
+                ..Default::default()
+            },
+            (900.0, 600.0),
+            (0.0, 0.0),
+            cx,
+        );
+        canvas.set_block_menu_provider(Some(Box::new(move |_, strand, _| {
+            let text = if *target.borrow() == strand {
+                "Recording Target (current)"
+            } else {
+                "Set Recording Target"
+            };
+            vec![HostItem {
+                id: "recording_target".into(),
+                icon: "target".into(),
+                text: text.into(),
+                ..Default::default()
+            }]
+        })));
+        canvas
+    });
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    let none = Modifiers::none();
+    let first_row = |y: f32, cx: &mut gpui::VisualTestContext| {
+        let at = point(px(30.0), px(y));
+        cx.simulate_mouse_move(at, None, none);
+        cx.simulate_mouse_down(at, MouseButton::Right, none);
+        cx.simulate_mouse_up(at, MouseButton::Right, none);
+        cx.run_until_parked();
+        let text = cx.update(|_, app| {
+            let menu = view.read(app).open_menu().unwrap();
+            menu.read(app).items[0].text.clone()
+        });
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        text
+    };
+    assert_eq!(first_row(37.0, cx), "Recording Target (current)");
+    assert_eq!(first_row(237.0, cx), "Set Recording Target");
+    // The rows are asked for again on each open.
+    *current.borrow_mut() = "s2".into();
+    assert_eq!(first_row(37.0, cx), "Set Recording Target");
+    assert_eq!(first_row(237.0, cx), "Recording Target (current)");
+}
+
+#[gpui::test]
 fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestAppContext) {
     use blockstitch_view::drag::{Edit, apply};
     use blockstitch_view::scene::Item;
