@@ -30,6 +30,8 @@ use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::{Step, StrandRef};
+/// A canvas piece that shows a hover tooltip.
+pub use blockstitch_view::tips::TipTarget as CanvasTip;
 use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
 use gpui::{
     App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
@@ -70,6 +72,9 @@ pub struct Document {
 }
 
 /// Produces the host menu rows for an instruction at the given strand and path.
+/// Canvas tooltip text from the piece and Qt's English text (None: hide).
+pub type TooltipProvider = Rc<dyn Fn(&CanvasTip, Option<&str>) -> Option<String>>;
+
 pub type BlockMenuProvider = Box<dyn Fn(&Value, &str, &[Step]) -> Vec<HostItem>>;
 
 type PaletteFactory = Box<dyn Fn(&Value) -> Option<Value>>;
@@ -386,6 +391,8 @@ pub struct StitchCanvas {
     /// What the menus offer, and which blocks have a comment.
     menu_setup: MenuSetup,
     block_menu_provider: Option<BlockMenuProvider>,
+    tooltip_provider: Option<TooltipProvider>,
+    tip: crate::tooltip::Tip,
     commented: HashSet<String>,
     /// Run and debug marks, and a press on a breakpoint bar or marker.
     run: RunState,
@@ -509,6 +516,8 @@ impl StitchCanvas {
             block_settings_locked: false,
             menu_setup: MenuSetup::default(),
             block_menu_provider: None,
+            tooltip_provider: None,
+            tip: Default::default(),
             commented: HashSet::new(),
             run: RunState::default(),
             mark_press: None,
@@ -628,6 +637,37 @@ impl StitchCanvas {
     /// Passing None restores the static rows from MenuSetup.
     pub fn set_block_menu_provider(&mut self, provider: Option<BlockMenuProvider>) {
         self.block_menu_provider = provider;
+    }
+
+    /// Sets the canvas tooltips' text: called with the piece and Qt's
+    /// English text, it returns the text to show (translated), or None to
+    /// show nothing. Without one the English text shows.
+    pub fn set_tooltip_provider(&mut self, provider: Option<TooltipProvider>) {
+        self.tooltip_provider = provider;
+    }
+
+    /// The canvas tooltip showing now, once its delay has passed.
+    pub fn shown_tooltip(&self) -> Option<&str> {
+        self.tip.shown()
+    }
+
+    /// Points the tooltip at what sits under `at` (view pixels), or hides it.
+    fn hover_tip(&mut self, at: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        let target = at.and_then(|at| {
+            let (x, y) = self.world(at);
+            let nodes: Vec<&Node> = self.strands.iter().map(|s| &s.node).collect();
+            let target = blockstitch_view::tips::tip_at(&nodes, x, y)?;
+            let strand = self.run.strand_mark.as_ref().map(|m| m.text.as_str());
+            let english = target.default_text(strand);
+            let text = match &self.tooltip_provider {
+                Some(provider) => provider(&target, english.as_deref()),
+                None => english,
+            }?;
+            let o = self.window_origin.get();
+            let point = o + point(px(at.0 as f32), px(at.1 as f32));
+            Some((text, point, target.delay()))
+        });
+        self.tip.hover(target, |c: &mut Self| &mut c.tip, cx);
     }
 
     /// The blocks with a comment, whose menu offers "Comment".
@@ -2089,6 +2129,26 @@ impl StitchCanvas {
         if let Pointer::Move { at, .. } = *p {
             self.pointer_at = at;
         }
+        // Tooltips show over an idle canvas and go on any press.
+        let idle = self.text_editor.is_none()
+            && self.settings_dialog.is_none()
+            && self.choice_menu.is_none()
+            && self.menu.is_none()
+            && self.held.is_none()
+            && self.drag.is_none()
+            && self.held_value.is_none()
+            && self.value_drag.is_none()
+            && self.palette.is_none()
+            && self.row_press.is_none()
+            && self.pan_press.is_none()
+            && self.mark_press.is_none()
+            && self.header_press.is_none()
+            && self.comment_drag.is_none()
+            && self.zoom_press.is_none();
+        match *p {
+            Pointer::Move { at, inside: true } if idle => self.hover_tip(Some(at), cx),
+            _ => self.hover_tip(None, cx),
+        }
         // The text editor is modal.
         if self.text_editor.is_some()
             || self.settings_dialog.is_some()
@@ -2972,6 +3032,7 @@ impl StitchCanvas {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        self.tip.clear(cx);
         let (angle, pixel, touchpad) = match ev.delta {
             ScrollDelta::Lines(d) => (
                 (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
@@ -3279,6 +3340,7 @@ impl Render for StitchCanvas {
                     ),
             )
             .children(self.collections.clone())
+            .children(self.tip.element(&self.kit))
             .children(menu)
             .children(
                 self.text_editor

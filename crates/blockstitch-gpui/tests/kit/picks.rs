@@ -13,7 +13,7 @@ use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{OpPick, Registry, Row};
 use blockstitch_view::value_drag::Location;
-use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -32,14 +32,13 @@ struct SceneAt {
     measures: Vec<Measured>,
 }
 
-#[gpui::test]
-fn picker_slots_and_buttons_ask_the_host(cx: &mut TestAppContext) {
+/// The basic document with picker slots: Say's text picks a window; Join
+/// picks an app for its first arg and a region for the whole operator.
+fn pickers(cx: &mut TestAppContext) -> (Entity<StitchCanvas>, &mut VisualTestContext) {
     let mut geo: Geometry = serde_json::from_str(
         &std::fs::read_to_string(format!("{ROOT}/geometry/basic.json")).unwrap(),
     )
     .unwrap();
-    // Say's text slot picks a window; Join picks an app for its first arg
-    // and a region for the whole operator.
     geo.document["rows"]["Say"]["head"][1]["pick"] =
         json!({"icon": "crosshair", "action": "pickWindow", "tip": "Pick a window"});
     let rows: HashMap<String, Row> = serde_json::from_value(geo.document["rows"].clone()).unwrap();
@@ -79,14 +78,21 @@ fn picker_slots_and_buttons_ask_the_host(cx: &mut TestAppContext) {
         )
     });
     cx.simulate_resize(size(px(900.0), px(560.0)));
-    let frame = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
-    };
     frame(cx);
+    (view, cx)
+}
+
+fn frame(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn picker_slots_and_buttons_ask_the_host(cx: &mut TestAppContext) {
+    let (view, cx) = pickers(cx);
     let seen: Rc<RefCell<Vec<PickRequest>>> = Rc::default();
     let s = seen.clone();
     cx.update(|_, cx| {
@@ -143,4 +149,78 @@ fn picker_slots_and_buttons_ask_the_host(cx: &mut TestAppContext) {
     assert_eq!(op.kind, "Op");
     assert_eq!(op.value["op"], "Join");
     assert_eq!(op.location.path(), &[] as &[usize]);
+}
+
+#[gpui::test]
+fn canvas_tooltips_wait_their_delay_and_take_host_text(cx: &mut TestAppContext) {
+    use blockstitch_gpui::canvas::CanvasTip;
+    use std::time::Duration;
+    let (view, cx) = pickers(cx);
+    let hover = |cx: &mut VisualTestContext, (x, y): (f64, f64)| {
+        cx.simulate_mouse_move(point(px(x as f32), px(y as f32)), None, Modifiers::none());
+        cx.run_until_parked();
+    };
+    let wait = |cx: &mut VisualTestContext, ms: u64| {
+        cx.executor().advance_clock(Duration::from_millis(ms));
+        cx.run_until_parked();
+    };
+    let shown = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| v.shown_tooltip().map(str::to_string))
+    };
+    let centre = |(x, y, w, h): (f64, f64, f64, f64)| (x + w / 2.0, y + h / 2.0);
+    let pick = view
+        .read_with(cx, |v, _| v.node_rect(|k| matches!(k, Kind::Pick { .. })))
+        .unwrap();
+
+    // The registry's tip, after Qt's 500 ms.
+    hover(cx, centre(pick));
+    wait(cx, 450);
+    assert_eq!(shown(cx), None, "not before its delay");
+    wait(cx, 60);
+    assert_eq!(shown(cx).as_deref(), Some("Pick a window"));
+    // A press hides it; moving off to empty canvas keeps it hidden.
+    cx.simulate_mouse_down(
+        point(px(5.0), px(5.0)),
+        gpui::MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_up(
+        point(px(5.0), px(5.0)),
+        gpui::MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    assert_eq!(shown(cx), None);
+    hover(cx, (5.0, 5.0));
+    wait(cx, 600);
+    assert_eq!(shown(cx), None, "nothing under the pointer");
+
+    // A breakpoint's bar, after 300 ms, in the host's words.
+    view.update(cx, |v, cx| {
+        v.set_tooltip_provider(Some(Rc::new(
+            |tip: &CanvasTip, english: Option<&str>| match tip {
+                CanvasTip::Breakpoint { block } => Some(format!("{block}: {}", english?)),
+                CanvasTip::Pick { .. } => None,
+                _ => english.map(str::to_string),
+            },
+        )));
+        v.set_breakpoints(["say".to_string()].into(), cx);
+    });
+    frame(cx);
+    let block = view
+        .read_with(cx, |v, _| {
+            v.node_rect(|k| matches!(k, Kind::Block { id, .. } if id == "say"))
+        })
+        .unwrap();
+    let (bx, by, bw, bh) = blockstitch_view::marks::breakpoint_bar(block.3);
+    hover(cx, centre((block.0 + bx, block.1 + by, bw, bh)));
+    wait(cx, 310);
+    assert_eq!(
+        shown(cx).as_deref(),
+        Some("say: Breakpoint: runs pause here. Click to remove.")
+    );
+    // The host can hide one: the pick slot shows nothing now.
+    hover(cx, centre(pick));
+    wait(cx, 600);
+    assert_eq!(shown(cx), None);
 }

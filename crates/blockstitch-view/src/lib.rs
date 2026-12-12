@@ -30,5 +30,6 @@ pub mod scene;
 pub mod scroll;
 pub mod silhouette;
 pub mod snap;
+pub mod tips;
 pub mod tokens;
 pub mod value_drag;
