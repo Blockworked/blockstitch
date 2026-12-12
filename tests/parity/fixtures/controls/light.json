@@ -434,7 +434,7 @@
 "h": 17,
 "text": "Disabled",
 "color": "#202631",
-"opacity": 1,
+"opacity": 0.5,
 "family": "Sans Serif",
 "size": 13,
 "weight": 400,

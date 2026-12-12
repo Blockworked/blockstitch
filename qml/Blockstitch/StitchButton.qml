@@ -26,6 +26,9 @@ Button {
     HoverHandler { cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
 
     contentItem: Item {
+        // The label fades with the box, so a disabled button reads as off.
+        opacity: control.enabled ? 1 : 0.5
+        Behavior on opacity { enabled: Motion.enabled; NumberAnimation { duration: Motion.normal } }
         Row {
             id: contentRow
             readonly property bool hasGlyph: control.iconName.length > 0 && control.iconSource.toString().length === 0

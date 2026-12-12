@@ -283,6 +283,8 @@ const SWITCH_TEXT: f64 = 14.0;
 const FIELD_TEXT: f64 = 13.0;
 /// The Basic style's padding where a Stitch control keeps it.
 const BASIC_PADDING: f64 = 6.0;
+/// A disabled button's icon and label (`StitchButton`'s contentItem).
+pub const DISABLED_LABEL: f64 = 0.5;
 
 impl Painter<'_> {
     pub(crate) fn label(
@@ -476,6 +478,8 @@ impl Painter<'_> {
             self.line(size, NORMAL)
         };
         let row_h = line.max(16.0);
+        // The label fades with the box, so a disabled button reads as off.
+        let ink = if b.enabled { 1.0 } else { DISABLED_LABEL };
         let (rx, ry) = (
             x + 12.0 + centred(cw, row_w),
             y + BASIC_PADDING + centred(ch, row_h),
@@ -488,7 +492,7 @@ impl Painter<'_> {
                 None if b.flat => self.c("textDim"),
                 None => self.c("text"),
             };
-            out.push(self.glyph(
+            let mut glyph = self.glyph(
                 &b.icon_name,
                 rx,
                 ry + centred(row_h, 16.0),
@@ -496,7 +500,11 @@ impl Painter<'_> {
                 color,
                 2.0,
                 b.icon_filled,
-            ));
+            );
+            if let Item::Icon { opacity, .. } = &mut glyph {
+                *opacity = ink;
+            }
+            out.push(glyph);
         }
         if !b.text.is_empty() {
             let color = if b.danger {
@@ -508,7 +516,7 @@ impl Painter<'_> {
             };
             let (tw, _) = self.measure.text(&b.text, size, NORMAL);
             let ty = ry + centred(row_h, line);
-            let mut t = self.label(&b.text, size, (rx + text_x, ty, tw, line), color, 1.0);
+            let mut t = self.label(&b.text, size, (rx + text_x, ty, tw, line), color, ink);
             t.elide = true;
             out.push(Item::Text(t));
         }
