@@ -25,6 +25,7 @@ use gpui::{
 
 use crate::popups::{Pointer, surface};
 use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
+use crate::tooltip::{TOOLTIP_DELAY, Tip};
 use crate::{FONT_FAMILY, color, paint_list};
 
 const FIELD_TEXT: f64 = 13.0;
@@ -49,7 +50,7 @@ pub(crate) fn run(len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
 pub(crate) fn run_in(mono: bool, len: usize, weight: u16, color: gpui::Hsla) -> TextRun {
     let mut font = font(weight);
     if mono {
-        font.family = "monospace".into();
+        font.family = crate::label::mono_family();
     }
     TextRun {
         len,
@@ -198,6 +199,7 @@ pub struct Kit {
 impl Kit {
     /// `fonts` may be Qt's recorded metrics; sizes it lacks come from GPUI.
     pub fn new(cx: &App, dark: bool, table: Option<Table>, mut fonts: Vec<FontMetrics>) -> Self {
+        crate::label::resolve_mono(cx);
         let measure = Measure::new(cx, table);
         for size in 9..=32 {
             for weight in [NORMAL, 500, 600, 700, 900] {
@@ -308,6 +310,10 @@ pub struct StitchControl {
     list: Option<Option<usize>>,
     /// A multi-line field's Up and Down memory.
     area: Area,
+    /// Shown above it after `tooltip_delay` of hover (`ToolTip.text`).
+    pub tooltip: Option<String>,
+    pub tooltip_delay: Duration,
+    tip: Tip,
     _blink: Option<Task<()>>,
     _blur: Subscription,
 }
@@ -399,6 +405,9 @@ impl StitchControl {
             bare: None,
             list: None,
             area: Area::default(),
+            tooltip: None,
+            tooltip_delay: TOOLTIP_DELAY,
+            tip: Tip::default(),
             held_down,
             kit,
             control,
@@ -412,6 +421,27 @@ impl StitchControl {
             _blink: blink,
             _blur: blur,
         }
+    }
+
+    /// Sets or clears its tooltip text.
+    pub fn set_tooltip(&mut self, text: Option<String>, cx: &mut Context<Self>) {
+        if self.tooltip != text {
+            self.tooltip = text;
+            self.tip.clear(cx);
+        }
+    }
+
+    /// The tooltip showing now, once hover has outlasted its delay.
+    pub fn shown_tooltip(&self) -> Option<&str> {
+        self.tip.shown()
+    }
+
+    fn hover_tip(&mut self, over: bool, bounds: Bounds<Pixels>, cx: &mut Context<Self>) {
+        let target = self.tooltip.clone().filter(|_| over).map(|text| {
+            let top = point(bounds.origin.x + bounds.size.width / 2.0, bounds.origin.y);
+            (text, top, self.tooltip_delay)
+        });
+        self.tip.hover(target, |c: &mut Self| &mut c.tip, cx);
     }
 
     pub fn implicit_size(&self) -> (f64, f64) {
@@ -463,7 +493,7 @@ impl StitchControl {
     /// Shows a combo box's list, lit at its current row, as opening does.
     pub fn open_list(&mut self, cx: &mut Context<Self>) {
         if let Control::Combo(c) = &self.control {
-            self.list = Some(Some(c.current_index));
+            self.list = Some(c.choosable(c.current_index).then_some(c.current_index));
             cx.emit(ControlEvent::Open);
             cx.notify();
         }
@@ -477,7 +507,7 @@ impl StitchControl {
 
     fn choose(&mut self, i: usize, cx: &mut Context<Self>) {
         if let Control::Combo(c) = &mut self.control
-            && i < c.model.len()
+            && c.choosable(i)
         {
             if c.current_index != i {
                 c.current_index = i;
@@ -488,13 +518,14 @@ impl StitchControl {
     }
 
     fn list_pointer(&mut self, p: &Pointer, cx: &mut Context<Self>) {
-        let rows = match &self.control {
-            Control::Combo(c) => c.model.len(),
+        let combo = match &self.control {
+            Control::Combo(c) => c.clone(),
             _ => return,
         };
+        // A hint row is no row: it neither lights nor chooses.
         let row = |y: f64| {
             let i = ((y - 4.0) / COMBO_ROW).floor();
-            (i >= 0.0 && (i as usize) < rows).then_some(i as usize)
+            (i >= 0.0 && combo.choosable(i as usize)).then_some(i as usize)
         };
         match *p {
             Pointer::Move { at, inside: true } => {
@@ -644,6 +675,7 @@ impl StitchControl {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.tip.clear(cx);
         if !enabled(&self.control) {
             return;
         }
@@ -792,11 +824,10 @@ impl StitchControl {
         let mut handled = true;
         if let (Some(lit), Control::Combo(c)) = (self.list, &self.control) {
             // The open list has the keys, as ComboBox's popup takes them.
-            let n = c.model.len();
             match k.key.as_str() {
-                "up" => self.list = Some(Some(lit.map_or(0, |i| i.saturating_sub(1)))),
-                "down" => {
-                    self.list = Some(Some(lit.map_or(0, |i| (i + 1).min(n.saturating_sub(1)))))
+                "up" | "down" => {
+                    let next = c.step_from(lit, k.key == "down");
+                    self.list = Some(next.or(lit));
                 }
                 "enter" | "space" => match lit {
                     Some(i) => self.choose(i, cx),
@@ -828,13 +859,10 @@ impl StitchControl {
                 }
             }
             Control::Combo(c) if k.key == "up" || k.key == "down" => {
-                let n = c.model.len();
-                let i = if k.key == "up" {
-                    c.current_index.saturating_sub(1)
-                } else {
-                    (c.current_index + 1).min(n.saturating_sub(1))
-                };
-                if i != c.current_index && n > 0 {
+                let from = c.choosable(c.current_index).then_some(c.current_index);
+                if let Some(i) = c.step_from(from, k.key == "down")
+                    && i != c.current_index
+                {
                     c.current_index = i;
                     cx.emit(ControlEvent::Selected(i));
                 }
@@ -1267,6 +1295,7 @@ impl Render for StitchControl {
                             e.update(cx, |this, cx| {
                                 if this.hovered != over {
                                     this.hovered = over;
+                                    this.hover_tip(over, bounds, cx);
                                     cx.notify();
                                 }
                                 if ev.pressed_button == Some(MouseButton::Left) {
@@ -1291,6 +1320,7 @@ impl Render for StitchControl {
                 .size_full(),
             )
             .children(list)
+            .children(self.tip.element(&kit))
     }
 }
 

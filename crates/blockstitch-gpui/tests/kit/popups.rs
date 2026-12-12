@@ -175,3 +175,29 @@ fn without_focus_on_open_the_dialog_keeps_the_keyboard(cx: &mut TestAppContext) 
     });
     assert!(d && !f);
 }
+
+#[gpui::test]
+fn a_danger_footer_button_draws_red_and_still_clicks(cx: &mut TestAppContext) {
+    use blockstitch_gpui::popups::DialogEvent;
+    let mut o = open(cx);
+    o.dialog
+        .update(o.cx, |d, cx| d.set_button_danger(0, true, cx));
+    let button = o.dialog.read_with(o.cx, |d, _| d.footer_button(0).unwrap());
+    let Control::Button(b) = button.read_with(o.cx, |c, _| c.control.clone()) else {
+        panic!()
+    };
+    assert!(
+        b.danger && !b.primary,
+        "red outline and label, no accent fill"
+    );
+    let (buttons, _) = o.boxes();
+    o.click(buttons[0]);
+    assert_eq!(*o.seen.borrow(), [DialogEvent::Button(0)]);
+    // Back to the accept role's primary look.
+    o.dialog
+        .update(o.cx, |d, cx| d.set_button_danger(0, false, cx));
+    let Control::Button(b) = button.read_with(o.cx, |c, _| c.control.clone()) else {
+        panic!()
+    };
+    assert!(!b.danger && b.primary);
+}

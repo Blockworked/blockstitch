@@ -16,6 +16,8 @@ const BOLD: u16 = 700;
 pub const COMBO_ROW: f64 = 32.0;
 const COMBO_LIST_MAX: f64 = 264.0;
 const MENU_ROW: f64 = 34.0;
+/// A MenuSeparator: 1 px between the Basic style's 6 px vertical padding.
+pub const MENU_SEPARATOR: f64 = 13.0;
 const MENU_PADDING: f64 = 5.0;
 /// StitchMenu's default width (`implicitWidth`).
 pub const MENU_WIDTH: f64 = 220.0;
@@ -31,6 +33,32 @@ pub struct MenuItem {
     pub shortcut_text: String,
     #[serde(default = "yes")]
     pub enabled: bool,
+    /// A divider line (`MenuSeparator`) instead of a row: never lit or triggered.
+    pub separator: bool,
+}
+
+impl MenuItem {
+    /// A divider between groups of rows.
+    pub fn separator() -> Self {
+        MenuItem {
+            separator: true,
+            enabled: false,
+            ..Default::default()
+        }
+    }
+
+    /// It can be lit and triggered: enabled and not a divider.
+    pub fn selectable(&self) -> bool {
+        self.enabled && !self.separator
+    }
+
+    fn height(&self) -> f64 {
+        if self.separator {
+            MENU_SEPARATOR
+        } else {
+            MENU_ROW
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -127,7 +155,8 @@ impl Painter<'_> {
             if ry + COMBO_ROW < inner.1 || ry > inner.1 + inner.3 {
                 continue;
             }
-            let lit = highlighted == Some(i);
+            let hint = c.placeholder_rows.contains(&i);
+            let lit = highlighted == Some(i) && !hint;
             out.push(Item::Rect {
                 x: inner.0,
                 y: ry,
@@ -145,21 +174,28 @@ impl Painter<'_> {
             });
             // ItemDelegate's Basic padding is 12 all round.
             let tb = (inner.0 + 12.0, ry + 12.0, inner.2 - 24.0, COMBO_ROW - 24.0);
-            out.push(self.centred_text(text, 13.0, NORMAL, tb, self.c("text"), 1.0));
+            let ink = self.c(if hint { "textDim" } else { "text" });
+            out.push(self.centred_text(text, 13.0, NORMAL, tb, ink, 1.0));
         }
         out.push(Item::Unclip);
     }
 
     /// A menu `w` wide at (x, y): its box.
     pub fn menu_box(&self, items: &[MenuItem], x: f64, y: f64, w: f64) -> Rect {
-        let h = items.len() as f64 * MENU_ROW + 2.0 * MENU_PADDING;
+        let h = items.iter().map(MenuItem::height).sum::<f64>() + 2.0 * MENU_PADDING;
         (x, y, w, h)
     }
 
-    /// Which row of a menu at `b` is at `py`, if any.
+    /// Which row of a menu at `b` is at `py`, if any; a divider is no row.
     pub fn menu_row_at(&self, items: &[MenuItem], b: Rect, py: f64) -> Option<usize> {
-        let i = ((py - b.1 - MENU_PADDING) / MENU_ROW).floor();
-        (i >= 0.0 && (i as usize) < items.len()).then_some(i as usize)
+        let mut top = b.1 + MENU_PADDING;
+        for (i, m) in items.iter().enumerate() {
+            if py >= top && py < top + m.height() {
+                return (!m.separator).then_some(i);
+            }
+            top += m.height();
+        }
+        None
     }
 
     pub fn paint_menu(
@@ -178,8 +214,25 @@ impl Painter<'_> {
             w: iw,
             h: h - 2.0 * MENU_PADDING,
         });
+        let mut next = iy;
         for (i, m) in items.iter().enumerate() {
-            let ry = iy + i as f64 * MENU_ROW;
+            let ry = next;
+            next += m.height();
+            if m.separator {
+                // Basic MenuSeparator: 2 px in at the sides, a `border` line.
+                out.push(Item::Rect {
+                    x: ix + 2.0,
+                    y: ry + 6.0,
+                    w: iw - 4.0,
+                    h: 1.0,
+                    color: self.c("border"),
+                    radius: 0.0,
+                    border: None,
+                    border_width: 0.0,
+                    opacity: 1.0,
+                });
+                continue;
+            }
             out.push(Item::Rect {
                 x: ix,
                 y: ry,

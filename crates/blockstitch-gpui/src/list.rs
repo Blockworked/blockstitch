@@ -1,0 +1,263 @@
+//! StitchList: a StitchListView of hairline rows that takes the keyboard
+//! (a language list): arrows, Home/End and the page keys move the current
+//! row, Enter or Space activates it. Placeholder rows only hold a hint.
+
+use std::rc::Rc;
+
+use gpui::{
+    App, ClickEvent, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    Render, ScrollHandle, SharedString, Window, div, prelude::*, px,
+};
+
+use crate::controls::Kit;
+
+/// One row: its label, an optional dim note on the right, and whether it
+/// is a hint ("Choose a window") that can't be chosen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListRow {
+    pub text: String,
+    pub detail: String,
+    pub placeholder: bool,
+}
+
+impl ListRow {
+    pub fn new(text: impl Into<String>) -> Self {
+        ListRow {
+            text: text.into(),
+            ..Default::default()
+        }
+    }
+    pub fn placeholder(text: impl Into<String>) -> Self {
+        ListRow {
+            text: text.into(),
+            placeholder: true,
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ListEvent {
+    /// The current row moved, by click or key (`currentIndex`).
+    CurrentChanged(usize),
+    /// Enter, Space or a double click on the current row.
+    Activated(usize),
+}
+
+pub struct StitchList {
+    kit: Rc<Kit>,
+    rows: Vec<ListRow>,
+    current: Option<usize>,
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+    pub size: (f64, f64),
+    pub row_height: f64,
+    /// Focus came from a click, so no focus ring.
+    mouse_focus: bool,
+}
+
+impl EventEmitter<ListEvent> for StitchList {}
+
+impl Focusable for StitchList {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl StitchList {
+    pub fn new(kit: Rc<Kit>, rows: Vec<ListRow>, size: (f64, f64), cx: &mut Context<Self>) -> Self {
+        StitchList {
+            kit,
+            rows,
+            current: None,
+            focus: cx.focus_handle().tab_stop(true),
+            scroll: ScrollHandle::new(),
+            size,
+            row_height: 42.0,
+            mouse_focus: false,
+        }
+    }
+
+    pub fn rows(&self) -> &[ListRow] {
+        &self.rows
+    }
+
+    /// Replaces the rows, keeping the current row while it still exists.
+    pub fn set_rows(&mut self, rows: Vec<ListRow>, cx: &mut Context<Self>) {
+        self.rows = rows;
+        if self.current.is_some_and(|i| !self.choosable(i)) {
+            self.current = None;
+        }
+        cx.notify();
+    }
+
+    pub fn current(&self) -> Option<usize> {
+        self.current
+    }
+
+    /// Sets the current row without an event, as binding `currentIndex` does.
+    pub fn set_current(&mut self, row: Option<usize>, cx: &mut Context<Self>) {
+        let row = row.filter(|&i| self.choosable(i));
+        if row != self.current {
+            self.current = row;
+            if let Some(i) = row {
+                self.scroll.scroll_to_item(i);
+            }
+            cx.notify();
+        }
+    }
+
+    /// Takes the keyboard, as `forceActiveFocus()` does, with a focus ring.
+    pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.mouse_focus = false;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn choosable(&self, i: usize) -> bool {
+        self.rows.get(i).is_some_and(|r| !r.placeholder)
+    }
+
+    /// The nearest row that can be chosen from `i` going `down`, `i` included.
+    fn settle(&self, i: usize, down: bool) -> Option<usize> {
+        let n = self.rows.len();
+        if n == 0 {
+            return None;
+        }
+        let mut i = i.min(n - 1);
+        loop {
+            if self.choosable(i) {
+                return Some(i);
+            }
+            if down {
+                i += 1;
+                if i >= n {
+                    return None;
+                }
+            } else {
+                i = i.checked_sub(1)?;
+            }
+        }
+    }
+
+    fn move_to(&mut self, row: Option<usize>, cx: &mut Context<Self>) {
+        if let Some(i) = row
+            && Some(i) != self.current
+        {
+            self.current = Some(i);
+            self.scroll.scroll_to_item(i);
+            cx.emit(ListEvent::CurrentChanged(i));
+        }
+    }
+
+    fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let n = self.rows.len();
+        let page = ((self.size.1 / self.row_height).floor() as usize).max(1);
+        let target = match (ev.keystroke.key.as_str(), self.current) {
+            ("down", None) | ("home", _) => self.settle(0, true),
+            ("up", None) | ("end", _) => self.settle(n.saturating_sub(1), false),
+            ("down", Some(i)) => self.settle(i + 1, true).or(Some(i)),
+            ("up", Some(i)) => i
+                .checked_sub(1)
+                .and_then(|j| self.settle(j, false))
+                .or(Some(i)),
+            ("pagedown", c) => self
+                .settle(c.map_or(0, |i| i + page), true)
+                .or_else(|| self.settle(n.saturating_sub(1), false)),
+            ("pageup", c) => self
+                .settle(c.map_or(0, |i| i.saturating_sub(page)), false)
+                .or_else(|| self.settle(0, true)),
+            ("enter" | "space", Some(i)) => {
+                cx.emit(ListEvent::Activated(i));
+                cx.stop_propagation();
+                return;
+            }
+            _ => return,
+        };
+        self.mouse_focus = false;
+        self.move_to(target, cx);
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn click(&mut self, i: usize, ev: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.focus.is_focused(window) {
+            self.mouse_focus = true;
+            window.focus(&self.focus, cx);
+        }
+        if !self.choosable(i) {
+            return;
+        }
+        self.move_to(Some(i), cx);
+        if ev.click_count() >= 2 {
+            cx.emit(ListEvent::Activated(i));
+        }
+        cx.notify();
+    }
+}
+
+impl Render for StitchList {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let kit = self.kit.clone();
+        let ring = self.focus.is_focused(window) && !self.mouse_focus;
+        let (w, h) = self.size;
+        let rows = self.rows.iter().enumerate().map(|(i, row)| {
+            let on = self.current == Some(i);
+            let text: SharedString = row.text.clone().into();
+            div()
+                .id(("row", i))
+                .flex_none()
+                .h(px(self.row_height as f32))
+                .px(px(12.0))
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .when(i > 0, |d| d.border_t_1().border_color(kit.c("borderSoft")))
+                .when(on, |d| d.bg(kit.c("selection")))
+                .when(!on && !row.placeholder, |d| {
+                    d.cursor(CursorStyle::PointingHand)
+                        .hover(|s| s.bg(kit.c("hover")))
+                })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.0))
+                        .text_color(kit.c(if row.placeholder { "textDim" } else { "text" }))
+                        .child(text),
+                )
+                .when(!row.detail.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .text_size(px(12.0))
+                            .text_color(kit.c("textDim"))
+                            .child(row.detail.clone()),
+                    )
+                })
+                .on_click(cx.listener(move |this, ev, window, cx| this.click(i, ev, window, cx)))
+        });
+        div()
+            .id("stitch-list")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .w(px(w as f32))
+            .h(px(h as f32))
+            .rounded(px(6.0))
+            .border_1()
+            .border_color(kit.c(if ring { "accent" } else { "borderSoft" }))
+            .bg(kit.c("field"))
+            .font_family(crate::FONT_FAMILY)
+            .child(
+                div()
+                    .id("stitch-list-rows")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .flex()
+                    .flex_col()
+                    .children(rows),
+            )
+    }
+}

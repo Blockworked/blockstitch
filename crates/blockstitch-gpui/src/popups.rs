@@ -171,7 +171,7 @@ impl StitchMenu {
     }
 
     fn trigger(&mut self, i: usize, cx: &mut Context<Self>) {
-        if self.items.get(i).is_some_and(|m| m.enabled) {
+        if self.items.get(i).is_some_and(MenuItem::selectable) {
             cx.emit(MenuEvent::Triggered(i));
             self.close(cx);
         }
@@ -188,7 +188,7 @@ impl StitchMenu {
                 (Some(j), true) => (j + 1) % n,
                 (Some(j), false) => (j + n - 1) % n,
             };
-            if self.items[next].enabled {
+            if self.items[next].selectable() {
                 return Some(next);
             }
             i = Some(next);
@@ -220,7 +220,7 @@ impl StitchMenu {
                 let row = inside
                     .then(|| painter.menu_row_at(&self.items, b, at.1))
                     .flatten()
-                    .filter(|&i| self.items[i].enabled);
+                    .filter(|&i| self.items[i].selectable());
                 if row != self.highlighted {
                     self.highlighted = row;
                     cx.notify();
@@ -381,6 +381,30 @@ impl StitchDialog {
                 && b.enabled != enabled
             {
                 b.enabled = enabled;
+                cx.notify();
+            }
+        });
+    }
+
+    /// Footer button `index`, left to right.
+    pub fn footer_button(&self, index: usize) -> Option<Entity<StitchControl>> {
+        self.buttons.get(index).map(|(b, _)| b.clone())
+    }
+
+    /// Draws footer button `index` as destructive (`StitchButton.danger`):
+    /// a `danger` outline and label, never the accent fill.
+    pub fn set_button_danger(&mut self, index: usize, danger: bool, cx: &mut Context<Self>) {
+        use blockstitch_view::controls::Control;
+        let primary = self.spec.buttons.get(index).is_some_and(|b| b.1);
+        let Some((button, _)) = self.buttons.get(index) else {
+            return;
+        };
+        button.update(cx, |c, cx| {
+            if let Control::Button(b) = &mut c.control
+                && b.danger != danger
+            {
+                b.danger = danger;
+                b.primary = primary && !danger;
                 cx.notify();
             }
         });

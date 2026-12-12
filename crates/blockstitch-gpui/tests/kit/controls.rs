@@ -300,3 +300,119 @@ fn menu_rows_reach_a_host_width(cx: &mut TestAppContext) {
     cx.simulate_click(row, Modifiers::none());
     assert_eq!(*seen.borrow(), [MenuEvent::Triggered(1), MenuEvent::Closed]);
 }
+
+#[gpui::test]
+fn a_combo_placeholder_row_is_never_chosen(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "combo", "props": {
+            "model": ["Choose a window", "Kate", "Firefox"],
+            "placeholderRows": [0],
+        }}),
+    );
+    let seen = events(&view, cx);
+    // Showing the hint: dim, as a field's placeholder.
+    let combo = |cx: &mut VisualTestContext| match view.read_with(cx, |v, _| v.control.clone()) {
+        Control::Combo(c) => c,
+        _ => unreachable!(),
+    };
+    assert!(combo(cx).shows_placeholder());
+    let kit = cx.update(|_, cx| Kit::new(cx, true, None, vec![]));
+    let mut out = vec![];
+    kit.painter()
+        .paint_control(&Control::Combo(combo(cx)), 0.0, 0.0, 200.0, 34.0, &mut out);
+    let dim = kit.painter().c("textDim");
+    assert!(out.iter().any(
+        |i| matches!(i, blockstitch_view::scene::Item::Text(t) if t.text == "Choose a window" && t.color == dim)
+    ));
+    cx.simulate_keystrokes("down down up up");
+    assert_eq!(
+        *seen.borrow(),
+        [
+            ControlEvent::Selected(1),
+            ControlEvent::Selected(2),
+            ControlEvent::Selected(1)
+        ],
+        "Up stops at the first real row"
+    );
+    // In the open list, the hint row neither lights nor chooses.
+    view.update(cx, |v, cx| v.open_list(cx));
+    cx.run_until_parked();
+    let row0 = point(px(40.0), px(34.0 + 3.0 + 4.0 + 16.0));
+    cx.simulate_mouse_move(row0, None, Modifiers::none());
+    cx.simulate_click(row0, Modifiers::none());
+    assert_eq!(combo(cx).current_index, 1);
+    let mut out = vec![];
+    let c = combo(cx);
+    kit.painter()
+        .paint_combo_list(&c, (0.0, 0.0, 200.0, 104.0), Some(0), 0.0, &mut out);
+    let hover = kit.painter().c("hover");
+    assert!(
+        !out.iter().any(
+            |i| matches!(i, blockstitch_view::scene::Item::Rect { color, .. } if *color == hover)
+        ),
+        "a hint row doesn't light"
+    );
+}
+
+#[gpui::test]
+fn an_empty_combo_shows_its_placeholder_text(cx: &mut TestAppContext) {
+    let kit = cx.update(|cx| Kit::new(cx, true, None, vec![]));
+    let combo: Control = serde_json::from_value(serde_json::json!({"type": "combo", "props": {
+        "model": [], "placeholderText": "Choose a window"
+    }}))
+    .unwrap();
+    let mut out = vec![];
+    kit.painter()
+        .paint_control(&combo, 0.0, 0.0, 200.0, 34.0, &mut out);
+    let dim = kit.painter().c("textDim");
+    assert!(out.iter().any(
+        |i| matches!(i, blockstitch_view::scene::Item::Text(t) if t.text == "Choose a window" && t.color == dim)
+    ));
+}
+
+#[gpui::test]
+fn a_tooltip_shows_after_its_delay_and_hides_on_leave(cx: &mut TestAppContext) {
+    let (view, cx) = open(
+        cx,
+        serde_json::json!({"type": "button", "props": {"iconName": "refresh-cw"}}),
+    );
+    view.update(cx, |v, cx| {
+        v.set_tooltip(Some("Refresh windows".into()), cx)
+    });
+    cx.run_until_parked();
+    let over = point(px(10.0), px(10.0));
+    cx.simulate_mouse_move(over, None, Modifiers::none());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.shown_tooltip().map(String::from)),
+        None
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.shown_tooltip().map(String::from)),
+        Some("Refresh windows".into())
+    );
+    // A press hides it, as Qt's does.
+    cx.simulate_mouse_down(over, gpui::MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        view.read_with(cx, |v, _| v.shown_tooltip().map(String::from)),
+        None
+    );
+    cx.simulate_mouse_up(over, gpui::MouseButton::Left, Modifiers::none());
+    // Leaving drops a waiting one.
+    cx.simulate_mouse_move(point(px(300.0), px(300.0)), None, Modifiers::none());
+    cx.simulate_mouse_move(over, None, Modifiers::none());
+    cx.simulate_mouse_move(point(px(300.0), px(300.0)), None, Modifiers::none());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.shown_tooltip().map(String::from)),
+        None
+    );
+}

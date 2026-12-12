@@ -11,11 +11,15 @@ pub mod definition;
 pub mod dialog;
 pub mod dock;
 pub mod editor;
+pub mod label;
+pub mod list;
 pub mod palette;
 pub mod popups;
+pub mod progress;
 pub mod property_form;
 pub mod scene;
 mod text_input;
+pub mod tooltip;
 pub use blockstitch_view::silhouette;
 
 use gpui::{
@@ -31,6 +35,7 @@ pub const FONT_FAMILY: &str = "Atkinson Hyperlegible Next";
 
 /// Registers the bundled Atkinson Hyperlegible Next faces with GPUI's text system.
 pub fn load_fonts(cx: &App) -> anyhow::Result<()> {
+    label::resolve_mono(cx);
     let fonts = [
         &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-Regular.ttf")[..],
         &include_bytes!("../../../tests/parity/fonts/AtkinsonHyperlegibleNext-Medium.ttf")[..],
@@ -358,11 +363,11 @@ fn paint_gradient(
 
 pub fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &mut App) {
     let font = Font {
-        family: t
-            .family
-            .clone()
-            .unwrap_or_else(|| FONT_FAMILY.into())
-            .into(),
+        family: match t.family.as_deref() {
+            Some("monospace") => label::mono_family(),
+            Some(f) => f.to_string().into(),
+            None => FONT_FAMILY.into(),
+        },
         features: FontFeatures::default(),
         fallbacks: None,
         weight: FontWeight(t.weight as f32),

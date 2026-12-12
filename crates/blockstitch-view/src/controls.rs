@@ -186,6 +186,10 @@ pub struct Combo {
     pub open: bool,
     /// `font.pixelSize`, when not the 13 px default.
     pub font_size: Option<f64>,
+    /// Shown dim while no row is chosen (`displayText: "Choose a window"`).
+    pub placeholder_text: String,
+    /// Rows that only hold a hint: drawn dim, never lit or chosen.
+    pub placeholder_rows: Vec<usize>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -194,7 +198,36 @@ impl Combo {
     pub fn display_text(&self) -> &str {
         self.model
             .get(self.current_index)
-            .map_or("", String::as_str)
+            .map_or(self.placeholder_text.as_str(), String::as_str)
+    }
+
+    /// Row `i` exists and can be chosen.
+    pub fn choosable(&self, i: usize) -> bool {
+        i < self.model.len() && !self.placeholder_rows.contains(&i)
+    }
+
+    /// What shows is a hint, not a choice.
+    pub fn shows_placeholder(&self) -> bool {
+        !self.choosable(self.current_index)
+    }
+
+    /// The next row from `from` that can be chosen, up or down, if any.
+    pub fn step_from(&self, from: Option<usize>, down: bool) -> Option<usize> {
+        let n = self.model.len();
+        let mut i = from;
+        loop {
+            let next = match (i, down) {
+                (None, true) => 0,
+                (None, false) => n.checked_sub(1)?,
+                (Some(j), true) if j + 1 < n => j + 1,
+                (Some(j), false) if j > 0 => j - 1,
+                _ => return None,
+            };
+            if self.choosable(next) {
+                return Some(next);
+            }
+            i = Some(next);
+        }
     }
 }
 
@@ -703,6 +736,12 @@ impl Painter<'_> {
         }
         out.push(chevron);
         let line = self.line(size, NORMAL);
+        // A hint reads as one: dim, as a field's placeholder is.
+        let ink = if c.shows_placeholder() {
+            self.c("textDim")
+        } else {
+            ink
+        };
         let mut t = self.label(c.display_text(), size, (x + 10.0, y, w - 42.0, h), ink, 1.0);
         t.baseline = (h - line) / 2.0 + self.font(size, NORMAL).ascent;
         t.elide = true;
