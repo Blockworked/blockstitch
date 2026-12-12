@@ -42,6 +42,9 @@ use gpui::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+mod access;
+pub use access::BlockEntry;
+
 use crate::RowPress;
 use crate::collections::{Collection, CollectionCard};
 use crate::controls::Kit;
@@ -422,6 +425,14 @@ pub struct StitchCanvas {
     duration_scale: f64,
     clock: BackgroundExecutor,
     born: Instant,
+    /// Its name for assistive technology; "Blocks" unless a host sets one.
+    pub accessible_name: Option<String>,
+    /// The block a reader or the arrow keys are on.
+    current: Option<String>,
+    /// The arrow keys (not a press) chose it, so it shows a ring.
+    keyboard_current: bool,
+    /// The canvas has the keyboard, so the ring may show.
+    ring: bool,
 }
 
 #[derive(Default)]
@@ -541,6 +552,10 @@ impl StitchCanvas {
             duration_scale: 1.0,
             clock: cx.background_executor().clone(),
             born: cx.background_executor().now(),
+            accessible_name: None,
+            current: None,
+            keyboard_current: false,
+            ring: false,
         };
         c.set_document(doc);
         c
@@ -1742,7 +1757,13 @@ impl StitchCanvas {
             }
             return;
         }
-        let Some(t) = &mut self.typing else { return };
+        let Some(t) = &mut self.typing else {
+            let k = &ev.keystroke;
+            if !k.modifiers.modified() && self.block_key(&k.key, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        };
         if ev.keystroke.key == "enter"
             && ev.keystroke.modifiers.shift
             && t.expand
@@ -2191,6 +2212,15 @@ impl StitchCanvas {
                 ..
             } => self.row_press = None,
             _ => {}
+        }
+        if let Pointer::Down {
+            at,
+            inside: true,
+            button: MouseButton::Left,
+            ..
+        } = *p
+        {
+            self.press_current(at);
         }
         // A press on the canvas takes the keyboard from a card's field.
         if let Pointer::Down { inside: true, .. } = p
@@ -3162,6 +3192,7 @@ impl StitchCanvas {
         if let Some(landing) = &self.palette_landing {
             items.extend(transform(&landing.items, k, -x0, -y0));
         }
+        items.extend(self.current_ring());
         items.extend(zoom_buttons(
             self.view.width,
             self.view.height,
@@ -3279,9 +3310,22 @@ impl Render for StitchCanvas {
             .map(|m| m.entity.clone())
             .or_else(|| self.choice_menu.as_ref().map(|(entity, _)| entity.clone()));
         self.sync_collections(window, cx);
-        div()
+        self.ring = self.focus.is_focused(window);
+        let spots = if window.is_a11y_active() {
+            self.access_spots(cx)
+        } else {
+            vec![]
+        };
+        let node = crate::access::AccessNode::new(
+            gpui::Role::Group,
+            self.accessible_name
+                .clone()
+                .unwrap_or_else(|| "Blocks".into()),
+        );
+        node.apply(div().id("stitch-canvas"))
             .relative()
             .size_full()
+            .children(spots)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .bg(crate::color(background, 1.0))

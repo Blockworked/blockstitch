@@ -277,3 +277,61 @@ fn block_dialogs_expose_their_painted_buttons(cx: &mut TestAppContext) {
     }
     assert!(buttons > 0);
 }
+
+#[gpui::test]
+fn the_canvas_reads_strands_and_blocks(cx: &mut TestAppContext) {
+    use crate::host::ToyHost;
+    cx.update(|cx| blockstitch_gpui::load_fonts(cx).unwrap());
+    let (root, cx) = cx.add_window_view(|window, cx| ToyHost::new(false, window, cx));
+    cx.simulate_resize(size(px(1120.0), px(640.0)));
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_accessibility_activation();
+    let canvas = cx.update(|_, cx| root.read(cx).editor.read(cx).canvas.clone());
+    let entries = canvas.read_with(cx, |c, _| c.block_entries());
+    let labels: Vec<(&str, usize)> = entries
+        .iter()
+        .map(|e| (e.label.as_str(), e.level))
+        .collect();
+    assert_eq!(
+        labels,
+        [("when started", 1), ("repeat 3", 1), ("say Hello!", 2)]
+    );
+    let t = tree(cx);
+    let list = named(&t, "List", "when started").expect("the strand is a list");
+    assert_eq!(list["children"].as_array().unwrap().len(), 3);
+    let say = rows(&t, "ListItem")
+        .into_iter()
+        .filter(|n| n["label"] == "say Hello!")
+        .map(|n| n["level"].clone())
+        .collect::<Vec<_>>();
+    assert!(say.contains(&serde_json::json!(2)), "{say:?}");
+    assert!(named(&t, "Group", "Blocks").is_some());
+    // The palette's entries are there too, by their text.
+    assert!(rows(&t, "ListItem").len() > 3);
+
+    // Down walks the blocks in reading order and reports each as focused.
+    cx.update(|window, cx| window.focus(&canvas.focus_handle(cx), cx));
+    cx.simulate_keystrokes("down");
+    assert_eq!(focused(&tree(cx))["label"], "when started");
+    cx.simulate_keystrokes("down down");
+    let f = focused(&tree(cx));
+    assert_eq!(f["label"], "say Hello!");
+    assert_eq!(f["selected"], true);
+    cx.simulate_keystrokes("home");
+    assert_eq!(
+        canvas.read_with(cx, |c, _| c.current_block().map(str::to_owned)),
+        Some(entries[0].id.clone())
+    );
+    // The keyboard's block shows a ring; a press doesn't.
+    let ring = |cx: &mut gpui::VisualTestContext| {
+        canvas.read_with(cx, |c, _| {
+            c.items().iter().any(|i| matches!(i, blockstitch_view::scene::Item::Rect { border_width, .. } if *border_width == 2.0))
+        })
+    };
+    assert!(ring(cx));
+    canvas.update(cx, |c, cx| c.set_current_block(Some(&entries[2].id), cx));
+    assert_eq!(
+        canvas.read_with(cx, |c, _| c.current_block().map(str::to_owned)),
+        Some(entries[2].id.clone())
+    );
+}
