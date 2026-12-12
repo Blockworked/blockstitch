@@ -4,8 +4,9 @@
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gpui::{Context, Render, Window, div, prelude::*, px};
+use gpui::{Context, Render, Role, Window, div, prelude::*, px};
 
+use crate::access::AccessNode;
 use crate::controls::Kit;
 
 /// `Motion.normal`: how long a new value takes to ease in.
@@ -51,6 +52,8 @@ pub struct StitchProgress {
     /// The value it eases from, and when it started.
     from: Option<(f64, Instant)>,
     started: Instant,
+    /// What it measures, for assistive technology ("Downloading update").
+    pub accessible_name: Option<String>,
 }
 
 impl StitchProgress {
@@ -62,6 +65,7 @@ impl StitchProgress {
             duration_scale: 1.0,
             from: None,
             started: Instant::now(),
+            accessible_name: None,
         }
     }
 
@@ -130,7 +134,13 @@ impl Render for StitchProgress {
             self.from = None;
         }
         let (w, h) = self.size;
-        div()
+        let mut node = AccessNode::new(
+            Role::ProgressIndicator,
+            self.accessible_name.clone().unwrap_or_default(),
+        );
+        // A bar that can't tell has no value, as an indeterminate one.
+        node.range = self.value.map(|v| (v * 100.0, 0.0, 100.0, 0.0));
+        node.apply(div().id("stitch-progress"))
             .relative()
             .w(px(w as f32))
             .h(px(h as f32))

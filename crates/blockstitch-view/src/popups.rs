@@ -186,6 +186,20 @@ impl Painter<'_> {
         (x, y, w, h)
     }
 
+    /// Each row's box in a menu at `b`; None for a divider.
+    pub fn menu_rows(&self, items: &[MenuItem], b: Rect) -> Vec<Option<Rect>> {
+        let mut top = b.1 + MENU_PADDING;
+        let w = b.2 - 2.0 * MENU_PADDING;
+        items
+            .iter()
+            .map(|m| {
+                let r = (b.0 + MENU_PADDING, top, w, m.height());
+                top += m.height();
+                (!m.separator).then_some(r)
+            })
+            .collect()
+    }
+
     /// Which row of a menu at `b` is at `py`, if any; a divider is no row.
     pub fn menu_row_at(&self, items: &[MenuItem], b: Rect, py: f64) -> Option<usize> {
         let mut top = b.1 + MENU_PADDING;

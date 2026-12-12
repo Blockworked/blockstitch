@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use gpui::{
     App, ClickEvent, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-    Render, ScrollHandle, SharedString, Window, div, prelude::*, px,
+    Render, Role, ScrollHandle, SharedString, Window, div, prelude::*, px,
 };
 
+use crate::access::AccessNode;
 use crate::controls::Kit;
 
 /// One row: its label, an optional dim note on the right, and whether it
@@ -54,6 +55,8 @@ pub struct StitchList {
     pub row_height: f64,
     /// Focus came from a click, so no focus ring.
     mouse_focus: bool,
+    /// Its name for assistive technology ("Language"), if any.
+    pub accessible_name: Option<String>,
 }
 
 impl EventEmitter<ListEvent> for StitchList {}
@@ -75,6 +78,7 @@ impl StitchList {
             size,
             row_height: 42.0,
             mouse_focus: false,
+            accessible_name: None,
         }
     }
 
@@ -201,11 +205,17 @@ impl Render for StitchList {
         let kit = self.kit.clone();
         let ring = self.focus.is_focused(window) && !self.mouse_focus;
         let (w, h) = self.size;
+        let count = self.rows.len();
         let rows = self.rows.iter().enumerate().map(|(i, row)| {
             let on = self.current == Some(i);
             let text: SharedString = row.text.clone().into();
-            div()
-                .id(("row", i))
+            let mut node = AccessNode::new(Role::ListBoxOption, row.text.clone());
+            node.description = Some(row.detail.clone());
+            node.selected = Some(on);
+            node.disabled = row.placeholder;
+            node.position = Some((i + 1, count));
+            node.apply(div().id(("row", i)))
+                .when(on, |d| d.aria_active_descendant())
                 .flex_none()
                 .h(px(self.row_height as f32))
                 .px(px(12.0))
@@ -238,8 +248,11 @@ impl Render for StitchList {
                 })
                 .on_click(cx.listener(move |this, ev, window, cx| this.click(i, ev, window, cx)))
         });
-        div()
-            .id("stitch-list")
+        let node = AccessNode::new(
+            Role::ListBox,
+            self.accessible_name.clone().unwrap_or_default(),
+        );
+        node.apply(div().id("stitch-list"))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .w(px(w as f32))

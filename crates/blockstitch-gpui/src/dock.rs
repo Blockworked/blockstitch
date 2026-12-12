@@ -4,10 +4,11 @@ use std::rc::Rc;
 
 use blockstitch_view::scene::Item;
 use gpui::{
-    AnyView, Context, CursorStyle, EventEmitter, MouseButton, Render, Window, canvas, div,
+    AnyView, Context, CursorStyle, EventEmitter, MouseButton, Render, Role, Window, canvas, div,
     prelude::*, px,
 };
 
+use crate::access::AccessNode;
 use crate::controls::Kit;
 use crate::popups::{Pointer, surface};
 
@@ -166,7 +167,8 @@ impl Render for StitchDock {
         let rail = vertical && !self.open;
         let strip_size = px(self.strip_size() as f32);
         let strip_shown = self.strip_shown();
-        let mut strip = div()
+        let mut strip = AccessNode::new(Role::TabList, "")
+            .apply(div().id("dock-tabs"))
             .flex_none()
             .flex()
             .gap(px(2.0))
@@ -202,9 +204,11 @@ impl Render for StitchDock {
                 Some(badge) if !badge.is_empty() => format!("{}  {}", tab.title, badge),
                 _ => tab.title.clone(),
             };
+            let mut node = AccessNode::new(Role::Tab, title.clone());
+            node.selected = Some(active);
+            node.position = Some((index + 1, self.tabs.len()));
             strip = strip.child(
-                div()
-                    .id(("dock-tab", index))
+                node.apply(div().id(("dock-tab", index)))
                     .relative()
                     .flex()
                     .flex_none()

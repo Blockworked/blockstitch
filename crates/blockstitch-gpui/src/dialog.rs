@@ -14,11 +14,12 @@ use blockstitch_view::measure::NORMAL;
 use blockstitch_view::rows::Registry;
 use blockstitch_view::tokens::BLOCK_TEXT;
 use gpui::{
-    Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Render,
-    ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
+    AccessibleAction, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    MouseButton, Render, Role, ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
 };
 use serde_json::Value;
 
+use crate::access::AccessNode;
 use crate::controls::{Bare, ControlEvent, EditAction, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
 
@@ -423,6 +424,62 @@ impl StitchDialog {
     }
 }
 
+fn focused_part(d: &StitchDialog, window: &Window) -> Option<Part> {
+    d.focus_part.filter(|_| d.focus.is_focused(window))
+}
+
+impl StitchDialog {
+    /// Nodes for the painted buttons, checkboxes and close button, named by
+    /// the text painted in each.
+    fn part_spots(
+        &self,
+        panel: &DialogPanel,
+        focused: Option<Part>,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::Stateful<gpui::Div>> {
+        let mut seen = vec![];
+        let mut out = vec![];
+        for (rect, part, _) in &panel.hits {
+            let (role, key) = match part {
+                Part::Close => (Role::Button, 0),
+                Part::Button(i) => (Role::Button, 1 + i),
+                Part::Check(i) => (Role::CheckBox, 1000 + i),
+                _ => continue,
+            };
+            if seen.contains(part) {
+                continue;
+            }
+            seen.push(*part);
+            let (words, faded, ticked) = crate::access::painted_in(&panel.items, *rect);
+            let name = if *part == Part::Close {
+                "Close".to_owned()
+            } else {
+                words
+            };
+            let mut node = AccessNode::new(role, name);
+            node.disabled = faded;
+            if role == Role::CheckBox {
+                node.toggled = Some(ticked);
+            }
+            let part = *part;
+            let this = cx.entity().downgrade();
+            let mut el = node
+                .apply(crate::access::spot(("dialog-part", key), *rect))
+                .when(focused == Some(part), |e| e.aria_active_descendant());
+            if !faded {
+                el = el.on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+                    let _ = this.update(cx, |d, cx| {
+                        let s = d.dialog.click(part);
+                        d.send(s, cx);
+                    });
+                });
+            }
+            out.push(el);
+        }
+        out
+    }
+}
+
 fn place(x: f64, y: f64, w: f64, h: f64) -> gpui::Div {
     div()
         .absolute()
@@ -438,7 +495,7 @@ impl Render for StitchDialog {
         if !self.dialog.visible {
             self.overlays.clear();
             self.reporters.clear();
-            return div().w(px(ww as f32)).h(px(wh as f32));
+            return div().w(px(ww as f32)).h(px(wh as f32)).into_any_element();
         }
         let panel = self.paint(window, cx);
         // Overlays in the scrolling form are clipped to it.
@@ -492,8 +549,12 @@ impl Render for StitchDialog {
                 entity.update(cx, |this, cx| this.open(window, cx));
             });
         }
+        let spots = self.part_spots(&panel, focused_part(self, window), cx);
+        let mut node = AccessNode::new(Role::Dialog, self.dialog.title());
+        node.modal = true;
         let items = panel.items.clone();
-        div()
+        node.apply(div().id("block-dialog"))
+            .children(spots)
             .relative()
             .w(px(ww as f32))
             .h(px(wh as f32))
@@ -510,5 +571,6 @@ impl Render for StitchDialog {
                 move |this: &mut Self, p, window, cx| this.pointer(p, &panel, window, cx),
             )))
             .children(kids)
+            .into_any_element()
     }
 }

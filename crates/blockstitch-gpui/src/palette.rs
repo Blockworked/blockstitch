@@ -22,13 +22,14 @@ use blockstitch_view::snap::StrandRef;
 use blockstitch_view::tokens::BLOCK_TEXT;
 use blockstitch_view::value_drag::{self, InstructionAt, Location, RowControl, pick_row_control};
 use gpui::{
-    Bounds, Context, CursorStyle, Entity, EventEmitter, Focusable, MouseButton, Pixels, Point,
-    Render, ScrollDelta, ScrollEvent, Subscription, Task, Window, canvas, div, point, prelude::*,
-    px, quad, size,
+    AccessibleAction, Bounds, Context, CursorStyle, Div, Entity, EventEmitter, Focusable,
+    MouseButton, Pixels, Point, Render, Role, ScrollDelta, ScrollEvent, Stateful, Subscription,
+    Task, Window, canvas, div, point, prelude::*, px, quad, size,
 };
 use serde_json::Value;
 
 use crate::RowPress;
+use crate::access::AccessNode;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 
@@ -968,12 +969,82 @@ fn same_target(a: &Target, b: &Target) -> bool {
     }
 }
 
+impl StitchPalette {
+    /// Nodes for what the panel paints: categories, buttons and entries.
+    /// A reader's click on an entry adds it, as a double click does.
+    fn spots(&self, panel: &Panel, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let entries = panel
+            .hits
+            .iter()
+            .filter(|h| matches!(h.target, Target::Entry { .. }))
+            .count();
+        let mut entry = 0;
+        let mut out = vec![];
+        for (i, hit) in panel.hits.iter().enumerate() {
+            let rect = (hit.x, hit.y, hit.w, hit.h);
+            let (text, _, ticked) = crate::access::painted_in(&panel.items, rect);
+            let current = |id: &str| self.state.category == id;
+            let mut node = match &hit.target {
+                Target::Rail(id) | Target::Chip(id) | Target::Tile(id) => {
+                    let mut n = AccessNode::new(Role::Tab, text);
+                    n.selected = Some(current(id));
+                    n
+                }
+                Target::Header(id) => {
+                    let mut n = AccessNode::new(Role::Button, text);
+                    n.expanded = Some(current(id));
+                    n
+                }
+                Target::Back => AccessNode::new(Role::Button, "Back"),
+                Target::ClearSearch => AccessNode::new(Role::Button, "Clear search"),
+                Target::Action(_) | Target::MakeBlock | Target::Browse => {
+                    AccessNode::new(Role::Button, text)
+                }
+                Target::Entry { node, .. } => {
+                    entry += 1;
+                    let mut n = AccessNode::new(Role::ListItem, crate::access::block_label(node));
+                    n.position = Some((entry, entries));
+                    n
+                }
+                Target::Collection {
+                    name, check: true, ..
+                } => {
+                    let mut n = AccessNode::new(Role::CheckBox, name.clone());
+                    n.toggled = Some(ticked);
+                    n
+                }
+                Target::Collection { name, .. } => AccessNode::new(Role::Label, name.clone()),
+                Target::Search | Target::List => continue,
+            };
+            if node.name.is_empty() {
+                continue;
+            }
+            node.description = None;
+            let target = hit.target.clone();
+            let this = cx.entity().downgrade();
+            let el = node
+                .apply(crate::access::spot(("palette", i), rect))
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let _ = this.update(cx, |p, cx| match &target {
+                        Target::Entry { spec, .. } => {
+                            cx.emit(PaletteEvent::Activated(spec.clone()))
+                        }
+                        t => p.tapped(t.clone(), window, cx),
+                    });
+                });
+            out.push(el);
+        }
+        out
+    }
+}
+
 impl Render for StitchPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.tick() {
             window.request_animation_frame();
         }
         let mut panel = self.panel();
+        let spots = self.spots(&panel, cx);
         let search_rect = panel.search_rect;
         let searching = !panel.search_items.is_empty()
             && (self.state.layout != "flyout" || self.state.flyout_open);
@@ -1025,6 +1096,7 @@ impl Render for StitchPalette {
             .w(px(w as f32))
             .h(px(h as f32))
             .overflow_hidden()
+            .children(spots)
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
             .child(surface(
                 items,

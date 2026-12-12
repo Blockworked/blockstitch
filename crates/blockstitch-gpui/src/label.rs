@@ -4,11 +4,12 @@
 use std::sync::OnceLock;
 
 use gpui::{
-    App, Font, FontFeatures, FontStyle, FontWeight, Hsla, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, TextRun, Window, div, px,
+    App, ElementId, Font, FontFeatures, FontStyle, FontWeight, Hsla, InteractiveElement,
+    IntoElement, ParentElement, RenderOnce, Role, SharedString, Styled, TextRun, Window, div, px,
 };
 
 use crate::FONT_FAMILY;
+use crate::access::AccessNode;
 use crate::controls::Kit;
 
 /// The design language's code stack, first installed wins; the CSS-only
@@ -113,6 +114,8 @@ pub struct StitchLabel {
     mono: bool,
     elide: Elide,
     width: Option<f64>,
+    /// Its accessibility id, and a heading level when it is one.
+    access: Option<(ElementId, Option<usize>)>,
 }
 
 impl StitchLabel {
@@ -126,6 +129,7 @@ impl StitchLabel {
             mono: false,
             elide: Elide::None,
             width: None,
+            access: None,
         }
     }
     pub fn size(mut self, size: f64) -> Self {
@@ -154,6 +158,18 @@ impl StitchLabel {
     pub fn elide(mut self, how: Elide, width: f64) -> Self {
         self.elide = how;
         self.width = Some(width);
+        self
+    }
+    /// Exposes it to assistive technology as text, under `id` (unique
+    /// among its siblings and stable across frames).
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        let level = self.access.take().and_then(|a| a.1);
+        self.access = Some((id.into(), level));
+        self
+    }
+    /// Exposes it as a heading at `level` (1 for a page title), under `id`.
+    pub fn heading(mut self, id: impl Into<ElementId>, level: usize) -> Self {
+        self.access = Some((id.into(), Some(level)));
         self
     }
     /// A fixed width without eliding.
@@ -218,6 +234,20 @@ impl RenderOnce for StitchLabel {
         if let Some(w) = self.width {
             d = d.w(px(w as f32));
         }
-        d.child(shown)
+        match self.access {
+            Some((id, level)) => {
+                let mut node = AccessNode::new(
+                    if level.is_some() {
+                        Role::Heading
+                    } else {
+                        Role::Label
+                    },
+                    self.text.to_string(),
+                );
+                node.level = level;
+                node.apply(d.id(id)).child(shown).into_any_element()
+            }
+            None => d.child(shown).into_any_element(),
+        }
     }
 }

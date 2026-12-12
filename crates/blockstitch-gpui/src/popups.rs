@@ -9,12 +9,13 @@ use blockstitch_view::popups::{Dialog, MENU_WIDTH, MenuItem, Page, Rect, scroll_
 use blockstitch_view::scene::Item;
 use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
-    AnyView, App, Context, CursorStyle, DispatchPhase, Entity, EventEmitter, FocusHandle,
-    Focusable, HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Render, ScrollDelta, ScrollEvent, Subscription, Window, anchored,
-    canvas, deferred, div, point, prelude::*, px,
+    AccessibleAction, AnyView, App, Context, CursorStyle, DispatchPhase, Entity, EventEmitter,
+    FocusHandle, Focusable, HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Role, ScrollDelta, ScrollEvent,
+    Subscription, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
 
+use crate::access::{AccessNode, spot};
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::paint_list;
 
@@ -129,6 +130,8 @@ pub struct StitchMenu {
     pub highlighted: Option<usize>,
     /// Its width: `MENU_WIDTH` unless the host sets one (Qt's `width`).
     pub width: f64,
+    /// Its name for assistive technology ("Block menu"), if any.
+    pub accessible_name: Option<String>,
     focus: FocusHandle,
     open: bool,
 }
@@ -158,6 +161,7 @@ impl StitchMenu {
             at,
             highlighted: None,
             width: MENU_WIDTH,
+            accessible_name: None,
             focus,
             open: true,
         }
@@ -250,10 +254,39 @@ impl Render for StitchMenu {
         let b = painter.menu_box(&self.items, 0.0, 0.0, self.width);
         let mut items = vec![];
         painter.paint_menu(&self.items, b, self.highlighted, &mut items);
+        let rows = painter.menu_rows(&self.items, b);
         let entity = cx.entity();
+        let menu = AccessNode::new(Role::Menu, self.accessible_name.clone().unwrap_or_default());
+        let count = rows.iter().flatten().count();
+        let spots = rows
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, r)| Some((i, r?)))
+            .enumerate()
+            .map(|(at, (i, r))| {
+                let item = &self.items[i];
+                let mut n = AccessNode::new(Role::MenuItem, item.text.clone());
+                n.disabled = !item.enabled;
+                n.shortcut = Some(item.shortcut_text.clone());
+                n.position = Some((at + 1, count));
+                let lit = self.highlighted == Some(i);
+                let mut el = n
+                    .apply(spot(("menu-item", i), r))
+                    .when(lit, |e| e.aria_active_descendant());
+                if item.selectable() {
+                    let this = cx.entity().downgrade();
+                    el = el.on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+                        let _ = this.update(cx, |m, cx| m.trigger(i, cx));
+                    });
+                }
+                el
+            })
+            .collect::<Vec<_>>();
         deferred(
             anchored().position(self.at).snap_to_window().child(
-                div()
+                menu.apply(div().id("stitch-menu"))
+                    .relative()
+                    .children(spots)
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::key_down))
                     .w(px(b.2 as f32))
@@ -327,15 +360,8 @@ impl StitchDialog {
                 )
             })
             .collect();
-        let close = (spec.show_close && !spec.title.is_empty()).then(|| {
-            Self::button(
-                &kit,
-                Painter::dialog_close(),
-                DialogEvent::Rejected,
-                window,
-                cx,
-            )
-        });
+        let close =
+            (spec.show_close && !spec.title.is_empty()).then(|| Self::new_close(&kit, window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         StitchDialog {
@@ -367,6 +393,28 @@ impl StitchDialog {
             }
         });
         (e, sub)
+    }
+
+    fn new_close(
+        kit: &Rc<Kit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<StitchControl>, Subscription) {
+        use blockstitch_view::paint::Painter;
+        let (e, sub) = Self::button(
+            kit,
+            Painter::dialog_close(),
+            DialogEvent::Rejected,
+            window,
+            cx,
+        );
+        e.update(cx, |c, _| c.accessible_name = Some("Close".into()));
+        (e, sub)
+    }
+
+    /// The close button, to rename it for a reader (it says "Close").
+    pub fn close_button(&self) -> Option<Entity<StitchControl>> {
+        self.close.as_ref().map(|(c, _)| c.clone())
     }
 
     /// Enables or disables footer button `index`, as binding a standard
@@ -412,17 +460,10 @@ impl StitchDialog {
 
     /// Shows or hides the close button (`showClose: !busy`).
     pub fn set_show_close(&mut self, show: bool, window: &mut Window, cx: &mut Context<Self>) {
-        use blockstitch_view::paint::Painter;
         self.spec.show_close = show;
         let wanted = show && !self.spec.title.is_empty();
         if wanted && self.close.is_none() {
-            self.close = Some(Self::button(
-                &self.kit,
-                Painter::dialog_close(),
-                DialogEvent::Rejected,
-                window,
-                cx,
-            ));
+            self.close = Some(Self::new_close(&self.kit, window, cx));
         } else if !wanted {
             self.close = None;
         }
@@ -470,9 +511,21 @@ impl Render for StitchDialog {
         let inside_panel = move |(x, y): (f64, f64)| {
             x >= panel.0 && x < panel.0 + panel.2 && y >= panel.1 && y < panel.1 + panel.3
         };
+        let mut node = AccessNode::new(Role::Dialog, self.spec.title.clone());
+        node.modal = true;
+        // The title is also a heading, where it paints.
+        let heading = title.iter().find_map(|i| match i {
+            Item::Text(t) => {
+                let mut n = AccessNode::new(Role::Heading, t.text.clone());
+                n.level = Some(1);
+                Some(n.apply(spot("dialog-title", (t.x, t.y, t.w, t.h))))
+            }
+            _ => None,
+        });
         deferred(
             anchored().position(point(px(0.0), px(0.0))).child(
-                div()
+                node.apply(div().id("stitch-dialog"))
+                    .children(heading)
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(|_, ev: &KeyDownEvent, _, cx| {
                         if ev.keystroke.key == "escape" {
@@ -672,6 +725,24 @@ impl Render for StitchPage {
             });
             self.reveal_focus(window, cx);
         }
+        // The title as a heading, the description as text.
+        let page = &self.page;
+        let text_at = |want: &str| {
+            back.iter().chain(&front).find_map(|i| match i {
+                Item::Text(t) if !want.is_empty() && t.text == want => Some((t.x, t.y, t.w, t.h)),
+                _ => None,
+            })
+        };
+        let title = text_at(&page.title).map(|r| {
+            let mut n = AccessNode::new(Role::Heading, page.title.clone());
+            n.level = Some(1);
+            n.apply(spot("page-title", r))
+        });
+        let description = text_at(&page.description).map(|r| {
+            AccessNode::new(Role::Label, page.description.clone())
+                .apply(spot("page-description", r))
+        });
+        let texts = title.into_iter().chain(description);
         let layer = |items: Vec<Item>| {
             place(b).child(
                 canvas(
@@ -688,6 +759,7 @@ impl Render for StitchPage {
             .child(layer(back))
             .child(place(content).child(scroll))
             .child(layer(front))
+            .children(texts)
             .children(footer)
     }
 }

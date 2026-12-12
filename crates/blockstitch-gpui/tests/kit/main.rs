@@ -7,6 +7,7 @@ mod dialog_state;
 mod host;
 
 mod access;
+mod access_views;
 mod area;
 mod buttons;
 mod canvas;
