@@ -77,6 +77,33 @@ impl PieceIndex {
 pub struct Pick {
     #[serde(default)]
     pub icon: Option<String>,
+    /// What a click asks the host for (`pickSchedule`, `pickNativeUi`...).
+    #[serde(default)]
+    pub action: Option<String>,
+    /// Its tooltip, already translated.
+    #[serde(default, deserialize_with = "loose_text")]
+    pub tip: Option<String>,
+}
+
+/// An operator's picker button: after argument `index` while it holds text
+/// (`pickArg`), or after the whole operator (`pickOp`, no index).
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+pub struct OpPick {
+    #[serde(default)]
+    pub index: Option<usize>,
+    pub action: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default, deserialize_with = "loose_text")]
+    pub tip: Option<String>,
+}
+
+/// A string, or None for anything else (an untranslated `{"$tr": ...}`).
+fn loose_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) => Some(s),
+        _ => None,
+    })
 }
 
 /// One piece of a row, as a host registers it.
@@ -253,6 +280,12 @@ pub struct Operator {
     /// The argument drawn as a dropdown while it holds text.
     #[serde(default, rename = "enumArg")]
     pub enum_arg: Option<EnumArg>,
+    /// A picker button after one argument (`pickArg`).
+    #[serde(default, rename = "pickArg")]
+    pub pick_arg: Option<OpPick>,
+    /// A picker button after the whole operator (`pickOp`).
+    #[serde(default, rename = "pickOp")]
+    pub pick_op: Option<OpPick>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -639,6 +672,8 @@ fn builtin_operators() -> HashMap<String, Operator> {
         suffix: suffix.into(),
         result,
         enum_arg,
+        pick_arg: None,
+        pick_op: None,
     };
     [
         ("Add", op("", "+", "", Number, None)),

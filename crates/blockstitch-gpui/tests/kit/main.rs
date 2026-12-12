@@ -22,6 +22,7 @@ mod marks;
 mod menus;
 mod notes;
 mod palette;
+mod picks;
 mod popups;
 mod property_form;
 mod scroll_view;

@@ -110,8 +110,18 @@ pub enum Kind {
     },
     /// A key shortcut drawn as keycaps.
     Keycap,
-    /// A value slot the host fills from a picker.
-    Pick,
+    /// A value slot the host fills from a picker: a click asks for `action`.
+    Pick {
+        action: String,
+        tip: Option<String>,
+    },
+    /// An operator's picker button, after its argument `arg` (`pickArg`)
+    /// or after it all (`pickOp`).
+    PickButton {
+        action: String,
+        tip: Option<String>,
+        arg: Option<usize>,
+    },
     /// The first line of a multi-line text, with a "+N lines" badge; a
     /// click opens the whole text in the bigger editor.
     Summary {
@@ -393,6 +403,23 @@ impl Context<'_> {
             w,
             h,
         )
+    }
+
+    /// A 27 px picker button with its icon (`ValueChip`'s pick buttons).
+    fn pick_button(&self, p: &crate::rows::OpPick, arg: Option<usize>, icon: &str) -> Node {
+        let mut glyph = self.icon(p.icon.as_deref().unwrap_or(icon), 14.0);
+        glyph.x = centred(27.0, 14.0);
+        glyph.y = centred(27.0, 14.0);
+        Node::new(
+            Kind::PickButton {
+                action: p.action.clone(),
+                tip: p.tip.clone(),
+                arg,
+            },
+            27.0,
+            27.0,
+        )
+        .with(vec![glyph])
     }
 
     fn icon(&self, name: &str, size: f64) -> Node {
@@ -1256,12 +1283,15 @@ impl Context<'_> {
                 let pick_on_click = expression
                     .as_ref()
                     .is_none_or(|e| !ins.get(e).is_some_and(truthy));
-                let active_pick = match (pick, pick_action) {
-                    (Some(p), _) => Some(p.icon.clone()),
+                let (active_pick, pick_spec) = match (pick, pick_action) {
+                    (Some(p), _) => (
+                        Some(p.icon.clone()),
+                        Some((p.action.clone().unwrap_or_default(), p.tip.clone())),
+                    ),
                     (None, Some(a)) if !a.is_empty() && pick_on_click => {
-                        Some(Some("chevron-down".into()))
+                        (Some(Some("chevron-down".into())), Some((a.clone(), None)))
                     }
-                    _ => None,
+                    _ => (None, None),
                 };
                 let opts = ChipOptions {
                     boxed: *bool,
@@ -1273,6 +1303,7 @@ impl Context<'_> {
                     monospace: *monospace,
                     key_mode: *key_capture,
                     active_pick,
+                    pick: pick_spec,
                     preview: false,
                 };
                 let chip = self.slot_chip(Slot::Field(field.clone()), &value, &opts)?;
@@ -1427,6 +1458,8 @@ impl Context<'_> {
             suffix: String::new(),
             result: crate::rows::Kind::Any,
             enum_arg: None,
+            pick_arg: None,
+            pick_op: None,
         };
         let op = (kind == "Op").then(|| reg.operator(str_of(value, "op")).unwrap_or(&unknown));
         let call_def = (kind == "Call")
@@ -1505,6 +1538,7 @@ impl Context<'_> {
                     leaf_placeholder: opts.leaf_placeholder.clone(),
                     key_mode: opts.key_mode,
                     active_pick: opts.active_pick.clone(),
+                    pick: opts.pick.clone(),
                     ..Default::default()
                 },
             );
@@ -1622,6 +1656,14 @@ impl Context<'_> {
                         };
                         parts.push((self.slot_chip(Slot::Arg(i), arg, &nested)?, Anchor::Centre));
                     }
+                    // The host's picker for this arg, while it holds typed text.
+                    if let Some(p) = op
+                        .pick_arg
+                        .as_ref()
+                        .filter(|p| p.index == Some(i) && str_of(arg, "kind") == "Text")
+                    {
+                        parts.push((self.pick_button(p, Some(i), "list"), Anchor::Centre));
+                    }
                     items.push((row(3.0, parts), Anchor::Centre));
                 }
                 if op.prefix.is_empty() && op.suffix.is_empty() && args.is_empty() {
@@ -1632,6 +1674,9 @@ impl Context<'_> {
                 }
                 if !op.suffix.is_empty() {
                     items.push(word(&op.suffix, NORMAL));
+                }
+                if let Some(p) = &op.pick_op {
+                    items.push((self.pick_button(p, None, "crosshair"), Anchor::Centre));
                 }
             }
             other => return unsupported(format!("{other} values")),
@@ -1896,7 +1941,8 @@ impl Context<'_> {
             let (w, h) = (36.0_f64.max(inner.w + 18.0), 27.0);
             inner.x = centred(w, inner.w);
             inner.y = centred(h, inner.h);
-            return Ok(Node::new(Kind::Pick, w, h).with(vec![inner]));
+            let (action, tip) = opts.pick.clone().unwrap_or_default();
+            return Ok(Node::new(Kind::Pick { action, tip }, w, h).with(vec![inner]));
         }
         if opts.multiline {
             if opts.monospace {
@@ -2276,6 +2322,8 @@ pub struct ChipOptions {
     pub key_mode: bool,
     /// The picker's icon, when the slot is filled from one.
     pub active_pick: Option<Option<String>>,
+    /// That picker's action and tooltip.
+    pub pick: Option<(String, Option<String>)>,
     /// The ghost a value drag carries (`dragPreview`): lit like a hover.
     pub preview: bool,
 }

@@ -201,7 +201,8 @@ pub(crate) fn takes_press(kind: &Kind) -> bool {
             | Kind::RemoveComponent(_)
             | Kind::EnumLeaf { .. }
             | Kind::Keycap
-            | Kind::Pick
+            | Kind::Pick { .. }
+            | Kind::PickButton { .. }
             | Kind::BoxLeaf { .. }
     )
 }
@@ -258,7 +259,8 @@ pub(crate) fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
         | Kind::RemoveComponent(_)
         | Kind::EnumLeaf { .. }
         | Kind::Keycap
-        | Kind::Pick
+        | Kind::Pick { .. }
+        | Kind::PickButton { .. }
         | Kind::Summary { .. } => inside(0.0, 0.0, w, h),
         _ => false,
     }

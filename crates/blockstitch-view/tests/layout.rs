@@ -88,7 +88,7 @@ fn boxes(strand: &Node) -> Vec<Rect> {
             Kind::AddComponent(_) => ("AddComponent", None, None, None),
             Kind::RemoveComponent(_) => ("RemoveComponent", None, None, None),
             Kind::Keycap => ("KeycapLeaf", None, None, None),
-            Kind::Pick => ("PickLeaf", None, None, None),
+            Kind::Pick { .. } => ("PickLeaf", None, None, None),
             Kind::Summary { .. } => ("SummaryLeaf", None, None, None),
             Kind::Badge => ("Badge", None, None, None),
             Kind::Boxes => ("Boxes", None, None, None),

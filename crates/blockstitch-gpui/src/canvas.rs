@@ -152,6 +152,27 @@ pub enum CanvasEvent {
         path: Vec<Step>,
         name: String,
     },
+    /// A click on a picker slot or button (`BlockRegistry.pickHandler`):
+    /// the host opens its picker and writes the choice back to the slot.
+    PickRequested(PickRequest),
+}
+
+/// What a picker slot asks the host for: Qt's `pickHandler(action,
+/// location, value, anchor)`, plus the block holding the slot.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PickRequest {
+    /// The host's picker (`pickSchedule`, `pickTime`, `pickWindow`...).
+    pub action: String,
+    /// The slot, its argument path included (`location.path`).
+    pub location: value_drag::Location,
+    /// What the slot holds now (`valueData`).
+    pub value: Value,
+    /// That value's kind: `Text`, `Number`, `Op`...
+    pub kind: String,
+    /// The block whose field holds the slot; None for a floating value.
+    pub instruction: Option<value_drag::InstructionAt>,
+    /// The clicked button's box in window pixels, to open a picker beside.
+    pub anchor: (f64, f64, f64, f64),
 }
 
 /// Deletion commands sent when the editor's palette receives a canvas drag.
@@ -227,6 +248,13 @@ impl PaletteLanding {
 }
 
 enum PressedRow {
+    Pick {
+        location: value_drag::Location,
+        action: String,
+        value: Value,
+        /// World pixels.
+        rect: (f64, f64, f64, f64),
+    },
     Key(value_drag::Location),
     Settings(SettingsTarget, String),
 }
@@ -650,6 +678,34 @@ impl StitchCanvas {
             .find_map(|s| find(&s.node, 0.0, 0.0, id))?;
         let k = self.zoom.zoom;
         Some((wx * k - self.view.content_x, wy * k - self.view.content_y))
+    }
+
+    /// The first laid-out piece whose kind passes `pred`, as (x, y, w, h) in
+    /// view pixels.
+    pub fn node_rect(&self, pred: impl Fn(&Kind) -> bool) -> Option<(f64, f64, f64, f64)> {
+        fn find(
+            node: &Node,
+            ox: f64,
+            oy: f64,
+            pred: &dyn Fn(&Kind) -> bool,
+        ) -> Option<(f64, f64, f64, f64)> {
+            let (x, y) = (ox + node.x, oy + node.y);
+            if pred(&node.kind) {
+                return Some((x, y, node.w, node.h));
+            }
+            node.children.iter().find_map(|c| find(c, x, y, pred))
+        }
+        let (x, y, w, h) = self
+            .strands
+            .iter()
+            .find_map(|s| find(&s.node, 0.0, 0.0, &pred))?;
+        let k = self.zoom.zoom;
+        Some((
+            x * k - self.view.content_x,
+            y * k - self.view.content_y,
+            w * k,
+            h * k,
+        ))
     }
 
     /// The marks shown now.
@@ -1669,6 +1725,51 @@ impl StitchCanvas {
         cx.stop_propagation();
     }
 
+    /// A pick's request, with the block holding the slot as it is now.
+    fn pick_request(
+        &self,
+        location: value_drag::Location,
+        action: String,
+        value: Value,
+        (x, y, w, h): (f64, f64, f64, f64),
+    ) -> PickRequest {
+        let instruction = match &location {
+            value_drag::Location::Field {
+                strand_id, index, ..
+            } => self
+                .refs()
+                .into_iter()
+                .find(|s| s.id == strand_id)
+                .and_then(|strand| {
+                    let (last, base) = index.split_last()?;
+                    let list =
+                        blockstitch_view::drag::list_for(&self.layout(), strand.blocks, base);
+                    Some(value_drag::InstructionAt {
+                        strand: strand_id.clone(),
+                        path: index.clone(),
+                        instruction: list.get(last.index)?.clone(),
+                    })
+                }),
+            value_drag::Location::Floating { .. } => None,
+        };
+        let k = self.zoom.zoom;
+        let origin = self.window_origin.get();
+        let anchor = (
+            f64::from(origin.x) + x * k - self.view.content_x,
+            f64::from(origin.y) + y * k - self.view.content_y,
+            w * k,
+            h * k,
+        );
+        PickRequest {
+            kind: value["kind"].as_str().unwrap_or_default().to_string(),
+            action,
+            location,
+            value,
+            instruction,
+            anchor,
+        }
+    }
+
     fn current_instruction(
         &self,
         original: &value_drag::InstructionAt,
@@ -1757,6 +1858,26 @@ impl StitchCanvas {
             self.row_press = Some(RowPress::new(at, PressedRow::Key(location)));
             return true;
         }
+        // A pick clicks on release, as its TapHandler does.
+        if let RowControl::Pick {
+            location,
+            action,
+            value,
+            ..
+        } = choice.target
+        {
+            let rect = (choice.x, choice.y, choice.width, choice.bottom - choice.y);
+            self.row_press = Some(RowPress::new(
+                at,
+                PressedRow::Pick {
+                    location,
+                    action,
+                    value,
+                    rect,
+                },
+            ));
+            return true;
+        }
         if let RowControl::RemoveComponent { mut at, component } = choice.target {
             component.set(&mut at.instruction, false);
             cx.emit(CanvasEvent::InstructionEdited(at));
@@ -1807,6 +1928,7 @@ impl StitchCanvas {
                         | RowControl::KeyCapture(_)
                         | RowControl::Screen { .. }
                         | RowControl::ReporterScreen { .. }
+                        | RowControl::Pick { .. }
                         | RowControl::Action { .. } => {
                             return;
                         }
@@ -1990,6 +2112,15 @@ impl StitchCanvas {
                     }
                     Some(PressedRow::Settings(target, button)) => {
                         self.open_block_settings(target, &button, window, cx)
+                    }
+                    Some(PressedRow::Pick {
+                        location,
+                        action,
+                        value,
+                        rect,
+                    }) => {
+                        let request = self.pick_request(location, action, value, rect);
+                        cx.emit(CanvasEvent::PickRequested(request));
                     }
                     None => {}
                 }

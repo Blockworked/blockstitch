@@ -271,7 +271,10 @@ impl Painter<'_> {
                     }));
                 }
             }
-            Kind::Field | Kind::Keycap | Kind::Pick | Kind::Summary { .. } => out.push(field()),
+            Kind::Field | Kind::Keycap | Kind::Pick { .. } | Kind::Summary { .. } => {
+                out.push(field())
+            }
+            Kind::PickButton { .. } => out.push(field()),
             Kind::Button { .. } => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
             Kind::ReporterSettings { text, .. } => self.paint_control(
                 &crate::controls::Control::Button(crate::controls::Button {

@@ -403,6 +403,14 @@ pub enum RowControl {
         at: InstructionAt,
         component: crate::rows::Component,
     },
+    /// A picker slot or button: the host fills `location` from `action`
+    /// (`BlockRegistry.requestPick`). `value` is what the slot holds now.
+    Pick {
+        location: Location,
+        action: String,
+        value: Value,
+        tip: Option<String>,
+    },
 }
 
 pub struct RowControlAt {
@@ -417,10 +425,16 @@ pub struct RowControlAt {
 /// Finds the field or component button under a press in paint order.
 pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<RowControlAt> {
     let mut hit = None;
+    // The value of the chip a pick sits in.
+    let mut chip_value: Option<Value> = None;
+    let mut picked: Option<Value> = None;
     for n in board.nodes {
         let mut block = None;
         walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
             let over = x >= nx && y >= ny && x < nx + node.w && y < ny + node.h;
+            if over && matches!(node.kind, Kind::Chip { .. }) {
+                chip_value = node.held.as_deref().cloned();
+            }
             match &node.kind {
                 Kind::Block { surface, id, .. }
                     if crate::drag::hit_test(surface, x - nx, y - ny) =>
@@ -439,6 +453,10 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
                     if over =>
                 {
                     hit = Some((&node.kind, block, at, nx, ny, node.w, ny + node.h));
+                }
+                Kind::Pick { .. } | Kind::PickButton { .. } if over => {
+                    hit = Some((&node.kind, block, at, nx, ny, node.w, ny + node.h));
+                    picked = chip_value.clone();
                 }
                 Kind::Chip { .. } if over => hit = None,
                 kind if over && takes_press(kind) => hit = None,
@@ -536,6 +554,39 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
             },
             vec![],
         ),
+        Kind::Pick { action, tip } => (
+            RowControl::Pick {
+                location: location(&ids, &at?)?,
+                action: action.clone(),
+                value: picked.unwrap_or(Value::Null),
+                tip: tip.clone(),
+            },
+            vec![],
+        ),
+        Kind::PickButton { action, tip, arg } => {
+            let mut location = location(&ids, &at?)?;
+            let held = picked.unwrap_or(Value::Null);
+            let value = match arg {
+                Some(i) => {
+                    match &mut location {
+                        Location::Field { path, .. } | Location::Floating { path, .. } => {
+                            path.push(*i)
+                        }
+                    }
+                    held["args"][*i].clone()
+                }
+                None => held,
+            };
+            (
+                RowControl::Pick {
+                    location,
+                    action: action.clone(),
+                    value,
+                    tip: tip.clone(),
+                },
+                vec![],
+            )
+        }
         _ => return None,
     };
     Some(RowControlAt {
