@@ -214,6 +214,38 @@ The GPUI canvas has these host hooks too:
   returns the text to show, translated, or None to hide that one.
 - `node_rect(|kind| ...)` finds a laid-out piece's box in view pixels.
 
+### Accessibility in the GPUI kit
+
+Each kit view puts its own nodes in GPUI's AccessKit tree, so a host
+doesn't wrap them. Roles, values and states come from the control; a focus
+move is announced because the node sits on the element holding the focus.
+
+- `StitchControl` reads as a button, check box, switch, slider, combo box
+  or text field. Its name is `accessible_name` if set
+  (`set_accessible_name(Some(name), cx)`, Qt's `Accessible.name`), else its
+  text, a field's placeholder, or its tooltip. Name every icon-only button,
+  combo, slider and field that has no placeholder, translated.
+  `accessible_description` is read after it, `accessible_id` is a stable id
+  for automation. A password field never exposes its text.
+- A disabled control is marked disabled on its node (GPUI has no setter, so
+  the kit sets AccessKit's flag itself) and offers no actions. A reader's
+  click, expand, increment or new value runs through
+  `StitchControl::accessible_action`, as the pointer would.
+- `StitchMenu::accessible_name`, `StitchList::accessible_name`,
+  `StitchProgress::accessible_name` and `StitchCanvas::accessible_name`
+  (default "Blocks") name those. The lit menu row and the current list row
+  are reported as focused.
+- A dialog is named by its title, which is also a heading; its close button
+  says "Close" until `close_button()` is renamed.
+- `StitchLabel` stays out of the tree unless given `.id(id)` (text) or
+  `.heading(id, level)`. The id must be unique among its siblings and the
+  same every frame; GPUI drops a repeated id and asserts in debug builds.
+- The canvas lists each strand's blocks, named by their labels and slot
+  values, mouth blocks a level deeper. Up, Down, Home and End move a current
+  block (`current_block`, `set_current_block`), outlined while the keyboard
+  chose it. Editing a block from the keyboard, comments, and the value
+  slots inside a block are not exposed yet.
+
 Where the GPUI kit looks better than Qt it keeps that look: tooltips use the
 theme tokens, separators use `border` (Qt's `borderSoft` vanishes on
 `panelRaised`), a danger button never takes the accent fill, the progress bar
@@ -424,6 +456,8 @@ committing.
 | Each app's palette drag code | `PaletteDragController` |
 | Each app's Make a Block dialog | `BlockDefinitionEditor` |
 | Each app's custom-call argument builder | `BlockRegistry.freshCallArgs` |
+| A GPUI host wrapping kit controls in its own AccessKit nodes | the kit's own nodes; name them with `set_accessible_name` and drop the wrapper |
+| A GPUI host fading a disabled button's label itself | the kit fades it (and `StitchButton` in Qt); drop the extra opacity |
 | QML file lists in `build.rs` and the site's CMake | `qml/module.json` |
 | `blockstitch-ffi` ABI v1 (a fixed stand-in document) | ABI v2: `Host` + `export_abi!` |
 | `BlockRegistry.recordingTargets`, `BlockCanvas.recordingTargetId`, `recordingTargetRequested` | a host `blockMenu` item; `BlockCanvas.markedStrandId` + `BlockRegistry.strandMark` for the badge |
