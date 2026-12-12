@@ -76,7 +76,7 @@ fn text_selection_and_background_pan_follow_qt(cx: &mut TestAppContext) {
         edits: Vec<Value>,
     }
 
-    let source = include_str!("../../../tests/parity/fixtures/fields/pan.json");
+    let source = include_str!("../../../../tests/parity/fixtures/fields/pan.json");
     let trace: Trace = serde_json::from_str(source).unwrap();
     let expected: Value = serde_json::from_str(source).unwrap();
     let mut registry = Registry::default();
@@ -663,7 +663,7 @@ fn palette_landing_replays_qt_document_and_reply_order(cx: &mut TestAppContext) 
         traces: Vec<Trial>,
     }
     let trace: LandingTrace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/palette-drag/landing.json"
+        "../../../../tests/parity/fixtures/palette-drag/landing.json"
     ))
     .unwrap();
     let geo: Geometry = serde_json::from_str(
@@ -781,7 +781,7 @@ fn palette_lock_and_host_variable_fields_replay_qt(cx: &mut TestAppContext) {
         edits: Vec<Value>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/palette-drag/variable.json"
+        "../../../../tests/parity/fixtures/palette-drag/variable.json"
     ))
     .unwrap();
     let mut registry = Registry::default();
@@ -1016,7 +1016,7 @@ fn component_edits_replay_the_qt_instruction_log(cx: &mut TestAppContext) {
     }
 
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/trace.json"
+        "../../../../tests/parity/fixtures/fields/trace.json"
     ))
     .unwrap();
     let mut registry = Registry::default();
@@ -1210,7 +1210,7 @@ fn custom_statement_settings_replay_qt_conflict_and_apply(cx: &mut TestAppContex
         edits: Vec<InstructionAt>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/settings.json"
+        "../../../../tests/parity/fixtures/fields/settings.json"
     ))
     .unwrap();
     let document = |instruction: &Value| Document {
@@ -1341,7 +1341,7 @@ fn custom_reporter_settings_replay_qt_and_keep_saved_value(cx: &mut TestAppConte
         edits: Vec<Replacement>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/reporter-settings.json"
+        "../../../../tests/parity/fixtures/fields/reporter-settings.json"
     ))
     .unwrap();
     let (view, cx) = cx.add_window_view(|_, cx| {
@@ -1439,7 +1439,7 @@ fn settings_replays_qt_nested_leaf_edit_on_apply(cx: &mut TestAppContext) {
         edits: Vec<InstructionAt>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/nested-settings.json"
+        "../../../../tests/parity/fixtures/fields/nested-settings.json"
     ))
     .unwrap();
     let (view, cx) = cx.add_window_view(|_, cx| StitchCanvas::new(
@@ -1534,7 +1534,7 @@ fn palette_factories_replay_qt_placement(cx: &mut TestAppContext) {
         edits: Vec<PaletteEdit>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/palette-drag/factories.json"
+        "../../../../tests/parity/fixtures/palette-drag/factories.json"
     ))
     .unwrap();
     let (view, cx) = cx.add_window_view(|_, cx| {
@@ -1592,7 +1592,7 @@ fn palette_drop_into_empty_reporter_branch_matches_qt(cx: &mut TestAppContext) {
     }
 
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/palette-drag/reporter-branch.json"
+        "../../../../tests/parity/fixtures/palette-drag/reporter-branch.json"
     ))
     .unwrap();
     let PaletteEdit::InsertInstruction { instruction, .. } = &trace.edit else {
@@ -1646,7 +1646,7 @@ fn block_menu_replays_qt_host_rows_and_action(cx: &mut TestAppContext) {
         edits: Vec<Value>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/menu/host.json"
+        "../../../../tests/parity/fixtures/menu/host.json"
     ))
     .unwrap();
     let mut registry = Registry::default();
@@ -1738,7 +1738,7 @@ fn block_menu_rows_take_labels_from_the_clicked_strand(cx: &mut TestAppContext) 
         row: Row,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/menu/host.json"
+        "../../../../tests/parity/fixtures/menu/host.json"
     ))
     .unwrap();
     let mut registry = Registry::default();
@@ -1809,7 +1809,7 @@ fn reveal_instruction_centers_and_flashes_the_block(cx: &mut TestAppContext) {
         row: Row,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/menu/host.json"
+        "../../../../tests/parity/fixtures/menu/host.json"
     ))
     .unwrap();
     let mut registry = Registry::default();
@@ -1843,7 +1843,9 @@ fn reveal_instruction_centers_and_flashes_the_block(cx: &mut TestAppContext) {
     cx.update(|_, app| {
         let canvas = view.read(app);
         assert_eq!(canvas.run_state().flash.as_deref(), Some("s2a"));
-        let picked = canvas.pick_block((450.0, 300.0)).expect("a block at the view's center");
+        let picked = canvas
+            .pick_block((450.0, 300.0))
+            .expect("a block at the view's center");
         assert_eq!(picked.strand, "s2");
     });
 }
@@ -1866,7 +1868,7 @@ fn attached_and_detached_tails_keep_the_qt_source_mouth_collapsed(cx: &mut TestA
         edits: Vec<Edit>,
     }
     let traces: Vec<Trace> = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/drag/source-collapse.json"
+        "../../../../tests/parity/fixtures/drag/source-collapse.json"
     ))
     .unwrap();
     for trace in traces {
@@ -1977,7 +1979,7 @@ fn animated_branch_drops_keep_the_qt_confirmation_geometry(cx: &mut TestAppConte
     }
 
     let traces: Vec<Trace> = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/drag/drop-confirmation.json"
+        "../../../../tests/parity/fixtures/drag/drop-confirmation.json"
     ))
     .unwrap();
     let clock = cx.executor();
@@ -2113,7 +2115,7 @@ fn canvas_growth_during_drag_keeps_the_qt_landing(cx: &mut TestAppContext) {
         edits: Vec<Edit>,
     }
     let traces: Vec<Trace> = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/drag/resize.json"
+        "../../../../tests/parity/fixtures/drag/resize.json"
     ))
     .unwrap();
     for trace in traces {
@@ -2186,7 +2188,7 @@ fn a_zoomed_snap_lands_at_the_qt_preview(cx: &mut TestAppContext) {
     }
 
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/drag/snap-gap-resize.json"
+        "../../../../tests/parity/fixtures/drag/snap-gap-resize.json"
     ))
     .unwrap();
     let doc = Document {
@@ -2276,7 +2278,7 @@ fn drops_hold_the_qt_landing_until_document_confirmation_at_each_zoom(cx: &mut T
     }
 
     let traces: Vec<Trace> = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/drag/release.json"
+        "../../../../tests/parity/fixtures/drag/release.json"
     ))
     .unwrap();
     for trace in traces {
@@ -2401,7 +2403,7 @@ fn zoom_buttons_follow_qt_center_and_reset(cx: &mut TestAppContext) {
         origin: (f64, f64),
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/scroll-view/zoom-buttons.json"
+        "../../../../tests/parity/fixtures/scroll-view/zoom-buttons.json"
     ))
     .unwrap();
     let strand_x = trace.strand["x"].as_f64().unwrap();

@@ -87,7 +87,7 @@ fn frame(cx: &mut VisualTestContext) {
 #[gpui::test]
 fn host_editor_wins_and_reports_what_qml_reported(cx: &mut TestAppContext) {
     let qt: Value = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/property-gestures/host-editor.json"
+        "../../../../tests/parity/fixtures/property-gestures/host-editor.json"
     ))
     .unwrap();
     let shown = Rc::new(RefCell::new(None));

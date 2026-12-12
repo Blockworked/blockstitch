@@ -46,7 +46,7 @@ fn drag_to_trash_replays_qt_deletion_commands(cx: &mut TestAppContext) {
         cases: Vec<Case>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/palette-drag/trash.json"
+        "../../../../tests/parity/fixtures/palette-drag/trash.json"
     ))
     .unwrap();
     let doc = Document {
@@ -173,7 +173,7 @@ fn key_fields_replay_qt_capture_without_starting_a_drag(cx: &mut TestAppContext)
         gestures: Vec<Gesture>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/key.json"
+        "../../../../tests/parity/fixtures/fields/key.json"
     ))
     .unwrap();
     let kind = trace.instruction["type"].as_str().unwrap().to_owned();

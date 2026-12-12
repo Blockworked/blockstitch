@@ -392,11 +392,11 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
     }
 
     let trace: Value = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/fields/palette.json"
+        "../../../../tests/parity/fixtures/fields/palette.json"
     ))
     .unwrap();
     let row = serde_json::from_str::<Value>(include_str!(
-        "../../../tests/parity/fixtures/fields/trace.json"
+        "../../../../tests/parity/fixtures/fields/trace.json"
     ))
     .unwrap()["row"]
         .clone();
@@ -514,7 +514,7 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
 fn operator_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
     replay_value_draft(
         cx,
-        include_str!("../../../tests/parity/fixtures/fields/operator-draft.json"),
+        include_str!("../../../../tests/parity/fixtures/fields/operator-draft.json"),
         "value",
         "0",
     );
@@ -524,7 +524,7 @@ fn operator_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
 fn instruction_value_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
     replay_value_draft(
         cx,
-        include_str!("../../../tests/parity/fixtures/fields/instruction-draft.json"),
+        include_str!("../../../../tests/parity/fixtures/fields/instruction-draft.json"),
         "instruction",
         "7",
     );

@@ -20,7 +20,7 @@ impl Render for Panel {
 #[gpui::test]
 fn dock_gestures_replay_the_qt_event_log(cx: &mut TestAppContext) {
     let trials: Vec<Value> = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/dock/trace.json"
+        "../../../../tests/parity/fixtures/dock/trace.json"
     ))
     .unwrap();
     for trial in trials {

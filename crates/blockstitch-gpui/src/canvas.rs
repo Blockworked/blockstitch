@@ -669,14 +669,8 @@ impl StitchCanvas {
             center_y - self.view.height / 2.0,
         );
         self.zoom.glide = None;
-        self.scroll.scroll_to(
-            &mut self.view,
-            left,
-            top,
-            true,
-            0.0,
-            0.0,
-        );
+        self.scroll
+            .scroll_to(&mut self.view, left, top, true, 0.0, 0.0);
         self.last_frame = None;
         self.flash(id, cx);
         true

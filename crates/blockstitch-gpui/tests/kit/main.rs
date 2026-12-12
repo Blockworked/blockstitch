@@ -1,0 +1,27 @@
+//! Every integration test in one binary: each test file linking GPUI on its
+//! own made a 60 MB executable apiece.
+
+#[path = "../../../blockstitch-view/tests/support/dialog_state.rs"]
+mod dialog_state;
+#[path = "../../examples/toy_host/host.rs"]
+mod host;
+
+mod area;
+mod buttons;
+mod canvas;
+mod collections;
+mod controls;
+mod definition;
+mod dialog;
+mod dock;
+mod editor;
+mod expand;
+mod header_drag;
+mod hover;
+mod marks;
+mod notes;
+mod palette;
+mod popups;
+mod property_form;
+mod scroll_view;
+mod toy_host;

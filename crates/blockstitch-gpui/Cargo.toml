@@ -10,6 +10,52 @@ publish = false
 description = "Experimental GPUI renderer for Blockstitch's block canvas"
 license = "GPL-3.0-or-later"
 
+# Nothing here holds unit tests: without `test = false` cargo test links a
+# test harness copy of the lib, every bin and the example (60 MB each).
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "canvas"
+test = false
+
+[[bin]]
+name = "definition"
+test = false
+
+[[bin]]
+name = "dialog"
+test = false
+
+[[bin]]
+name = "editor"
+test = false
+
+[[bin]]
+name = "gallery"
+test = false
+
+[[bin]]
+name = "palette"
+test = false
+
+[[bin]]
+name = "popups"
+test = false
+
+[[bin]]
+name = "property"
+test = false
+
+[[bin]]
+name = "spike"
+test = false
+
+[[example]]
+name = "toy_host"
+test = false
+
 [dependencies]
 blockstitch-core = { path = "../blockstitch-core" }
 blockstitch-view = { path = "../blockstitch-view" }
@@ -20,10 +66,14 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 
+# Line tables only: full debug info made each GPUI-linking binary hundreds
+# of MB, and every test and bin links its own copy.
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 [dev-dependencies]
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9", features = ["test-support"] }

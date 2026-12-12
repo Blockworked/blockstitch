@@ -16,4 +16,4 @@ and test from this folder: `cargo build`, `cargo test`.
 - `examples/toy_host/`: `docs/hosting.md`'s toy host on GPUI. A palette and
   a canvas over a real `blockstitch-core` document; every canvas event becomes
   a core edit, one undo step each (Ctrl+Z, Ctrl+Shift+Z). `cargo run --example
-  toy_host`. `tests/toy_host.rs` drives it with pointer and key events.
+  toy_host`. `tests/kit/toy_host.rs` drives it with pointer and key events.

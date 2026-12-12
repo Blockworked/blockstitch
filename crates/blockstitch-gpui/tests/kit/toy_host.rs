@@ -2,8 +2,7 @@
 //! through the palette and canvas must land in the core document, one undo
 //! step per gesture.
 
-#[path = "../examples/toy_host/host.rs"]
-mod host;
+use crate::host;
 
 use blockstitch_core::graph::Instruction;
 use blockstitch_core::value::Value;

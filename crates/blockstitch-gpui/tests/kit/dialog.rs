@@ -3,8 +3,7 @@
 //! a press outside) goes in as pointer and key events, and must emit what
 //! the QML emitted and leave the same texts and changes.
 
-#[path = "../../blockstitch-view/tests/support/dialog_state.rs"]
-mod dialog_state;
+use crate::dialog_state;
 
 use std::cell::RefCell;
 use std::rc::Rc;

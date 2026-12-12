@@ -24,7 +24,7 @@ fn scroll_view_keeps_both_qt_wheel_axes(cx: &mut TestAppContext) {
         states: Vec<(f64, f64)>,
     }
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/scroll-view/trace.json"
+        "../../../../tests/parity/fixtures/scroll-view/trace.json"
     ))
     .unwrap();
     let (view, cx) = cx.add_window_view(|_, cx| {
@@ -96,7 +96,7 @@ fn page_replays_qt_scrolling_wrapping_and_focus_reveal(cx: &mut TestAppContext) 
     }
 
     let trace: Trace = serde_json::from_str(include_str!(
-        "../../../tests/parity/fixtures/scroll-view/page.json"
+        "../../../../tests/parity/fixtures/scroll-view/page.json"
     ))
     .unwrap();
     let field_bounds = Rc::new(Cell::new(Bounds::default()));
