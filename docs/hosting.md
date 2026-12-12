@@ -175,6 +175,50 @@ The GPUI controls kit has a few hooks for host dialogs and menus:
   frame's shadow margin and corners, as Blockwork's AppDialog does.
 - `StitchDialog::focus_on_open(handle)` gives a content field the keyboard
   once the dialog first paints (`onOpened: field.forceActiveFocus()`).
+- `StitchDialog::set_button_danger(index, danger, cx)` paints a footer
+  button in `danger` (Delete, Discard); `footer_button(index)` returns it.
+- `MenuItem::separator()` is a divider row in a `StitchMenu`; it can't be
+  hovered, chosen or reached with the arrow keys.
+- `StitchControl::set_tooltip(Some(text), cx)` shows a hover tooltip after
+  `tooltip_delay` (500 ms); a press or leave hides it.
+- A combo's `placeholder_text` shows, dimmed, while nothing is chosen.
+  `placeholder_rows` lists rows shown dimmed that can't be chosen ("Choose a
+  window"); the keys skip them.
+- `label::StitchLabel` is a text run with `.mono()` (the design language's
+  monospace stack, also `label::mono_font(weight)`) and
+  `.elide(Elide::Middle, width)` for long paths; `label::elide` does the
+  same for any text.
+- `progress::StitchProgress::new(kit, value, width)` is a progress bar:
+  `Some(0.0..=1.0)` eases to the value, `None` sweeps (still at Instant
+  motion). Change it with `set_value(value, cx)`.
+- `list::StitchList::new(kit, rows, size, cx)` is a keyboard-focusable list
+  (`focus(window, cx)`): arrows, Home/End, Page Up/Down, Enter, and
+  `ListRow::placeholder` rows it skips. It emits `ListEvent::CurrentChanged`
+  and `Activated` (Enter or double click).
+
+The GPUI canvas has these host hooks too:
+
+- A value piece's `pick: {icon, action, tip}`, and an operator's
+  `pickArg: {index, action, icon, tip}` or `pickOp: {action, icon, tip}`,
+  make a click send `CanvasEvent::PickRequested(PickRequest)`: Qt's
+  `pickHandler(action, location, value, anchor)` as `action`, `location`
+  (its `path` reaches into operator args), `value`, plus the value's `kind`,
+  the holding `instruction` and an `anchor` box in window pixels. Open the
+  picker there and write the choice back with a value edit at `location`.
+- `set_marked_strand(Some(StrandMark { strand, text, color }), cx)` badges
+  that strand's first block (`markedStrandId` + `strandMark`); `color: None`
+  is `danger`. `block_icon(id)` says where a block's row icon sits.
+- Breakpoints, markers, the strand badge, picker slots, keycaps, component
+  buttons and expand buttons show Qt's tooltips after Qt's delays.
+  `set_tooltip_provider(Some(Rc::new(|tip: &CanvasTip, english| ...)))`
+  returns the text to show, translated, or None to hide that one.
+- `node_rect(|kind| ...)` finds a laid-out piece's box in view pixels.
+
+Where the GPUI kit looks better than Qt it keeps that look: tooltips use the
+theme tokens, separators use `border` (Qt's `borderSoft` vanishes on
+`panelRaised`), a danger button never takes the accent fill, the progress bar
+sweeps while indeterminate, and a list shows its focus ring only for the
+keyboard.
 
 The palette groups blocks by category. Give it `sections` to order them
 within one: `[{category, title, action, items}]`, where `items` names
