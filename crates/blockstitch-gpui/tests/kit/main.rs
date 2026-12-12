@@ -6,6 +6,7 @@ mod dialog_state;
 #[path = "../../examples/toy_host/host.rs"]
 mod host;
 
+mod access;
 mod area;
 mod buttons;
 mod canvas;

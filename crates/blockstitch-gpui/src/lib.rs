@@ -4,6 +4,7 @@
 //! (`tests/parity/dump.js`) with GPUI, so text and outline rendering can be
 //! compared pixel for pixel before any layout is ported.
 
+pub mod access;
 pub mod canvas;
 pub mod collections;
 pub mod controls;

@@ -16,13 +16,15 @@ use blockstitch_view::paint::{FontMetrics, Painter, theme};
 use blockstitch_view::popups::COMBO_ROW;
 use blockstitch_view::scene::Item;
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementInputHandler,
-    EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font, FontFeatures, FontStyle,
-    FontWeight, HitboxBehavior, KeyDownEvent, KeyUpEvent, LineLayout, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription, Task, TextRun,
-    UTF16Selection, Window, WindowTextSystem, canvas, deferred, div, point, prelude::*, px, size,
+    AccessibleAction, App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase,
+    ElementInputHandler, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font,
+    FontFeatures, FontStyle, FontWeight, HitboxBehavior, KeyDownEvent, KeyUpEvent, LineLayout,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription,
+    Task, TextRun, UTF16Selection, Window, WindowTextSystem, canvas, deferred, div, point,
+    prelude::*, px, size,
 };
 
+use crate::access::{AccessNode, control_node};
 use crate::popups::{Pointer, surface};
 use crate::text_input::{AreaPaint, FieldPaint, FieldState, Preedit, byte_of, utf16_of};
 use crate::tooltip::{TOOLTIP_DELAY, Tip};
@@ -313,6 +315,13 @@ pub struct StitchControl {
     /// Shown above it after `tooltip_delay` of hover (`ToolTip.text`).
     pub tooltip: Option<String>,
     pub tooltip_delay: Duration,
+    /// Its name for assistive technology (`Accessible.name`); else its own
+    /// text, a field's placeholder or its tooltip.
+    pub accessible_name: Option<String>,
+    /// Said after the name (`Accessible.description`).
+    pub accessible_description: Option<String>,
+    /// A stable id automation tools can find it by.
+    pub accessible_id: Option<String>,
     tip: Tip,
     _blink: Option<Task<()>>,
     _blur: Subscription,
@@ -407,6 +416,9 @@ impl StitchControl {
             area: Area::default(),
             tooltip: None,
             tooltip_delay: TOOLTIP_DELAY,
+            accessible_name: None,
+            accessible_description: None,
+            accessible_id: None,
             tip: Tip::default(),
             held_down,
             kit,
@@ -429,6 +441,116 @@ impl StitchControl {
             self.tooltip = text;
             self.tip.clear(cx);
         }
+    }
+
+    /// Names it for assistive technology, over its text and tooltip.
+    pub fn set_accessible_name(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        if self.accessible_name != name {
+            self.accessible_name = name;
+            cx.notify();
+        }
+    }
+
+    /// Its accessibility node as the next frame exposes it.
+    pub fn access_node(&self) -> AccessNode {
+        let lit = match (&self.control, self.list) {
+            (Control::Combo(c), Some(Some(i))) => c.model.get(i).map(String::as_str),
+            (Control::Combo(c), Some(None)) => Some(c.display_text()),
+            _ => None,
+        };
+        let mut n = control_node(
+            &self.shown_text_only(),
+            self.accessible_name.as_deref(),
+            self.tooltip.as_deref(),
+            lit,
+        );
+        if let Some(d) = self.accessible_description.clone() {
+            n.description = Some(d);
+        }
+        n.id = self.accessible_id.clone();
+        n
+    }
+
+    /// The spec with a field's live text, unmasked (the node masks it).
+    fn shown_text_only(&self) -> Control {
+        let mut c = self.control.clone();
+        if let (Control::Field(f), Some(s)) = (&mut c, &self.field) {
+            f.text = s.edit.text();
+        }
+        c
+    }
+
+    /// The actions a screen reader may ask of it now: none while disabled.
+    pub fn reader_actions(&self) -> Vec<AccessibleAction> {
+        use AccessibleAction::*;
+        if !enabled(&self.control) {
+            return vec![];
+        }
+        match &self.control {
+            Control::Button(_) | Control::Check(_) | Control::Switch(_) => vec![Click],
+            Control::Combo(_) => vec![Click, Expand, Collapse],
+            Control::Slider(_) => vec![Increment, Decrement, SetValue],
+            Control::Field(f) if !f.read_only && !f.password => vec![SetValue],
+            Control::Field(_) => vec![],
+        }
+    }
+
+    /// Does what a screen reader asked, as the pointer or keys would.
+    pub fn accessible_action(
+        &mut self,
+        action: AccessibleAction,
+        data: Option<&accesskit::ActionData>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use AccessibleAction::*;
+        if !self.reader_actions().contains(&action) {
+            return;
+        }
+        let open = self.list.is_some();
+        match (&mut self.control, action, data) {
+            (Control::Button(_), ..) => cx.emit(ControlEvent::Clicked),
+            (Control::Check(c), ..) => {
+                c.checked = !c.checked;
+                cx.emit(ControlEvent::Toggled(c.checked));
+            }
+            (Control::Switch(s), ..) => {
+                s.checked = !s.checked;
+                cx.emit(ControlEvent::Toggled(s.checked));
+            }
+            (Control::Combo(_), Click, _) | (Control::Combo(_), Expand, _) if !open => {
+                self.open_list(cx)
+            }
+            (Control::Combo(_), Click, _) | (Control::Combo(_), Collapse, _) if open => {
+                self.close_list(cx)
+            }
+            (Control::Slider(s), Increment | Decrement, _) => {
+                let old = s.value;
+                s.step(action == Increment);
+                if s.value != old {
+                    cx.emit(ControlEvent::Moved(s.value));
+                }
+            }
+            (Control::Slider(s), SetValue, Some(accesskit::ActionData::NumericValue(v))) => {
+                let old = s.value;
+                s.set_value(*v);
+                if s.value != old {
+                    cx.emit(ControlEvent::Moved(s.value));
+                }
+            }
+            (Control::Field(_), SetValue, Some(accesskit::ActionData::Value(v))) => {
+                if let Some(state) = &mut self.field {
+                    state.edit.key(Key::SelectAll, false);
+                    state.edit.insert(v);
+                }
+                self.edited(cx);
+            }
+            _ => return,
+        }
+        if !self.focus.is_focused(window) {
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
     }
 
     /// The tooltip showing now, once hover has outlasted its delay.
@@ -1208,8 +1330,15 @@ impl Render for StitchControl {
             _ => None,
         };
 
-        div()
-            .track_focus(&self.focus)
+        let node = self.access_node();
+        let mut root = node.apply(div().id("stitch-control"));
+        for action in self.reader_actions() {
+            let this = cx.entity().downgrade();
+            root = root.on_a11y_action(action, move |data, window, cx| {
+                let _ = this.update(cx, |c, cx| c.accessible_action(action, data, window, cx));
+            });
+        }
+        root.track_focus(&self.focus)
             .w(px(w as f32))
             .h(px(h as f32))
             .on_key_down(cx.listener(Self::key_down))

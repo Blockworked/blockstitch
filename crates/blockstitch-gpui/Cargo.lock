@@ -654,6 +654,7 @@ dependencies = [
 name = "blockstitch-gpui"
 version = "0.0.0"
 dependencies = [
+ "accesskit",
  "anyhow",
  "blockstitch-core",
  "blockstitch-view",

@@ -62,6 +62,8 @@ blockstitch-view = { path = "../blockstitch-view" }
 # One upstream commit for every GPUI crate; bump on purpose.
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9" }
 gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9", features = ["wayland", "x11"] }
+# The AccessKit GPUI builds on, for action data and node states.
+accesskit = "0.24"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
