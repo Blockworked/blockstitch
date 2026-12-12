@@ -372,3 +372,110 @@ fn marks_paint_and_click_as_qml(cx: &mut TestAppContext) {
         shown.join("\n")
     );
 }
+
+/// The basic document's canvas, for marks the trace doesn't cover.
+fn basic(cx: &mut TestAppContext) -> (Entity<StitchCanvas>, Vec<Value>, &mut VisualTestContext) {
+    let geo: Geometry = serde_json::from_str(
+        &std::fs::read_to_string(format!("{ROOT}/geometry/basic.json")).unwrap(),
+    )
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(geo.document.rows.clone());
+    registry.register_operators(geo.document.operators.clone());
+    let mut all = geo.measures.clone();
+    all.extend(geo.scene.measures.iter().cloned());
+    let strands = geo.document.strands.clone();
+    let doc = Document {
+        strands: strands.clone(),
+        variables: geo.document.variables.clone(),
+        lists: geo.document.lists.clone(),
+        definitions: geo.document.definitions.clone(),
+        ..Default::default()
+    };
+    let fonts = geo.scene.fonts.clone();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, true, Some(Table::new(&all)), fonts));
+        StitchCanvas::new(
+            kit,
+            Rc::new(registry),
+            doc,
+            (900.0, 560.0),
+            (450.0, 280.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+    (view, strands, cx)
+}
+
+#[gpui::test]
+fn a_marked_strand_badges_its_first_block(cx: &mut TestAppContext) {
+    use blockstitch_gpui::canvas::StrandMark;
+    let (view, strands, cx) = basic(cx);
+    let paint = |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).items());
+    let rest = paint(cx);
+    let strand = strands[0]["id"].as_str().unwrap().to_string();
+    let first = strands[0]["instructions"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    view.update(cx, |v, cx| {
+        v.set_marked_strand(
+            Some(StrandMark {
+                strand: strand.clone(),
+                text: "Recording target".into(),
+                color: None,
+            }),
+            cx,
+        )
+    });
+    let now = paint(cx);
+    assert_eq!(now.len(), rest.len() + 1, "one badge");
+    let kit = cx.update(|_, cx| Kit::new(cx, true, None, vec![]));
+    let (danger, block) = (kit.painter().c("danger"), kit.painter().c("block"));
+    let badge = now.iter().find(|i| !rest.contains(i)).expect("a new item");
+    let Item::Rect {
+        w,
+        h,
+        radius,
+        color,
+        border,
+        border_width,
+        x,
+        y,
+        ..
+    } = badge
+    else {
+        panic!("the badge is a circle: {badge:?}")
+    };
+    assert_eq!((*w, *h, *radius, *border_width), (10.0, 10.0, 5.0, 2.0));
+    assert_eq!((color, border.as_deref()), (&danger, Some(block.as_str())));
+    // On the first block's row icon: 12 right of it and 8 above.
+    let state = view.read_with(cx, |v, _| v.run_state().clone());
+    assert_eq!(
+        state.strand_mark.as_ref().map(|m| m.strand.as_str()),
+        Some(strand.as_str())
+    );
+    let icon = view.read_with(cx, |v, _| v.block_icon(&first));
+    let (ix, iy) = icon.expect("the first block has a row icon");
+    assert_eq!((r2(*x), r2(*y)), (r2(ix + 12.0), r2(iy - 8.0)));
+    // A host color, then cleared.
+    view.update(cx, |v, cx| {
+        v.set_marked_strand(
+            Some(StrandMark {
+                strand: strand.clone(),
+                text: String::new(),
+                color: Some("#3ccf6e".into()),
+            }),
+            cx,
+        )
+    });
+    assert!(
+        paint(cx)
+            .iter()
+            .any(|i| matches!(i, Item::Rect { color, w, .. } if color == "#3ccf6e" && *w == 10.0))
+    );
+    view.update(cx, |v, cx| v.set_marked_strand(None, cx));
+    assert_eq!(paint(cx), rest);
+}

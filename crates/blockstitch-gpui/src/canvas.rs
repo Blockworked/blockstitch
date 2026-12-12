@@ -19,6 +19,7 @@ use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, HeaderPiece, HeaderS
 use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
+pub use blockstitch_view::marks::StrandMark;
 use blockstitch_view::marks::{MarkHit, RunState, mark_at};
 use blockstitch_view::measure::NORMAL;
 use blockstitch_view::menus::{self, HostItem, Menu, MenuSetup, Sent, Target};
@@ -621,6 +622,34 @@ impl StitchCanvas {
         self.run.breakpoints = ids;
         self.repaint();
         cx.notify();
+    }
+
+    /// Badges a strand's first block, or clears it with None
+    /// (`BlockCanvas.markedStrandId` with `BlockRegistry.strandMark`).
+    pub fn set_marked_strand(&mut self, mark: Option<StrandMark>, cx: &mut Context<Self>) {
+        if self.run.strand_mark != mark {
+            self.run.strand_mark = mark;
+            self.repaint();
+            cx.notify();
+        }
+    }
+
+    /// Where block `id`'s row icon sits, in view pixels.
+    pub fn block_icon(&self, id: &str) -> Option<(f64, f64)> {
+        fn find(node: &Node, ox: f64, oy: f64, id: &str) -> Option<(f64, f64)> {
+            let (x, y) = (ox + node.x, oy + node.y);
+            if matches!(&node.kind, Kind::Block { id: b, .. } if b == id) {
+                let (ix, iy) = blockstitch_view::marks::row_icon(node)?;
+                return Some((x + ix, y + iy));
+            }
+            node.children.iter().find_map(|c| find(c, x, y, id))
+        }
+        let (wx, wy) = self
+            .strands
+            .iter()
+            .find_map(|s| find(&s.node, 0.0, 0.0, id))?;
+        let k = self.zoom.zoom;
+        Some((wx * k - self.view.content_x, wy * k - self.view.content_y))
     }
 
     /// The marks shown now.

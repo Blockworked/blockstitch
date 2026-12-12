@@ -494,6 +494,26 @@ impl Painter<'_> {
                 });
             }
             self.paint_marks(marks, x, y, w, h, out);
+            if let Some(color) = &marks.badge
+                && let Some((ix, iy)) = crate::marks::row_icon(node)
+            {
+                let (bx, by, bw, bh) = crate::marks::badge(ix, iy);
+                out.push(Item::Rect {
+                    x: x + bx,
+                    y: y + by,
+                    w: bw,
+                    h: bh,
+                    color: if color.is_empty() {
+                        self.c("danger")
+                    } else {
+                        color.clone()
+                    },
+                    radius: 5.0,
+                    border: Some(self.c(body.map_or("block", |b| b.fill))),
+                    border_width: 2.0,
+                    opacity: 1.0,
+                });
+            }
         }
     }
 
