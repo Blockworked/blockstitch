@@ -1,12 +1,14 @@
 //! StitchList: a StitchListView of hairline rows that takes the keyboard
 //! (a language list): arrows, Home/End and the page keys move the current
 //! row, Enter or Space activates it. Placeholder rows only hold a hint.
+//! A host can add a header row and a part at each row's end (`row_end`).
 
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-    Render, Role, ScrollHandle, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Context, CursorStyle, EventEmitter, FocusHandle, Focusable,
+    FontWeight, KeyDownEvent, Render, Role, ScrollHandle, SharedString, Window, div, prelude::*,
+    px,
 };
 
 use crate::access::AccessNode;
@@ -37,6 +39,18 @@ impl ListRow {
     }
 }
 
+/// The row above the list ("Language", "Completeness"): a column title
+/// and a dim note over the detail column, then a hairline.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListHeader {
+    pub text: String,
+    pub detail: String,
+}
+
+/// Draws the part between a row's text and its detail: the row's index,
+/// the row, and whether it is current.
+pub type RowEnd = Rc<dyn Fn(usize, &ListRow, bool) -> AnyElement>;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ListEvent {
     /// The current row moved, by click or key (`currentIndex`).
@@ -55,8 +69,17 @@ pub struct StitchList {
     pub row_height: f64,
     /// Focus came from a click, so no focus ring.
     mouse_focus: bool,
-    /// Its name for assistive technology ("Language"), if any.
+    /// Its name for assistive technology; else the header's text.
     pub accessible_name: Option<String>,
+    pub header: Option<ListHeader>,
+    pub row_end: Option<RowEnd>,
+    /// A fixed width for the detail text, right-aligned, so details line up.
+    pub detail_width: Option<f64>,
+    /// The current row's text in DemiBold, as the language list has it.
+    pub bold_current: bool,
+    /// Takes its parent's width and the height left in a flex column,
+    /// instead of `size`.
+    pub fill: bool,
 }
 
 impl EventEmitter<ListEvent> for StitchList {}
@@ -79,6 +102,11 @@ impl StitchList {
             row_height: 42.0,
             mouse_focus: false,
             accessible_name: None,
+            header: None,
+            row_end: None,
+            detail_width: None,
+            bold_current: false,
+            fill: false,
         }
     }
 
@@ -116,6 +144,13 @@ impl StitchList {
         self.mouse_focus = false;
         window.focus(&self.focus, cx);
         cx.notify();
+    }
+
+    /// The header row with its hairline: 12 px around a 13 px DemiBold line.
+    pub fn header_height(&self) -> f64 {
+        self.header.as_ref().map_or(0.0, |_| {
+            24.0 + self.kit.painter().measure.line_height(13.0, 600) + 1.0
+        })
     }
 
     fn choosable(&self, i: usize) -> bool {
@@ -156,7 +191,12 @@ impl StitchList {
 
     fn key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let n = self.rows.len();
-        let page = ((self.size.1 / self.row_height).floor() as usize).max(1);
+        let shown = if self.fill {
+            f64::from(self.scroll.bounds().size.height)
+        } else {
+            self.size.1 - self.header_height()
+        };
+        let page = ((shown / self.row_height).floor() as usize).max(1);
         let target = match (ev.keystroke.key.as_str(), self.current) {
             ("down", None) | ("home", _) => self.settle(0, true),
             ("up", None) | ("end", _) => self.settle(n.saturating_sub(1), false),
@@ -206,8 +246,12 @@ impl Render for StitchList {
         let ring = self.focus.is_focused(window) && !self.mouse_focus;
         let (w, h) = self.size;
         let count = self.rows.len();
+        let bold = self.bold_current;
+        let detail_width = self.detail_width;
+        let row_end = self.row_end.clone();
         let rows = self.rows.iter().enumerate().map(|(i, row)| {
             let on = self.current == Some(i);
+            let end = row_end.as_ref().map(|f| f(i, row, on));
             let text: SharedString = row.text.clone().into();
             let mut node = AccessNode::new(Role::ListBoxOption, row.text.clone());
             node.description = Some(row.detail.clone());
@@ -235,12 +279,15 @@ impl Render for StitchList {
                         .truncate()
                         .text_size(px(13.0))
                         .text_color(kit.c(if row.placeholder { "textDim" } else { "text" }))
+                        .when(on && bold, |d| d.font_weight(FontWeight::SEMIBOLD))
                         .child(text),
                 )
-                .when(!row.detail.is_empty(), |d| {
+                .children(end)
+                .when(!row.detail.is_empty() || detail_width.is_some(), |d| {
                     d.child(
                         div()
                             .flex_none()
+                            .when_some(detail_width, |d, w| d.w(px(w as f32)).flex().justify_end())
                             .text_size(px(12.0))
                             .text_color(kit.c("textDim"))
                             .child(row.detail.clone()),
@@ -248,24 +295,66 @@ impl Render for StitchList {
                 })
                 .on_click(cx.listener(move |this, ev, window, cx| this.click(i, ev, window, cx)))
         });
-        let node = AccessNode::new(
+        let header = self.header.clone();
+        let head_h = self.header_height();
+        let mut node = AccessNode::new(
             Role::ListBox,
-            self.accessible_name.clone().unwrap_or_default(),
+            self.accessible_name
+                .clone()
+                .or_else(|| header.as_ref().map(|h| h.text.clone()))
+                .unwrap_or_default(),
         );
+        // The header's note says what the detail column holds.
+        node.description = header.as_ref().map(|h| h.detail.clone());
         node.apply(div().id("stitch-list"))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
-            .w(px(w as f32))
-            .h(px(h as f32))
+            .when(self.fill, |d| d.flex_1().min_h_0().w_full())
+            .when(!self.fill, |d| d.w(px(w as f32)).h(px(h as f32)))
             .rounded(px(6.0))
             .border_1()
             .border_color(kit.c(if ring { "accent" } else { "borderSoft" }))
             .bg(kit.c("field"))
             .font_family(crate::FONT_FAMILY)
+            .flex()
+            .flex_col()
+            .when_some(header, |d, h| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .h(px((head_h - 1.0) as f32))
+                        .px(px(12.0))
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(13.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(kit.c("text"))
+                                .child(h.text),
+                        )
+                        .when(!h.detail.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(12.0))
+                                    .text_color(kit.c("textDim"))
+                                    .child(h.detail),
+                            )
+                        }),
+                )
+                .child(div().flex_none().h(px(1.0)).bg(kit.c("borderSoft")))
+            })
             .child(
                 div()
                     .id("stitch-list-rows")
-                    .size_full()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
                     .flex()

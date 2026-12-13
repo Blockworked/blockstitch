@@ -9,7 +9,9 @@ use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::label::{Elide, MONO_STACK, StitchLabel, elide, mono_family, mono_font};
 use blockstitch_gpui::list::{ListEvent, ListRow, StitchList};
 use blockstitch_gpui::progress::{StitchProgress, fill};
-use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, point, px};
+use gpui::{
+    AppContext, Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, point, px,
+};
 
 /// Every character 7 px wide, the ellipsis too.
 fn fixed(s: &str) -> f64 {
@@ -172,4 +174,110 @@ fn a_click_chooses_a_row_and_focuses_the_list(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(at, None, Modifiers::none());
     cx.simulate_click(at, Modifiers::none());
     assert_eq!(view.read_with(cx, |l, _| l.current()), Some(2));
+}
+
+#[gpui::test]
+fn a_list_header_and_row_ends(cx: &mut TestAppContext) {
+    use blockstitch_gpui::list::ListHeader;
+    use blockstitch_gpui::progress::{Look, bar};
+    use gpui::IntoElement;
+    let drawn = Rc::new(RefCell::new(vec![]));
+    let d = drawn.clone();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        let mut l = StitchList::new(
+            kit.clone(),
+            vec![
+                ListRow::new("System default"),
+                ListRow {
+                    detail: "92.0%".into(),
+                    ..ListRow::new("Deutsch")
+                },
+            ],
+            (300.0, 300.0),
+            cx,
+        );
+        l.header = Some(ListHeader {
+            text: "Language".into(),
+            detail: "Completeness".into(),
+        });
+        l.detail_width = Some(54.0);
+        l.bold_current = true;
+        l.row_end = Some(Rc::new(move |i, row: &ListRow, on| {
+            d.borrow_mut().push((i, row.text.clone(), on));
+            bar(&kit, 0.92, 68.0, Look::METER).into_any_element()
+        }));
+        l
+    });
+    cx.simulate_accessibility_activation();
+    view.update_in(cx, |l, window, cx| l.focus(window, cx));
+    cx.simulate_keystrokes("down");
+    let t = crate::access::tree(cx);
+    let list = crate::access::named(&t, "ListBox", "Language").expect("the header names it");
+    assert_eq!(list["aria"]["description"], "Completeness");
+    {
+        let drawn = drawn.borrow();
+        assert!(drawn.contains(&(1, "Deutsch".into(), false)), "{drawn:?}");
+        assert!(
+            drawn.contains(&(0, "System default".into(), true)),
+            "{drawn:?}"
+        );
+    }
+    // Rows sit under the header: the second row is below 42 + 1 + 42.
+    let at = point(px(60.0), px(1.0 + 43.0 + 42.0 + 30.0));
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.simulate_click(at, Modifiers::none());
+    assert_eq!(view.read_with(cx, |l, _| l.current()), Some(1));
+}
+
+#[gpui::test]
+fn progress_looks_follow_the_theme(cx: &mut TestAppContext) {
+    use blockstitch_gpui::progress::Look;
+    assert_eq!((Look::FORM.height, Look::FORM.track), (8.0, "panelRaised"));
+    assert_eq!((Look::METER.height, Look::METER.track), (4.0, "borderSoft"));
+    let (bar, _cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        StitchProgress::new(kit, Some(0.5), 68.0).with_look(Look::METER)
+    });
+    let (size, look) = bar.read_with(_cx, |b, _| (b.size, b.look()));
+    assert_eq!(size, (68.0, 4.0));
+    assert_eq!(look, Look::METER);
+}
+
+struct Holder(Entity<StitchList>);
+
+impl gpui::Render for Holder {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{ParentElement, Styled};
+        gpui::div()
+            .w(px(300.0))
+            .h(px(200.0))
+            .flex()
+            .flex_col()
+            .child(self.0.clone())
+    }
+}
+
+#[gpui::test]
+fn a_filling_list_pages_by_the_rows_it_shows(cx: &mut TestAppContext) {
+    let (holder, cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        let rows = (0..12).map(|i| ListRow::new(format!("Row {i}"))).collect();
+        let list = cx.new(|cx| {
+            let mut l = StitchList::new(kit, rows, (0.0, 0.0), cx);
+            l.fill = true;
+            l
+        });
+        Holder(list)
+    });
+    let list = holder.read_with(cx, |h, _| h.0.clone());
+    cx.run_until_parked();
+    list.update_in(cx, |l, window, cx| l.focus(window, cx));
+    // 198 px inside the frame hold four 42 px rows.
+    cx.simulate_keystrokes("home pagedown");
+    assert_eq!(list.read_with(cx, |l, _| l.current()), Some(4));
 }

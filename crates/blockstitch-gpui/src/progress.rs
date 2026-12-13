@@ -1,10 +1,11 @@
-//! StitchProgress: the form progress bar (an 8 px `panelRaised` track with
-//! an `accent` fill), easing between values, or sliding while indeterminate.
+//! StitchProgress: a progress bar with an `accent` fill, easing between
+//! values, or sliding while indeterminate. `Look` picks the macro form's
+//! 8 px bar or the 4 px meter beside a list row.
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gpui::{Context, Render, Role, Window, div, prelude::*, px};
+use gpui::{Context, Div, Render, Role, Window, div, prelude::*, px};
 
 use crate::access::AccessNode;
 use crate::controls::Kit;
@@ -42,11 +43,64 @@ pub fn fill(value: Option<f64>, w: f64, phase: f64) -> (f64, f64) {
     }
 }
 
+/// A bar's height and track token.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Look {
+    pub height: f64,
+    pub track: &'static str,
+}
+
+impl Look {
+    /// The macro form's progress part: 8 px on `panelRaised`.
+    pub const FORM: Look = Look {
+        height: 8.0,
+        track: "panelRaised",
+    };
+    /// A list row's meter (the language list's completeness): 4 px on `borderSoft`.
+    pub const METER: Look = Look {
+        height: 4.0,
+        track: "borderSoft",
+    };
+}
+
+/// A bar `w` wide with its fill at `x`, `fw` wide. No node: hosts drawing
+/// many (one per list row) describe the value on the row instead.
+pub fn track(kit: &Kit, (x, fw): (f64, f64), w: f64, look: Look) -> Div {
+    let h = look.height;
+    div()
+        .relative()
+        .flex_none()
+        .w(px(w as f32))
+        .h(px(h as f32))
+        .rounded(px((h / 2.0) as f32))
+        .overflow_hidden()
+        .bg(kit.c(look.track))
+        .when(fw > 0.0, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .left(px(x as f32))
+                    .top_0()
+                    .w(px(fw as f32))
+                    .h_full()
+                    .rounded(px((fw.min(h) / 2.0) as f32))
+                    .bg(kit.c("accent")),
+            )
+        })
+}
+
+/// A still bar at `value` (0 to 1), as `track` draws it.
+pub fn bar(kit: &Kit, value: f64, w: f64, look: Look) -> Div {
+    track(kit, fill(Some(value), w, 0.0), w, look)
+}
+
 pub struct StitchProgress {
     kit: Rc<Kit>,
     /// 0 to 1, or None while it can't tell (indeterminate).
     value: Option<f64>,
     pub size: (f64, f64),
+    /// The track's token; `with_look` sets it with the height.
+    pub track: &'static str,
     /// Motion's speed: 0 (Instant) jumps and holds the segment still.
     pub duration_scale: f64,
     /// The value it eases from, and when it started.
@@ -61,11 +115,26 @@ impl StitchProgress {
         StitchProgress {
             kit,
             value: value.map(|v| v.clamp(0.0, 1.0)),
-            size: (width, 8.0),
+            size: (width, Look::FORM.height),
+            track: Look::FORM.track,
             duration_scale: 1.0,
             from: None,
             started: Instant::now(),
             accessible_name: None,
+        }
+    }
+
+    /// Takes `look`'s height and track.
+    pub fn with_look(mut self, look: Look) -> Self {
+        self.size.1 = look.height;
+        self.track = look.track;
+        self
+    }
+
+    pub fn look(&self) -> Look {
+        Look {
+            height: self.size.1,
+            track: self.track,
         }
     }
 
@@ -140,22 +209,11 @@ impl Render for StitchProgress {
         );
         // A bar that can't tell has no value, as an indeterminate one.
         node.range = self.value.map(|v| (v * 100.0, 0.0, 100.0, 0.0));
+        let bar = track(&self.kit, (x, fw), w, self.look());
         node.apply(div().id("stitch-progress"))
-            .relative()
+            .flex_none()
             .w(px(w as f32))
             .h(px(h as f32))
-            .rounded(px((h / 2.0) as f32))
-            .overflow_hidden()
-            .bg(self.kit.c("panelRaised"))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(x as f32))
-                    .top_0()
-                    .w(px(fw as f32))
-                    .h_full()
-                    .rounded(px((fw.min(h) / 2.0) as f32))
-                    .bg(self.kit.c("accent")),
-            )
+            .child(bar)
     }
 }
