@@ -1,6 +1,7 @@
 # Experimental GPUI renderer for blockstitch (G0 spike). Its own workspace, so
 # the core crates' `cargo test` and lockfile never fetch or build GPUI.
 [workspace]
+exclude = ["vendor"]
 
 [package]
 name = "blockstitch-gpui"
@@ -79,3 +80,12 @@ debug = false
 
 [dev-dependencies]
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9", features = ["test-support"] }
+
+# Checks the patched AT-SPI states below.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+accesskit_atspi_common = "0.19"
+
+# AccessKit's AT-SPI layer 0.19 reads every disabled button as sensitive;
+# this copy carries upstream's later fix. Hosts patch to it too.
+[patch.crates-io]
+accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }

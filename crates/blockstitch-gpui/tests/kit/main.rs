@@ -9,6 +9,8 @@ mod host;
 mod access;
 mod access_views;
 mod area;
+#[cfg(target_os = "linux")]
+mod atspi_states;
 mod buttons;
 mod canvas;
 mod collections;
