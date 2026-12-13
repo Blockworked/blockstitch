@@ -190,11 +190,20 @@ The GPUI controls kit has a few hooks for host dialogs and menus:
   same for any text.
 - `progress::StitchProgress::new(kit, value, width)` is a progress bar:
   `Some(0.0..=1.0)` eases to the value, `None` sweeps (still at Instant
-  motion). Change it with `set_value(value, cx)`.
+  motion). Change it with `set_value(value, cx)`. `.with_look(Look::FORM)`
+  (the default, the macro form's 8 px bar on `panelRaised`) or
+  `Look::METER` (4 px on `borderSoft`, a list row's meter) sets its height
+  and track. `progress::bar(kit, value, width, look)` draws a still one
+  with no node, for a list that shows many.
 - `list::StitchList::new(kit, rows, size, cx)` is a keyboard-focusable list
   (`focus(window, cx)`): arrows, Home/End, Page Up/Down, Enter, and
   `ListRow::placeholder` rows it skips. It emits `ListEvent::CurrentChanged`
-  and `Activated` (Enter or double click).
+  and `Activated` (Enter or double click). `header: Some(ListHeader { text,
+  detail })` adds a title row above the rows (and names the list),
+  `row_end` draws a part between each row's text and its detail (a meter),
+  `detail_width` lines the details up on the right, `bold_current`
+  sets the current row's text in DemiBold, and `fill` sizes it to the
+  room its flex column leaves instead of `size`.
 
 The GPUI canvas has these host hooks too:
 
@@ -228,7 +237,11 @@ move is announced because the node sits on the element holding the focus.
   `accessible_description` is read after it, `accessible_id` is a stable id
   for automation. A password field never exposes its text.
 - A disabled control is marked disabled on its node (GPUI has no setter, so
-  the kit sets AccessKit's flag itself) and offers no actions. A reader's
+  the kit sets AccessKit's flag itself) and offers no actions. AccessKit's
+  AT-SPI layer 0.19 still reads a disabled button or menu row as sensitive,
+  so the kit carries a fixed copy in `vendor/`. A host workspace patches to
+  it too: `[patch.crates-io] accesskit_atspi_common = { path =
+  ".../blockstitch-gpui/vendor/accesskit_atspi_common" }`. A reader's
   click, expand, increment or new value runs through
   `StitchControl::accessible_action`, as the pointer would.
 - `StitchMenu::accessible_name`, `StitchList::accessible_name`,
@@ -240,6 +253,8 @@ move is announced because the node sits on the element holding the focus.
 - `StitchLabel` stays out of the tree unless given `.id(id)` (text) or
   `.heading(id, level)`. The id must be unique among its siblings and the
   same every frame; GPUI drops a repeated id and asserts in debug builds.
+- The palette's category names and section titles are headings (levels 1
+  and 2), read before the blocks under them.
 - The canvas lists each strand's blocks, named by their labels and slot
   values, mouth blocks a level deeper. Up, Down, Home and End move a current
   block (`current_block`, `set_current_block`), outlined while the keyboard
