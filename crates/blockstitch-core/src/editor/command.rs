@@ -49,6 +49,30 @@ pub enum EditCommand<K> {
     /// A copy of the instruction at `path`, its bodies and its notes,
     /// inserted right after it.
     DuplicateInstruction { strand_id: String, path: InstrPath },
+    /// The instruction at `path` and everything below it in its list,
+    /// picked up and put down at `to`. A whole strand (`path` is its first
+    /// block) keeps its id on canvas and is dropped once merged away.
+    MoveInstructions {
+        strand_id: String,
+        path: InstrPath,
+        to: InstructionDestination,
+    },
+}
+
+/// Where moved instructions land.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstructionDestination {
+    /// Inserted at `path` in a strand or a block's body. `y` moves the
+    /// target strand, for a stack put on top of it.
+    Stack {
+        strand_id: String,
+        path: InstrPath,
+        #[serde(default)]
+        y: Option<i32>,
+    },
+    /// On their own at `(x, y)`.
+    Canvas { x: i32, y: i32 },
 }
 
 /// Where a moved value lands.
@@ -214,6 +238,24 @@ enum Plan<K> {
         comments: Vec<Comment>,
         ids: IdMap,
     },
+    MoveStrand {
+        strand_id: String,
+        x: i32,
+        y: i32,
+    },
+    Split {
+        strand_id: String,
+        path: InstrPath,
+        x: i32,
+        y: i32,
+    },
+    Attach {
+        strand_id: String,
+        path: InstrPath,
+        target_id: String,
+        target_path: InstrPath,
+        y: Option<i32>,
+    },
 }
 
 impl<K> PreparedEdit<K> {
@@ -348,7 +390,90 @@ impl<K: BlockKind> BlockGraph<K> {
                     coalesce: None,
                 })
             }
+            EditCommand::MoveInstructions {
+                strand_id,
+                path,
+                to,
+            } => self.prepare_instruction_move(strand_id, path, to),
         }
+    }
+
+    fn prepare_instruction_move(
+        &self,
+        strand_id: String,
+        path: InstrPath,
+        to: InstructionDestination,
+    ) -> Result<PreparedEdit<K>, EditError> {
+        let strand = self
+            .strand(&strand_id)
+            .ok_or(EditError::Missing("Unknown strand"))?;
+        let (list, index) = resolve_body(&strand.instructions, &path)
+            .ok_or(EditError::Missing("Unknown instruction path"))?;
+        if index >= list.len() {
+            return Err(EditError::Missing("Instruction index out of range"));
+        }
+        let whole = path.len() == 1 && index == 0;
+        let (plan, buffers) = match to {
+            InstructionDestination::Canvas { x, y } if whole => {
+                if (strand.x, strand.y) == (x, y) {
+                    return Ok(PreparedEdit::nothing(Vec::new(), None));
+                }
+                (Plan::MoveStrand { strand_id, x, y }, Vec::new())
+            }
+            InstructionDestination::Canvas { x, y } => (
+                Plan::Split {
+                    strand_id: strand_id.clone(),
+                    path,
+                    x,
+                    y,
+                },
+                vec![BufferEffect::DropStrand(strand_id)],
+            ),
+            InstructionDestination::Stack {
+                strand_id: target_id,
+                path: target_path,
+                y,
+            } => {
+                let target = self
+                    .strand(&target_id)
+                    .ok_or(EditError::Missing("Unknown target strand"))?;
+                let (list, at) = resolve_body(&target.instructions, &target_path)
+                    .ok_or(EditError::Missing("Unknown target instruction path"))?;
+                if at > list.len() {
+                    return Err(EditError::Missing("Target index out of range"));
+                }
+                let moves_top = target_path.len() == 1 && at == 0;
+                let target_moves = y.is_some_and(|y| moves_top && y != target.y);
+                let same = target_id == strand_id && target_path == path;
+                if same && (whole || !target_moves) {
+                    return Ok(PreparedEdit::nothing(Vec::new(), None));
+                }
+                if whole && target_id == strand_id {
+                    return Err(EditError::Rejected(
+                        "Can't attach a block inside itself".to_string(),
+                    ));
+                }
+                self.check_merge_tail(&strand_id, &path, &target_id, &target_path)
+                    .map_err(EditError::Rejected)?;
+                let mut buffers = vec![BufferEffect::DropStrand(strand_id.clone())];
+                if target_id != strand_id {
+                    buffers.push(BufferEffect::DropStrand(target_id.clone()));
+                }
+                let plan = Plan::Attach {
+                    strand_id,
+                    path,
+                    target_id,
+                    target_path,
+                    y: y.filter(|_| moves_top),
+                };
+                (plan, buffers)
+            }
+        };
+        Ok(PreparedEdit {
+            plan,
+            buffers,
+            coalesce: None,
+        })
     }
 
     fn prepare_move(
@@ -535,6 +660,43 @@ impl<K: BlockKind> BlockGraph<K> {
                     renamed = ids;
                 }
                 inserted
+            }
+            Plan::MoveStrand { strand_id, x, y } => self.move_strand(&strand_id, x, y),
+            Plan::Split {
+                strand_id,
+                path,
+                x,
+                y,
+            } => match self.split_strand(&strand_id, &path, x, y) {
+                Ok(id) => {
+                    created.push(Created::Strand(id));
+                    true
+                }
+                Err(_) => false,
+            },
+            Plan::Attach {
+                strand_id,
+                path,
+                target_id,
+                target_path,
+                y,
+            } => {
+                let moved = self
+                    .merge_tail(&strand_id, &path, &target_id, &target_path)
+                    .is_ok();
+                if moved
+                    && self
+                        .strand(&strand_id)
+                        .is_some_and(|s| s.instructions.is_empty())
+                {
+                    self.strands.retain(|s| s.id != strand_id);
+                }
+                if let Some(y) = y
+                    && let Some(target) = self.strand_mut(&target_id)
+                {
+                    target.y = y;
+                }
+                moved
             }
         };
         EditOutcome {

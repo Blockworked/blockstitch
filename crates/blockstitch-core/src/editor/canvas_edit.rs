@@ -3,7 +3,8 @@
 //! their own undo and save through [`CanvasEdit::run`].
 
 use crate::editor::{
-    EditCommand, EditError, EditOutcome, PathStep, ValueDestination, ValueLocation,
+    EditCommand, EditError, EditOutcome, InstructionDestination, PathStep, ValueDestination,
+    ValueLocation,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
@@ -14,6 +15,7 @@ pub const CANVAS_EDIT_COMMANDS: &[&str] = &[
     "duplicate_instruction",
     "edit_value_field",
     "move_value",
+    "move_instructions",
 ];
 
 /// The argument keys each of [`CANVAS_EDIT_COMMANDS`] reads, for a host's
@@ -23,6 +25,18 @@ pub const CANVAS_EDIT_ARGS: &[(&str, &[&str])] = &[
     ("duplicate_instruction", &["strandId", "path"]),
     ("edit_value_field", &["location", "text"]),
     ("move_value", &["from", "to", "x", "y", "originBlockId"]),
+    (
+        "move_instructions",
+        &[
+            "strandId",
+            "path",
+            "targetId",
+            "targetPath",
+            "targetY",
+            "x",
+            "y",
+        ],
+    ),
 ];
 
 /// One gesture as a typed edit, plus how a refusal is answered.
@@ -93,6 +107,25 @@ pub fn canvas_edit<K>(cmd: &str, args: &Json) -> Option<Result<CanvasEdit<K>, St
             };
             let command = EditCommand::MoveValue {
                 from: arg(args, "from")?,
+                to,
+            };
+            edit(command, false)
+        })(),
+        "move_instructions" => (|| {
+            let to = match arg::<Option<String>>(args, "targetId")? {
+                Some(strand_id) => InstructionDestination::Stack {
+                    strand_id,
+                    path: arg::<Vec<PathStep>>(args, "targetPath")?,
+                    y: arg(args, "targetY")?,
+                },
+                None => InstructionDestination::Canvas {
+                    x: arg::<Option<i32>>(args, "x")?.unwrap_or(0),
+                    y: arg::<Option<i32>>(args, "y")?.unwrap_or(0),
+                },
+            };
+            let command = EditCommand::MoveInstructions {
+                strand_id: arg(args, "strandId")?,
+                path: arg::<Vec<PathStep>>(args, "path")?,
                 to,
             };
             edit(command, false)

@@ -31,6 +31,7 @@ pub const BRANCH_COMMANDS: &[&str] = &[
     "put_value",
     "take_value",
     "move_value",
+    "move_instructions",
 ];
 
 /// How a host turns its instructions into the JSON a reporter keeps and

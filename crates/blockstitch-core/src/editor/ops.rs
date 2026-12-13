@@ -359,22 +359,16 @@ impl<K: BlockKind> BlockGraph<K> {
         Ok(())
     }
 
-    /// Moves the tail at and after `source_path` (same body list) into
-    /// `target_id` at `target_path` in one atomic step - the Qt canvas's
-    /// "attach on drop" without a split-then-merge round trip. Unlike
-    /// [`BlockGraph::merge_strand`] the dragged tail stays part of its strand
-    /// until the move, so `source_id == target_id` is allowed (same-strand
-    /// reorder); an insertion index past the shortened list clamps to the end.
-    pub fn merge_tail(
-        &mut self,
+    /// Whether [`BlockGraph::merge_tail`] would take this move, without
+    /// changing anything.
+    pub fn check_merge_tail(
+        &self,
         source_id: &str,
         source_path: &[PathStep],
         target_id: &str,
         target_path: &[PathStep],
     ) -> Result<(), String> {
         let label = K::HEADER_LABEL;
-        // Read-only validation first so a rejected drop leaves everything
-        // untouched (mirrors merge_strand's validate-before-move).
         let source = self.strand(source_id).ok_or("Unknown source strand")?;
         let (source_list_len, _source_index, tail_first_is_header) = {
             let Some((list, index)) = resolve_body(&source.instructions, source_path) else {
@@ -418,6 +412,23 @@ impl<K: BlockKind> BlockGraph<K> {
             let moving_top = (source_id == target_id && source_path.len() == 1).then_some(index);
             self.check_connectors(target_id, target_path, &list[index..], moving_top)?;
         }
+        Ok(())
+    }
+
+    /// Moves the tail at and after `source_path` (same body list) into
+    /// `target_id` at `target_path` in one atomic step - the Qt canvas's
+    /// "attach on drop" without a split-then-merge round trip. Unlike
+    /// [`BlockGraph::merge_strand`] the dragged tail stays part of its strand
+    /// until the move, so `source_id == target_id` is allowed (same-strand
+    /// reorder); an insertion index past the shortened list clamps to the end.
+    pub fn merge_tail(
+        &mut self,
+        source_id: &str,
+        source_path: &[PathStep],
+        target_id: &str,
+        target_path: &[PathStep],
+    ) -> Result<(), String> {
+        self.check_merge_tail(source_id, source_path, target_id, target_path)?;
         // Mutate: extract the tail, then insert it. On target failure put the
         // tail back where it came from rather than dropping instructions.
         let tail = {

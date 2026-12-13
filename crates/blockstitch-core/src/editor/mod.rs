@@ -13,8 +13,8 @@ mod reporter_branch;
 pub use branch_edit::{BRANCH_COMMANDS, BranchCodec, CANVAS_ARG_KEYS};
 pub use canvas_edit::{CANVAS_EDIT_ARGS, CANVAS_EDIT_COMMANDS, CanvasEdit, canvas_edit};
 pub use command::{
-    BufferEffect, Created, EditCommand, EditContext, EditError, EditOutcome, NumberSpelling,
-    PreparedEdit, ValueDestination, apply_buffer_effects,
+    BufferEffect, Created, EditCommand, EditContext, EditError, EditOutcome,
+    InstructionDestination, NumberSpelling, PreparedEdit, ValueDestination, apply_buffer_effects,
 };
 pub use history::{EditSession, History};
 pub use location::{
