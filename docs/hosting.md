@@ -83,6 +83,11 @@ with `graph::from_frontend`, so only real instruction positions are
 flattened. Copy, paste and duplicate are `copy_fragment`,
 `EditCommand::PasteFragment` and `EditCommand::DuplicateInstruction`; every
 pasted block gets a fresh id and `outcome.ids` maps old to new.
+A block put down elsewhere, by pointer or keys, is
+`EditCommand::MoveInstructions` (`move_instructions` through `canvas_edit`):
+one undo step that moves a block and the blocks under it into a stack or a
+mouth, or onto open canvas. GPUI's `canvas::move_command` turns a canvas
+`Edit` into it.
 
 QML side: register the vocabulary once, then put the canvas, the palette and
 one drag controller in a page.
@@ -133,6 +138,11 @@ The same host on the experimental GPUI frontend is
 `crates/blockstitch-gpui/examples/toy_host/`: `host.rs` maps each
 `CanvasEvent` onto `EditCommand` or a `BlockGraph` edit and sends
 `to_frontend` back through `StitchCanvas::set_document`.
+
+On the GPUI canvas, Space lifts the current block, the arrow keys step
+through where it can go, Enter drops it and Escape puts it back. Each step
+is announced through a live region (`StitchCanvas::announcement`). Comments
+are editable text nodes for readers, reached after the blocks.
 
 On a palette drop, save `pending_palette_drop()` while handling the edit.
 Call `reply_to_palette_drop(id, accepted, cx)` when it succeeds or fails.

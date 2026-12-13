@@ -303,6 +303,28 @@ pub(crate) fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (Str
 }
 
 impl Board<'_> {
+    /// Block `id` as a press on it would pick it up, wherever it is.
+    pub fn picked(&self, cx: &Context, id: &str) -> Option<Picked> {
+        let mut hit = None;
+        for n in self.nodes {
+            n.walk(0.0, 0.0, &mut |node, nx, ny| {
+                if matches!(&node.kind, Kind::Block { id: i, .. } if i == id) {
+                    hit = Some((nx, ny, node.w, node.h));
+                }
+            });
+        }
+        let (x, y, w, h) = hit?;
+        let (strand, path) = paths(cx, self.strands).remove(id)?;
+        Some(Picked {
+            strand,
+            path,
+            x,
+            y,
+            w,
+            h,
+        })
+    }
+
     /// The block a press at `(x, y)` picks up: the topmost one whose
     /// silhouette holds it, unless a value or field on it takes the press.
     pub fn pick(&self, cx: &Context, x: f64, y: f64) -> Option<Picked> {
@@ -744,6 +766,35 @@ impl BlockDrag {
         self.snap = snap;
     }
 
+    /// Every spot the tail could snap to, in container order. None for a
+    /// stack that starts with a header.
+    pub fn drop_targets(&self) -> Vec<Snap> {
+        if self.fixed {
+            return vec![];
+        }
+        snap::drop_targets(
+            &self.containers,
+            self.doc_origin.1,
+            Some(Source {
+                strand: &self.strand,
+                path: &self.path,
+                whole: self.whole,
+            }),
+            Stack {
+                height: self.tail_height,
+                ends_cap: self.ends_cap,
+                connector: &self.connector,
+            },
+        )
+    }
+
+    /// Puts the tail at `ghost` (its top-left) aiming at `snap`, as the
+    /// keyboard moves it rather than the pointer.
+    pub fn aim(&mut self, snap: Option<Snap>, ghost: (f64, f64)) {
+        self.d = (ghost.0 - self.origin.0, ghost.1 - self.origin.1);
+        self.snap = snap.filter(|_| !self.fixed);
+    }
+
     /// `applySnap`: how far rows after the insertion point move down, and
     /// how much a mouth it lands in grows.
     fn gap(&self, s: &Snap) -> (f64, f64) {
@@ -925,6 +976,11 @@ impl BlockDrag {
                 tail: self.tail,
             };
         }
+        self.finish()
+    }
+
+    /// The drop where the tail is now, its snap as it stands.
+    pub fn finish(mut self) -> Edit {
         if let Some(s) = self.snap.take().filter(|s| !s.target.is_empty()) {
             return if self.whole {
                 Edit::StrandsMerged {

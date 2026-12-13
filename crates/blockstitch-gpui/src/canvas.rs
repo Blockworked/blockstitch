@@ -43,7 +43,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod access;
+mod key_move;
 pub use access::BlockEntry;
+pub use key_move::move_command;
 
 use crate::RowPress;
 use crate::collections::{Collection, CollectionCard};
@@ -433,6 +435,10 @@ pub struct StitchCanvas {
     keyboard_current: bool,
     /// The canvas has the keyboard, so the ring may show.
     ring: bool,
+    /// A block lifted with Space, moving between drop targets.
+    key_move: Option<key_move::KeyMove>,
+    /// The last thing said to a reader (a live region).
+    announcement: Option<String>,
 }
 
 #[derive(Default)]
@@ -556,6 +562,8 @@ impl StitchCanvas {
             current: None,
             keyboard_current: false,
             ring: false,
+            key_move: None,
+            announcement: None,
         };
         c.set_document(doc);
         c
@@ -563,6 +571,12 @@ impl StitchCanvas {
 
     /// The host's document after an edit (or anything else).
     pub fn set_document(&mut self, doc: Document) {
+        let same_blocks = self.doc.strands == doc.strands;
+        if self.key_move_document(same_blocks) {
+            self.doc = doc;
+            self.lay_out();
+            return;
+        }
         let confirms_drop = match &self.palette_landing {
             Some(landing) => landing.confirmed(&doc),
             None => self.doc.strands != doc.strands || self.doc.floating != doc.floating,
@@ -612,6 +626,7 @@ impl StitchCanvas {
     /// Opens another document and cancels gestures and outstanding drops in this one.
     pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.document_generation += 1;
+        self.key_move = None;
         self.drag = None;
         self.zoom_press = None;
         self.clear_settle();
@@ -1751,6 +1766,13 @@ impl StitchCanvas {
     }
 
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.key_move.is_some() {
+            let k = &ev.keystroke;
+            if !k.modifiers.modified() && self.key_move_key(&k.key, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         if self.typing.as_ref().is_some_and(Typing::multiline) {
             if self.area_key(ev, cx) {
                 cx.stop_propagation();
@@ -2169,6 +2191,13 @@ impl StitchCanvas {
         match *p {
             Pointer::Move { at, inside: true } if idle => self.hover_tip(Some(at), cx),
             _ => self.hover_tip(None, cx),
+        }
+        // A press ends a keyboard move; the pointer leaves the lifted tail alone.
+        if self.key_move.is_some() {
+            if !matches!(p, Pointer::Down { .. }) {
+                return;
+            }
+            self.cancel_key_move(cx);
         }
         // The text editor is modal.
         if self.text_editor.is_some()
@@ -3279,6 +3308,7 @@ impl Render for StitchCanvas {
         }
         if self._blur.is_none() {
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {
+                this.cancel_key_move(cx);
                 this.pan_press = None;
                 this.row_press = None;
                 this.commit(cx);
@@ -3312,7 +3342,10 @@ impl Render for StitchCanvas {
         self.sync_collections(window, cx);
         self.ring = self.focus.is_focused(window);
         let spots = if window.is_a11y_active() {
-            self.access_spots(cx)
+            let mut spots = self.access_spots(cx);
+            spots.extend(self.comment_spots(cx));
+            spots.extend(self.status_spot());
+            spots
         } else {
             vec![]
         };

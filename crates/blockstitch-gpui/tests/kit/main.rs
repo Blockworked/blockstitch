@@ -22,6 +22,7 @@ mod editor;
 mod expand;
 mod header_drag;
 mod hover;
+mod key_move;
 mod marks;
 mod menus;
 mod notes;

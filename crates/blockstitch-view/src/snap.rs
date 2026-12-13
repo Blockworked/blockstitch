@@ -285,22 +285,24 @@ pub fn containers(
     Ok(out)
 }
 
-/// `findSnap`: the insertion point nearest a ghost whose top-left is
-/// `ghost`, keeping `prev` unless another beats it by `SNAP_STICKY`.
-pub fn find_snap(
-    containers: &[Container],
-    ghost: (f64, f64),
-    origin_y: f64,
-    source: Option<Source>,
-    prev: Option<(&str, &[Step])>,
-    stack: Stack,
-) -> Option<Snap> {
-    let (gx, gy) = ghost;
+/// One insertion point a stack may take, before distance is weighed.
+struct Spot<'c> {
+    c: &'c Container,
+    idx: usize,
+    /// The gap's y.
+    at: f64,
+    len: usize,
+    /// A strand's own top level, not a mouth or a branch.
+    top: bool,
+}
+
+/// Every insertion point `stack` may take, container by container: the
+/// rules of `findSnap` without the distances.
+fn spots<'c>(containers: &'c [Container], source: Option<Source>, stack: Stack) -> Vec<Spot<'c>> {
     let src = source.filter(|s| !s.path.is_empty());
     let parent = src.map(|s| &s.path[..s.path.len() - 1]);
     let src_idx = src.map(|s| s.path[s.path.len() - 1].index);
-    let mut best: Option<Snap> = None;
-    let mut best_eff = f64::INFINITY;
+    let mut out = vec![];
     for c in containers {
         if source.is_some_and(|s| s.whole && c.strand == s.strand) {
             continue;
@@ -328,7 +330,7 @@ pub fn find_snap(
                 continue;
             }
         }
-        if (gx - c.x).abs() > SNAP_THRESHOLD || c.accepts != stack.connector {
+        if c.accepts != stack.connector {
             continue;
         }
         // A reporter's branch takes a header first but never prepends.
@@ -349,51 +351,106 @@ pub fn find_snap(
             if stack.ends_cap && idx < len {
                 continue;
             }
-            let aligned = top || (gx - c.x).abs() < 10.0;
-            let bottom = if aligned && idx == 0 && len > 0 && !stack.ends_cap && stack.height > 0.0
-            {
-                (gy + stack.height - TAB_DEPTH - at).abs()
-            } else {
-                f64::INFINITY
-            };
-            let prepend = top && idx == 0 && len > 0 && stack.height > 0.0;
-            let dist = if prepend {
-                bottom
-            } else {
-                (gy - at).abs().min(bottom)
-            };
-            if dist > SNAP_THRESHOLD {
-                continue;
-            }
-            let mut path = c.base.clone();
-            path.push(Step {
-                index: idx,
-                slot: None,
+            out.push(Spot {
+                c,
+                idx,
+                at,
+                len,
+                top,
             });
-            let current = prev.is_some_and(|(t, p)| t == c.strand && p == path.as_slice());
-            let distance = (gx - c.x).hypot(dist);
-            let eff = if current {
-                (distance - SNAP_STICKY).max(0.0)
-            } else {
-                distance
-            };
-            if best.is_none() || eff < best_eff {
-                let shift = if prepend {
-                    stack.height - TAB_DEPTH
-                } else {
-                    0.0
-                };
-                best = Some(Snap {
-                    target: c.strand.clone(),
-                    path,
-                    x: c.x,
-                    y: at - shift,
-                    target_y: prepend.then(|| crate::layout::js_round(c.y - origin_y - shift)),
-                    empty: len == 0,
-                    at_end: idx == len,
-                });
-                best_eff = eff;
-            }
+        }
+    }
+    out
+}
+
+impl Spot<'_> {
+    /// Whether the stack goes in front of a strand's first block.
+    fn prepends(&self, stack: &Stack) -> bool {
+        self.top && self.idx == 0 && self.len > 0 && stack.height > 0.0
+    }
+
+    fn snap(&self, origin_y: f64, stack: &Stack) -> Snap {
+        let prepend = self.prepends(stack);
+        let shift = if prepend {
+            stack.height - TAB_DEPTH
+        } else {
+            0.0
+        };
+        let mut path = self.c.base.clone();
+        path.push(Step {
+            index: self.idx,
+            slot: None,
+        });
+        Snap {
+            target: self.c.strand.clone(),
+            path,
+            x: self.c.x,
+            y: self.at - shift,
+            target_y: prepend.then(|| crate::layout::js_round(self.c.y - origin_y - shift)),
+            empty: self.len == 0,
+            at_end: self.idx == self.len,
+        }
+    }
+}
+
+/// Every snap `stack` could take, in container order: where a keyboard
+/// move can put it.
+pub fn drop_targets(
+    containers: &[Container],
+    origin_y: f64,
+    source: Option<Source>,
+    stack: Stack,
+) -> Vec<Snap> {
+    spots(containers, source, stack)
+        .iter()
+        .map(|s| s.snap(origin_y, &stack))
+        .collect()
+}
+
+/// `findSnap`: the insertion point nearest a ghost whose top-left is
+/// `ghost`, keeping `prev` unless another beats it by `SNAP_STICKY`.
+pub fn find_snap(
+    containers: &[Container],
+    ghost: (f64, f64),
+    origin_y: f64,
+    source: Option<Source>,
+    prev: Option<(&str, &[Step])>,
+    stack: Stack,
+) -> Option<Snap> {
+    let (gx, gy) = ghost;
+    let mut best: Option<Snap> = None;
+    let mut best_eff = f64::INFINITY;
+    for spot in spots(containers, source, stack) {
+        let c = spot.c;
+        if (gx - c.x).abs() > SNAP_THRESHOLD {
+            continue;
+        }
+        let (idx, at, len) = (spot.idx, spot.at, spot.len);
+        let aligned = spot.top || (gx - c.x).abs() < 10.0;
+        let bottom = if aligned && idx == 0 && len > 0 && !stack.ends_cap && stack.height > 0.0 {
+            (gy + stack.height - TAB_DEPTH - at).abs()
+        } else {
+            f64::INFINITY
+        };
+        let dist = if spot.prepends(&stack) {
+            bottom
+        } else {
+            (gy - at).abs().min(bottom)
+        };
+        if dist > SNAP_THRESHOLD {
+            continue;
+        }
+        let snap = spot.snap(origin_y, &stack);
+        let current = prev.is_some_and(|(t, p)| t == c.strand && p == snap.path.as_slice());
+        let distance = (gx - c.x).hypot(dist);
+        let eff = if current {
+            (distance - SNAP_STICKY).max(0.0)
+        } else {
+            distance
+        };
+        if best.is_none() || eff < best_eff {
+            best = Some(snap);
+            best_eff = eff;
         }
     }
     best

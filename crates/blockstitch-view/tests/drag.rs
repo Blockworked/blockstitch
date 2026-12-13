@@ -290,3 +290,139 @@ fn every_edit_applies_to_json_and_keeps_every_block() {
         assert_eq!(before, after, "{edit:?}");
     }
 }
+
+/// Each fixture block picked up by id, listing where the keyboard can put
+/// it: every snap a pointer drag made is listed, the tail's own spot is
+/// listed, and dropping at any of them keeps every block.
+#[test]
+fn keyboard_targets_cover_pointer_snaps_and_keep_every_block() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixtures");
+    let trace: Vec<Gesture> =
+        serde_json::from_str(&std::fs::read_to_string(format!("{root}/drag/trace.json")).unwrap())
+            .unwrap();
+    let mut names: Vec<&str> = trace.iter().map(|g| g.doc.as_str()).collect();
+    names.sort();
+    names.dedup();
+    let mut checked = 0;
+    for name in names {
+        let geo: Geometry = serde_json::from_str(
+            &std::fs::read_to_string(format!("{root}/geometry/{name}.json")).unwrap(),
+        )
+        .unwrap();
+        let doc = &geo.document;
+        let mut registry = Registry::default();
+        registry.register_rows(doc.rows.clone());
+        registry.register_operators(doc.operators.clone());
+        let mut all = geo.measures.clone();
+        all.extend(geo.scene.measures.iter().cloned());
+        let measure = Table::new(&all);
+        let cx = Context {
+            registry: &registry,
+            measure: &measure,
+            variables: &doc.variables,
+            lists: &doc.lists,
+            dicts: &[],
+            definitions: &doc.definitions,
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        };
+        let strands: Vec<StrandRef> = doc
+            .strands
+            .iter()
+            .map(|s| StrandRef {
+                id: s["id"].as_str().unwrap(),
+                x: s["x"].as_f64().unwrap(),
+                y: s["y"].as_f64().unwrap(),
+                blocks: s["instructions"].as_array().unwrap(),
+            })
+            .collect();
+        let origin = (40.0, 40.0);
+        let nodes: Vec<_> = strands
+            .iter()
+            .map(|s| {
+                cx.strand(s.id, s.x + origin.0, s.y + origin.1, s.blocks)
+                    .unwrap()
+            })
+            .collect();
+        let board = Board {
+            strands: &strands,
+            nodes: &nodes,
+            origin,
+        };
+        let mut every = vec![];
+        ids(&Value::Array(doc.strands.clone()), &mut every);
+        every.sort();
+        for id in &every {
+            let Some(picked) = board.picked(&cx, id) else {
+                continue;
+            };
+            let press = Press {
+                x: picked.x,
+                y: picked.y,
+                picked,
+            };
+            let Some(drag) = BlockDrag::begin(&cx, &board, &press).unwrap() else {
+                continue;
+            };
+            let targets = drag.drop_targets();
+            if !drag.whole && !drag.fixed {
+                assert!(
+                    targets
+                        .iter()
+                        .any(|t| t.target == drag.strand && t.path == drag.path),
+                    "{name} {id}: its own spot"
+                );
+            }
+            // A pointer drag of the same block snaps only where the keys can go.
+            for g in trace.iter().filter(|g| g.doc == name) {
+                let snapped = match &g.edits[..] {
+                    [
+                        Edit::TailMerged {
+                            strand,
+                            path,
+                            target,
+                            target_path,
+                            ..
+                        },
+                    ] if *strand == drag.strand && *path == drag.path => {
+                        Some((target, target_path))
+                    }
+                    [
+                        Edit::StrandsMerged {
+                            strand,
+                            target,
+                            path,
+                            ..
+                        },
+                    ] if drag.whole && *strand == drag.strand => Some((target, path)),
+                    _ => None,
+                };
+                if let Some((target, path)) = snapped {
+                    assert!(
+                        targets
+                            .iter()
+                            .any(|t| &t.target == target && &t.path == path),
+                        "{name} {id}: {target} {path:?} not listed"
+                    );
+                }
+            }
+            for t in targets {
+                let mut d = drag.clone();
+                d.aim(Some(t.clone()), (t.x, t.y));
+                let edit = d.finish();
+                let mut json = doc.strands.clone();
+                assert!(
+                    blockstitch_view::drag::apply(&cx, &mut json, &edit, || "new".into()),
+                    "{name} {id}: {edit:?}"
+                );
+                let mut after = vec![];
+                ids(&Value::Array(json), &mut after);
+                after.sort();
+                assert_eq!(after, every, "{name} {id}: {edit:?}");
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 20, "{checked}");
+}

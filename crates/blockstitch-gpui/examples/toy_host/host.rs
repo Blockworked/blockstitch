@@ -10,7 +10,7 @@ use blockstitch_core::editor::{
 };
 use blockstitch_core::graph::{self, BlockGraph, BlockKind, InputValueType, Instruction, RefKind};
 use blockstitch_core::value::Value;
-use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas, TrashEdit};
+use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas, TrashEdit, move_command};
 use blockstitch_gpui::controls::Kit;
 use blockstitch_gpui::editor::StitchEditor;
 use blockstitch_gpui::palette::StitchPalette;
@@ -279,36 +279,11 @@ impl Host {
         }
     }
 
+    /// Every block drop, by pointer or keys, is one core move.
     fn edit(&mut self, edit: &Edit) -> Result<bool, String> {
-        match edit {
-            Edit::StrandMoved { strand, x, y } => self.step(|g| {
-                let (x, y) = at(*x, *y);
-                g.move_strand(strand, x, y);
-                Ok(())
-            }),
-            Edit::InstructionSplit {
-                strand,
-                path: p,
-                x,
-                y,
-            } => self.step(|g| {
-                let (x, y) = at(*x, *y);
-                g.split_strand(strand, &path(p), x, y).map(|_| ())
-            }),
-            Edit::StrandsMerged {
-                strand,
-                target,
-                path: p,
-                ..
-            } => self.step(|g| g.merge_strand(strand, target, &path(p))),
-            Edit::TailMerged {
-                strand,
-                path: p,
-                target,
-                target_path,
-                ..
-            } => self.step(|g| g.merge_tail(strand, &path(p), target, &path(target_path))),
-            Edit::Outside { .. } => Ok(false),
+        match move_command(edit) {
+            Some(cmd) => self.run(cmd),
+            None => Ok(false),
         }
     }
 

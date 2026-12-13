@@ -2,13 +2,17 @@
 //! row named by its text with its value slots inside, and a current block
 //! the arrow keys move.
 
+use blockstitch_view::comments::NoteEdit;
 use blockstitch_view::layout::{Kind, Node};
 use blockstitch_view::scene::Item;
-use gpui::{AccessibleAction, Context, Div, Role, SharedString, Stateful, Window, prelude::*};
+use gpui::{AccessibleAction, Context, Div, Role, SharedString, Stateful, Window, div, prelude::*};
 
-use super::StitchCanvas;
+use super::{Rect, StitchCanvas, Writes};
 use crate::access::{AccessNode, block_label, spot};
 use crate::popups::Pointer;
+
+/// The prefix that marks a comment as the keyboard's current item.
+const COMMENT: &str = "@comment:";
 
 /// One block as a reader meets it.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,8 +43,8 @@ pub struct SlotEntry {
 /// A block's slots and labels as found, before the slots are named.
 #[derive(Default)]
 struct Pieces {
-    slots: Vec<(Role, String, (f64, f64, f64, f64))>,
-    texts: Vec<(String, (f64, f64, f64, f64))>,
+    slots: Vec<(Role, String, Rect)>,
+    texts: Vec<(String, Rect)>,
 }
 
 fn collect(n: &Node, (ox, oy): (f64, f64), level: usize, strand: usize, out: &mut Vec<BlockEntry>) {
@@ -184,20 +188,30 @@ impl StitchCanvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let order = self.block_entries();
+        if key == "space" {
+            return self.pick_up(cx);
+        }
+        let order = self.key_order();
         if order.is_empty() {
             return false;
         }
         let at = self
             .current
             .as_ref()
-            .and_then(|c| order.iter().position(|e| &e.id == c));
+            .and_then(|c| order.iter().position(|e| &e.0 == c));
+        if key == "enter"
+            && let Some(id) = at.and_then(|i| order[i].0.strip_prefix(COMMENT))
+        {
+            let id = id.to_owned();
+            self.edit_comment(&id, window, cx);
+            return true;
+        }
         if key == "enter" {
-            let Some(slot) = at.and_then(|i| order[i].slots.first()) else {
+            let Some(slot) = at.and_then(|i| order[i].2) else {
                 return false;
             };
-            self.scroll_to_block(slot.world);
-            let (x, y, w, h) = self.view_rect(slot.world);
+            self.scroll_to_block(slot);
+            let (x, y, w, h) = self.view_rect(slot);
             let at = (x + w / 2.0, y + h / 2.0);
             let button = gpui::MouseButton::Left;
             let down = Pointer::Down {
@@ -226,15 +240,69 @@ impl StitchCanvas {
             _ => return false,
         };
         self.keyboard_current = true;
-        let id = order[next].id.clone();
-        self.set_current_block(Some(&id), cx);
-        self.scroll_to_block(order[next].world);
+        let (id, world, _) = order[next].clone();
+        if id.starts_with(COMMENT) {
+            self.current = Some(id);
+            self.repaint();
+        } else {
+            self.set_current_block(Some(&id), cx);
+        }
+        self.scroll_to_block(world);
         cx.notify();
         true
     }
 
+    /// What the arrow keys walk: blocks in reading order, then comments.
+    /// Each with its box and its first slot's, world pixels.
+    fn key_order(&self) -> Vec<(String, Rect, Option<Rect>)> {
+        let mut order: Vec<(String, Rect, Option<Rect>)> = self
+            .block_entries()
+            .into_iter()
+            .map(|e| (e.id, e.world, e.slots.first().map(|s| s.world)))
+            .collect();
+        order.extend(
+            self.cards
+                .iter()
+                .map(|c| (format!("{COMMENT}{}", c.id), (c.x, c.y, c.w, c.h), None)),
+        );
+        order
+    }
+
+    /// Starts typing into comment `id` with the caret at the end; a
+    /// collapsed one opens first.
+    pub(super) fn edit_comment(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.doc.comments.iter().find(|c| c.id == id).cloned() else {
+            return;
+        };
+        self.keyboard_current = true;
+        self.current = Some(format!("{COMMENT}{id}"));
+        if c.collapsed {
+            cx.emit(super::CanvasEvent::Note(NoteEdit::CommentCollapseChanged {
+                comment: c.id,
+                collapsed: false,
+            }));
+            cx.notify();
+            return;
+        }
+        let Some(body) = self.cards.iter().find(|k| k.id == id).and_then(|k| k.body) else {
+            return;
+        };
+        self.scroll_to_block(body);
+        let (x, y, w, h) = self.view_rect(body);
+        let target = Writes::Comment {
+            id: c.id,
+            text: c.text,
+        };
+        self.press_leaf(target, (x + w / 2.0, y + h / 2.0), 1, window, cx);
+        if let Some(t) = &mut self.typing {
+            let end = t.field.edit.len();
+            t.field.edit.move_cursor(end, false);
+        }
+        self.typed(cx);
+    }
+
     /// Scrolls just enough to show a block, without a flash.
-    fn scroll_to_block(&mut self, world: (f64, f64, f64, f64)) {
+    pub(super) fn scroll_to_block(&mut self, world: (f64, f64, f64, f64)) {
         let (x, y, w, h) = self.view_rect(world);
         let (vw, vh) = (self.view.width, self.view.height);
         if x >= 0.0 && y >= 0.0 && x + w.min(vw) <= vw && y + h.min(vh) <= vh {
@@ -266,12 +334,24 @@ impl StitchCanvas {
 
     /// The keyboard's current block outline, in view pixels.
     pub(super) fn current_ring(&self) -> Option<Item> {
-        if !self.keyboard_current || !self.ring {
+        if !self.keyboard_current || !self.ring || self.key_move.is_some() {
             return None;
         }
         let id = self.current.as_ref()?;
-        let e = self.block_entries().into_iter().find(|e| &e.id == id)?;
-        let (x, y, w, h) = self.view_rect(e.world);
+        let world = match id.strip_prefix(COMMENT) {
+            Some(c) => self
+                .cards
+                .iter()
+                .find(|k| k.id == c)
+                .map(|k| (k.x, k.y, k.w, k.h))?,
+            None => {
+                self.block_entries()
+                    .into_iter()
+                    .find(|e| &e.id == id)?
+                    .world
+            }
+        };
+        let (x, y, w, h) = self.view_rect(world);
         Some(Item::Rect {
             x: x - 3.0,
             y: y - 3.0,
@@ -283,6 +363,136 @@ impl StitchCanvas {
             border_width: 2.0,
             opacity: 1.0,
         })
+    }
+
+    /// Each comment as an editable text: its words as the value, opened
+    /// for typing by a reader's click or set whole, plus its collapse button.
+    pub(super) fn comment_spots(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let labels: std::collections::HashMap<String, String> = self
+            .block_entries()
+            .into_iter()
+            .map(|e| (e.id, e.label))
+            .collect();
+        let typing = self.typing.as_ref().and_then(|t| match &t.target {
+            Writes::Comment { id, .. } => Some((id.clone(), t.field.edit.text())),
+            _ => None,
+        });
+        let mut out = vec![];
+        for (i, card) in self.cards.iter().enumerate() {
+            let Some(c) = self.doc.comments.iter().find(|c| c.id == card.id) else {
+                continue;
+            };
+            let name = c
+                .attached_to
+                .as_ref()
+                .and_then(|b| labels.get(b))
+                .map_or_else(|| "Comment".to_owned(), |b| format!("Comment on {b}"));
+            let mut n = AccessNode::new(Role::MultilineTextInput, name);
+            let typed = typing.as_ref().filter(|(id, _)| *id == c.id);
+            n.value = Some(typed.map_or_else(|| c.text.clone(), |(_, t)| t.clone()));
+            n.expanded = Some(!c.collapsed);
+            n.position = Some((i + 1, self.cards.len()));
+            let key = format!("{COMMENT}{}", c.id);
+            let on = typed.is_some() || self.current.as_deref() == Some(key.as_str());
+            n.selected = Some(on);
+            let r = self.view_rect((card.x, card.y, card.w, card.h));
+            let (bx, by, bw, bh) = self.view_rect(card.button);
+            let this = cx.entity().downgrade();
+            let id = c.id.clone();
+            let focus = {
+                let (this, key) = (this.clone(), key.clone());
+                move |_: Option<&accesskit::ActionData>, window: &mut Window, cx: &mut gpui::App| {
+                    let _ = this.update(cx, |c, cx| {
+                        c.keyboard_current = true;
+                        c.current = Some(key.clone());
+                        c.repaint();
+                        if !c.focus.is_focused(window) {
+                            window.focus(&c.focus, cx);
+                        }
+                        cx.notify();
+                    });
+                }
+            };
+            let click = {
+                let (this, id) = (this.clone(), id.clone());
+                move |_: Option<&accesskit::ActionData>, window: &mut Window, cx: &mut gpui::App| {
+                    let _ = this.update(cx, |c, cx| c.edit_comment(&id, window, cx));
+                }
+            };
+            let set = {
+                let (this, id) = (this.clone(), id.clone());
+                move |data: Option<&accesskit::ActionData>, _: &mut Window, cx: &mut gpui::App| {
+                    let Some(accesskit::ActionData::Value(text)) = data else {
+                        return;
+                    };
+                    let text = text.to_string();
+                    let _ = this.update(cx, |c, cx| c.set_comment_text(&id, text, cx));
+                }
+            };
+            let toggle = {
+                let (this, id, collapsed) = (this.clone(), id.clone(), c.collapsed);
+                move |_: Option<&accesskit::ActionData>, _: &mut Window, cx: &mut gpui::App| {
+                    let _ = this.update(cx, |c, cx| {
+                        c.commit(cx);
+                        cx.emit(super::CanvasEvent::Note(NoteEdit::CommentCollapseChanged {
+                            comment: id.clone(),
+                            collapsed: !collapsed,
+                        }));
+                    });
+                }
+            };
+            let mut button = AccessNode::new(
+                Role::Button,
+                if c.collapsed {
+                    "Expand comment"
+                } else {
+                    "Collapse comment"
+                },
+            );
+            button.expanded = Some(!c.collapsed);
+            let button = button
+                .apply(spot("collapse", (bx - r.0, by - r.1, bw, bh)))
+                .on_a11y_action(AccessibleAction::Click, toggle);
+            out.push(
+                n.apply(spot(SharedString::from(format!("comment:{}", c.id)), r))
+                    .child(button)
+                    .when(on, |d| d.aria_active_descendant())
+                    .on_a11y_action(AccessibleAction::Focus, focus)
+                    .on_a11y_action(AccessibleAction::Click, click)
+                    .on_a11y_action(AccessibleAction::SetValue, set),
+            );
+        }
+        out
+    }
+
+    /// Replaces comment `id`'s text, as a reader's set value does. Typing
+    /// in it stops without sending what was typed.
+    pub fn set_comment_text(&mut self, id: &str, text: String, cx: &mut Context<Self>) {
+        if self
+            .typing
+            .as_ref()
+            .is_some_and(|t| matches!(&t.target, Writes::Comment { id: t, .. } if t == id))
+        {
+            self.typing = None;
+            self.lay_out();
+        }
+        cx.emit(super::CanvasEvent::Note(NoteEdit::CommentEdited {
+            comment: id.to_owned(),
+            text,
+        }));
+        cx.notify();
+    }
+
+    /// What the canvas last said, as a polite live region.
+    pub(super) fn status_spot(&self) -> Option<Stateful<Div>> {
+        let text = self.announcement.clone()?;
+        Some(
+            AccessNode::new(Role::Status, text)
+                .apply(div().id("canvas-status"))
+                .absolute()
+                .size_0()
+                .a11y_synthetic_children(|b| b.parent_node().set_live(accesskit::Live::Polite)),
+        )
     }
 
     /// The strands and blocks as nodes, placed where they paint.
