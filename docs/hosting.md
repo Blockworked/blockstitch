@@ -256,10 +256,12 @@ move is announced because the node sits on the element holding the focus.
 - The palette's category names and section titles are headings (levels 1
   and 2), read before the blocks under them.
 - The canvas lists each strand's blocks, named by their labels and slot
-  values, mouth blocks a level deeper. Up, Down, Home and End move a current
+  values, mouth blocks a level deeper. Each block holds its value slots as
+  text boxes or combo boxes, named by the label left of them, and a
+  reader's click on one presses it. Up, Down, Home and End move a current
   block (`current_block`, `set_current_block`), outlined while the keyboard
-  chose it. Editing a block from the keyboard, comments, and the value
-  slots inside a block are not exposed yet.
+  chose it, and Enter edits its first slot. Moving blocks from the keyboard
+  and comments are not exposed yet.
 
 Where the GPUI kit looks better than Qt it keeps that look: tooltips use the
 theme tokens, separators use `border` (Qt's `borderSoft` vanishes on

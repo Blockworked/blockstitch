@@ -382,3 +382,55 @@ fn palette_headings_are_read_before_their_blocks(cx: &mut TestAppContext) {
     let first_block = roles.iter().position(|(r, _)| r == "ListItem").unwrap();
     assert!(events < first_block, "{roles:?}");
 }
+
+#[gpui::test]
+fn block_slots_are_read_inside_their_block(cx: &mut TestAppContext) {
+    use crate::host::ToyHost;
+    cx.update(|cx| blockstitch_gpui::load_fonts(cx).unwrap());
+    let (root, cx) = cx.add_window_view(|window, cx| ToyHost::new(false, window, cx));
+    cx.simulate_resize(size(px(1120.0), px(640.0)));
+    cx.simulate_accessibility_activation();
+    let canvas = cx.update(|_, cx| root.read(cx).editor.read(cx).canvas.clone());
+    let entries = canvas.read_with(cx, |c, _| c.block_entries());
+    let say = entries.iter().find(|e| e.label == "say Hello!").unwrap();
+    let slots: Vec<(String, String)> = say
+        .slots
+        .iter()
+        .map(|s| (s.name.clone(), s.value.clone()))
+        .collect();
+    assert_eq!(slots, [("say".to_owned(), "Hello!".to_owned())]);
+    let repeat = entries.iter().find(|e| e.label == "repeat 3").unwrap();
+    assert_eq!(repeat.slots.len(), 1, "the say block's slot stays its own");
+    let t = tree(cx);
+    let nodes = t["nodes"].as_object().unwrap();
+    let (_, block) = nodes
+        .iter()
+        .find(|(_, n)| {
+            n["aria"]["role"] == "ListItem"
+                && n["aria"]["label"] == "say Hello!"
+                && n["aria"]["level"] == 2
+        })
+        .expect("the canvas's say block, not the palette's");
+    let kids: Vec<&serde_json::Value> = block["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| &nodes[k.as_str().unwrap()]["aria"])
+        .collect();
+    assert_eq!(kids.len(), 1);
+    assert_eq!(kids[0]["label"], "say");
+    assert_eq!(kids[0]["value"], "Hello!");
+
+    // Enter on the keyboard's block edits its first slot.
+    cx.update(|window, _| window.activate_window());
+    cx.update(|window, cx| window.focus(&canvas.focus_handle(cx), cx));
+    cx.simulate_keystrokes("down down down");
+    assert_eq!(
+        canvas.read_with(cx, |c, _| c.current_block().map(str::to_owned)),
+        Some(say.id.clone())
+    );
+    assert!(canvas.read_with(cx, |c, _| c.typing_state()).is_none());
+    cx.simulate_keystrokes("enter");
+    let typing = canvas.read_with(cx, |c, _| c.typing_state());
+    assert_eq!(typing.map(|t| t.2), Some("Hello!".to_owned()));
+}

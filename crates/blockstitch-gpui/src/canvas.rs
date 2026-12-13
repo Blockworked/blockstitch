@@ -1759,7 +1759,7 @@ impl StitchCanvas {
         }
         let Some(t) = &mut self.typing else {
             let k = &ev.keystroke;
-            if !k.modifiers.modified() && self.block_key(&k.key, cx) {
+            if !k.modifiers.modified() && self.block_key(&k.key, window, cx) {
                 cx.stop_propagation();
             }
             return;

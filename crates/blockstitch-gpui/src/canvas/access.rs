@@ -1,5 +1,6 @@
 //! The canvas in the accessibility tree: each strand a list, each block a
-//! row named by its text, and a current block the arrow keys move.
+//! row named by its text with its value slots inside, and a current block
+//! the arrow keys move.
 
 use blockstitch_view::layout::{Kind, Node};
 use blockstitch_view::scene::Item;
@@ -7,6 +8,7 @@ use gpui::{AccessibleAction, Context, Div, Role, SharedString, Stateful, Window,
 
 use super::StitchCanvas;
 use crate::access::{AccessNode, block_label, spot};
+use crate::popups::Pointer;
 
 /// One block as a reader meets it.
 #[derive(Debug, Clone, PartialEq)]
@@ -19,37 +21,123 @@ pub struct BlockEntry {
     pub strand: usize,
     /// (x, y, w, h) in world pixels.
     pub world: (f64, f64, f64, f64),
+    /// Its own value slots, in reading order; not those of blocks in its mouths.
+    pub slots: Vec<SlotEntry>,
+}
+
+/// A value slot a reader can reach: a text box, a field or a choice.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotEntry {
+    /// TextInput or ComboBox.
+    pub role: Role,
+    /// The label just left of it on its row, else its block's label.
+    pub name: String,
+    pub value: String,
+    pub world: (f64, f64, f64, f64),
+}
+
+/// A block's slots and labels as found, before the slots are named.
+#[derive(Default)]
+struct Pieces {
+    slots: Vec<(Role, String, (f64, f64, f64, f64))>,
+    texts: Vec<(String, (f64, f64, f64, f64))>,
 }
 
 fn collect(n: &Node, (ox, oy): (f64, f64), level: usize, strand: usize, out: &mut Vec<BlockEntry>) {
     let (x, y) = (ox + n.x, oy + n.y);
-    let mut inner = level;
     match &n.kind {
         Kind::Block { id, .. } => {
-            inner = level + 1;
+            let mut pieces = Pieces::default();
+            for c in &n.children {
+                gather(c, (x, y), &mut pieces);
+            }
+            let label = block_label(n);
+            let slots = name_slots(pieces, &label);
             out.push(BlockEntry {
                 id: id.clone(),
-                label: block_label(n),
-                level: inner,
+                label,
+                level: level + 1,
                 strand,
                 world: (x, y, n.w, n.h),
+                slots,
             });
+            for c in &n.children {
+                collect(c, (x, y), level + 1, strand, out);
+            }
         }
         Kind::Floating { id } => {
+            let mut pieces = Pieces::default();
+            for c in &n.children {
+                gather(c, (x, y), &mut pieces);
+            }
+            let label = block_label(n);
+            let slots = name_slots(pieces, &label);
             out.push(BlockEntry {
                 id: format!("@floating:{id}"),
-                label: block_label(n),
+                label,
                 level: 1,
                 strand,
                 world: (x, y, n.w, n.h),
+                slots,
             });
-            return;
+        }
+        _ => {
+            for c in &n.children {
+                collect(c, (x, y), level, strand, out);
+            }
+        }
+    }
+}
+
+/// A block's own slots and labels, stopping at blocks in its mouths.
+fn gather(n: &Node, (ox, oy): (f64, f64), out: &mut Pieces) {
+    let (x, y) = (ox + n.x, oy + n.y);
+    let rect = (x, y, n.w, n.h);
+    match &n.kind {
+        Kind::Block { .. } | Kind::Mouth => return,
+        Kind::Leaf { text, .. } => out.slots.push((Role::TextInput, text.clone(), rect)),
+        Kind::TextField { text, .. } => out.slots.push((Role::TextInput, text.clone(), rect)),
+        Kind::Combo { text, .. } | Kind::EnumLeaf { text, .. } => {
+            out.slots.push((Role::ComboBox, text.clone(), rect))
+        }
+        Kind::Text { text, .. } if !text.trim().is_empty() => {
+            out.texts.push((text.trim().to_owned(), rect))
         }
         _ => {}
     }
     for c in &n.children {
-        collect(c, (x, y), inner, strand, out);
+        gather(c, (x, y), out);
     }
+}
+
+/// Names each slot by the label ending nearest left of it on its row.
+fn name_slots(p: Pieces, label: &str) -> Vec<SlotEntry> {
+    let mut slots: Vec<SlotEntry> = p
+        .slots
+        .into_iter()
+        .map(|(role, value, r)| {
+            let mid = r.1 + r.3 / 2.0;
+            let name = p
+                .texts
+                .iter()
+                .filter(|(_, t)| t.0 + t.2 <= r.0 + 0.5 && (t.1 + t.3 / 2.0 - mid).abs() < 8.0)
+                .max_by(|a, b| (a.1.0 + a.1.2).total_cmp(&(b.1.0 + b.1.2)))
+                .map_or_else(|| label.to_owned(), |(t, _)| t.clone());
+            SlotEntry {
+                role,
+                name,
+                value,
+                world: r,
+            }
+        })
+        .collect();
+    slots.sort_by(|a, b| {
+        let row = |s: &SlotEntry| (s.world.1 / 8.0).floor();
+        row(a)
+            .total_cmp(&row(b))
+            .then(a.world.0.total_cmp(&b.world.0))
+    });
+    slots
 }
 
 impl StitchCanvas {
@@ -88,8 +176,14 @@ impl StitchCanvas {
         )
     }
 
-    /// Up, Down, Home and End move the current block. True when handled.
-    pub(super) fn block_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+    /// Up, Down, Home and End move the current block; Enter edits its first
+    /// slot, as a click there would. True when handled.
+    pub(super) fn block_key(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let order = self.block_entries();
         if order.is_empty() {
             return false;
@@ -98,6 +192,32 @@ impl StitchCanvas {
             .current
             .as_ref()
             .and_then(|c| order.iter().position(|e| &e.id == c));
+        if key == "enter" {
+            let Some(slot) = at.and_then(|i| order[i].slots.first()) else {
+                return false;
+            };
+            self.scroll_to_block(slot.world);
+            let (x, y, w, h) = self.view_rect(slot.world);
+            let at = (x + w / 2.0, y + h / 2.0);
+            let button = gpui::MouseButton::Left;
+            let down = Pointer::Down {
+                at,
+                inside: true,
+                count: 1,
+                button,
+            };
+            self.pointer(&down, window, cx);
+            self.pointer(
+                &Pointer::Up {
+                    at,
+                    inside: true,
+                    button,
+                },
+                window,
+                cx,
+            );
+            return true;
+        }
         let next = match (key, at) {
             ("down", None) | ("home", _) => 0,
             ("up", None) | ("end", _) => order.len() - 1,
@@ -212,10 +332,18 @@ impl StitchCanvas {
                         }
                     });
                 };
+                // A reader's click on a slot presses it, as the pointer would.
+                let slots = e.slots.iter().enumerate().map(|(si, slot)| {
+                    let sr = self.view_rect(slot.world);
+                    let mut sn = AccessNode::new(slot.role, slot.name.clone());
+                    sn.value = Some(slot.value.clone());
+                    sn.apply(spot(("slot", si), (sr.0 - r.0, sr.1 - r.1, sr.2, sr.3)))
+                });
                 n.apply(spot(
                     SharedString::from(format!("block:{}", e.id)),
                     (r.0 - strand_rect.0, r.1 - strand_rect.1, r.2, r.3),
                 ))
+                .children(slots.collect::<Vec<_>>())
                 .when(on, |d| d.aria_active_descendant())
                 .on_a11y_action(AccessibleAction::Focus, pick.clone())
                 .on_a11y_action(AccessibleAction::Click, pick)
