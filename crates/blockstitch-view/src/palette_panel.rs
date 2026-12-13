@@ -127,9 +127,23 @@ pub struct Dashed {
     pub after: usize,
 }
 
+/// A category name (level 1) or section title (level 2) in the block
+/// list, where it paints, for assistive technology.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heading {
+    pub text: String,
+    pub level: usize,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Panel {
     pub items: Vec<Item>,
+    /// The block list's headings, in reading order.
+    pub headings: Vec<Heading>,
     /// Topmost last.
     pub hits: Vec<Hit>,
     pub rail_width: f64,
@@ -243,6 +257,18 @@ impl Paint<'_, '_> {
     }
     fn hit(&mut self, (x, y, w, h): (f64, f64, f64, f64), target: Target) {
         self.out.hits.push(Hit { x, y, w, h, target });
+    }
+    /// Records `t` as a heading, its top padding left out.
+    fn heading(&mut self, t: &Text, level: usize) {
+        let top = t.baseline - self.v.painter.font(t.size, t.weight as u16).ascent;
+        self.out.headings.push(Heading {
+            text: t.text.clone(),
+            level,
+            x: t.x,
+            y: t.y + top,
+            w: t.w,
+            h: t.h - top,
+        });
     }
     fn measure(&self, text: &str, size: f64, weight: u16) -> (f64, f64) {
         self.v.cx.measure.text(text, size, weight)
@@ -726,6 +752,7 @@ impl Paint<'_, '_> {
                 None,
                 0.0,
             );
+            self.heading(&t, 2);
             self.out.items.push(Item::Text(t));
             bx += lw + 8.0;
         }
@@ -973,6 +1000,7 @@ impl Paint<'_, '_> {
                         top,
                     );
                     let h = t.h;
+                    self.heading(&t, 1);
                     self.out.items.push(Item::Text(t));
                     put(&mut sy, h, &mut sany);
                 }

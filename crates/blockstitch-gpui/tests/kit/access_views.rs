@@ -335,3 +335,50 @@ fn the_canvas_reads_strands_and_blocks(cx: &mut TestAppContext) {
         Some(entries[2].id.clone())
     );
 }
+
+#[gpui::test]
+fn palette_headings_are_read_before_their_blocks(cx: &mut TestAppContext) {
+    use crate::host::ToyHost;
+    cx.update(|cx| blockstitch_gpui::load_fonts(cx).unwrap());
+    let (_root, cx) = cx.add_window_view(|window, cx| ToyHost::new(false, window, cx));
+    cx.simulate_resize(size(px(1120.0), px(640.0)));
+    cx.simulate_accessibility_activation();
+    let t = tree(cx);
+    let heads: Vec<(String, i64)> = rows(&t, "Heading")
+        .into_iter()
+        .map(|h| {
+            (
+                h["label"].as_str().unwrap_or_default().to_owned(),
+                h["level"].as_i64().unwrap_or(0),
+            )
+        })
+        .collect();
+    assert!(heads.contains(&("Events".into(), 1)), "{heads:?}");
+    assert!(heads.contains(&("Variables".into(), 2)), "{heads:?}");
+    // In the palette's children, "Events" comes before the first block.
+    let nodes = t["nodes"].as_object().unwrap();
+    let palette = nodes
+        .values()
+        .find(|n| {
+            n["children"].as_array().is_some_and(|c| {
+                c.iter()
+                    .any(|k| nodes[k.as_str().unwrap()]["aria"]["label"] == "Events")
+            })
+        })
+        .expect("a node holds the headings");
+    let roles: Vec<(String, String)> = palette["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| {
+            let a = &nodes[k.as_str().unwrap()]["aria"];
+            (
+                a["role"].as_str().unwrap_or_default().to_owned(),
+                a["label"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    let events = roles.iter().position(|(_, l)| l == "Events").unwrap();
+    let first_block = roles.iter().position(|(r, _)| r == "ListItem").unwrap();
+    assert!(events < first_block, "{roles:?}");
+}

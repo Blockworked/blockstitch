@@ -980,8 +980,29 @@ impl StitchPalette {
             .count();
         let mut entry = 0;
         let mut out = vec![];
+        // Headings go in before the first list part below them, in reading order.
+        let mut headings = panel.headings.iter().enumerate().peekable();
+        let heading = |i: usize, h: &blockstitch_view::palette_panel::Heading| {
+            let mut n = AccessNode::new(Role::Heading, h.text.clone());
+            n.level = Some(h.level);
+            n.apply(crate::access::spot(
+                ("palette-heading", i),
+                (h.x, h.y, h.w, h.h),
+            ))
+        };
         for (i, hit) in panel.hits.iter().enumerate() {
             let rect = (hit.x, hit.y, hit.w, hit.h);
+            let in_list = matches!(
+                hit.target,
+                Target::Entry { .. }
+                    | Target::Action(_)
+                    | Target::Collection { .. }
+                    | Target::MakeBlock
+                    | Target::Browse
+            );
+            while in_list && let Some((j, h)) = headings.next_if(|(_, h)| h.y <= hit.y + 0.5) {
+                out.push(heading(j, h));
+            }
             let (text, _, ticked) = crate::access::painted_in(&panel.items, rect);
             let current = |id: &str| self.state.category == id;
             let mut node = match &hit.target {
@@ -1034,6 +1055,7 @@ impl StitchPalette {
                 });
             out.push(el);
         }
+        out.extend(headings.map(|(j, h)| heading(j, h)));
         out
     }
 }
