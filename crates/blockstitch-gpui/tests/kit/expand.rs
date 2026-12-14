@@ -1,8 +1,5 @@
-//! The bigger text editor opened from the canvas, on GPUI's test platform:
-//! every gesture of `tests/parity/expand.sh` (a text slot's expand button,
-//! Shift+Enter, a text box's button, a multi-line summary, then typing and
-//! closing the editor) clicks the points Qt clicked and must open the same
-//! text and send the same edits.
+//! Replay Qt's canvas editor gestures, including read-only Record and List
+//! previews, at the points recorded by tests/parity/expand.sh.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -14,7 +11,7 @@ use blockstitch_view::dialogs::Part;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{Operator, Registry, Row};
-use gpui::{Focusable, Modifiers, TestAppContext, point, px, size};
+use gpui::{EntityInputHandler, Focusable, Modifiers, TestAppContext, point, px, size};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -65,6 +62,7 @@ fn the_text_editor_opens_and_edits_as_qml(cx: &mut TestAppContext) {
     let read = |p: &str| std::fs::read_to_string(format!("{ROOT}/{p}")).unwrap();
     let script: Value = serde_json::from_str(&read("expand/script.json")).unwrap();
     let trace: Vec<Value> = serde_json::from_str(&read("fixtures/expand/trace.json")).unwrap();
+    assert_eq!(trace.len(), script["gestures"].as_array().unwrap().len());
     let geo: Geometry = serde_json::from_str(&read("fixtures/geometry/custom.json")).unwrap();
     let dialogs: Vec<Shown> =
         serde_json::from_str(&read("fixtures/dialogs-paint/paint.json")).unwrap();
@@ -137,6 +135,21 @@ fn the_text_editor_opens_and_edits_as_qml(cx: &mut TestAppContext) {
     };
     let mut bad = vec![];
     for g in &trace {
+        let mut doc = doc.clone();
+        let structured = match g["actions"][0]["click"].as_str() {
+            Some("record") => Some(script["record"].clone()),
+            Some("list") => Some(json!([format!(
+                "{}{}",
+                script["listPrefix"].as_str().unwrap(),
+                "x".repeat(script["listLength"].as_u64().unwrap() as usize)
+            )])),
+            _ => None,
+        };
+        let inspect = structured.is_some();
+        if let Some(value) = structured {
+            doc.strands[0]["instructions"][2]["args"][0] =
+                json!({"kind": "Structured", "value": value});
+        }
         cx.update(|window, cx| {
             view.update(cx, |c, cx| {
                 c.set_document(doc.clone());
@@ -160,12 +173,25 @@ fn the_text_editor_opens_and_edits_as_qml(cx: &mut TestAppContext) {
                     "ShiftReturn" => "shift-enter",
                     "CtrlReturn" => "ctrl-enter",
                     "Escape" => "escape",
+                    "Backspace" => "backspace",
                     "End" => "end",
                     k => panic!("no key {k}"),
                 });
             }
             frame(cx);
             frame(cx);
+            if inspect && a["click"] != "close" && a["key"] != "Escape" {
+                assert_eq!(editor_text(cx).as_deref(), g["opened"].as_str(), "{a}");
+                cx.update(|window, cx| {
+                    let d = view.read(cx).text_editor().unwrap();
+                    let area = d.read(cx).control(Part::Area(0)).unwrap();
+                    assert!(area.read(cx).access_node().read_only);
+                    let selection = area.update(cx, |a, cx| {
+                        a.selected_text_range(false, window, cx).unwrap()
+                    });
+                    assert_eq!(selection.range, 0..0);
+                });
+            }
             if opened.is_none() {
                 opened = editor_text(cx);
             }

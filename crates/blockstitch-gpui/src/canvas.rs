@@ -32,7 +32,9 @@ use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::{Step, StrandRef};
 /// A canvas piece that shows a hover tooltip.
 pub use blockstitch_view::tips::TipTarget as CanvasTip;
-use blockstitch_view::value_drag::{self, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame};
+use blockstitch_view::value_drag::{
+    self, Expand, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame,
+};
 use gpui::{
     App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
@@ -1402,7 +1404,7 @@ impl StitchCanvas {
         value_drag::pick_leaf(&self.layout(), &board, x, y)
     }
 
-    fn pick_expand(&self, at: (f64, f64)) -> Option<LeafAt> {
+    fn pick_expand(&self, at: (f64, f64)) -> Option<Expand> {
         let refs = self.refs();
         let nodes = self.board_nodes();
         let board = Board {
@@ -1422,10 +1424,19 @@ impl StitchCanvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.show_text_dialog(Some(leaf), Dialog::text(&text, false, false), window, cx);
+    }
+
+    fn show_text_dialog(
+        &mut self,
+        leaf: Option<LeafAt>,
+        model: Dialog,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let kit = self.kit.clone();
         let size = (self.view.width, self.view.height);
-        let dialog =
-            cx.new(|cx| StitchDialog::new(kit, Dialog::text(&text, false, false), size, cx));
+        let dialog = cx.new(|cx| StitchDialog::new(kit, model, size, cx));
         let sub = cx.subscribe_in(
             &dialog,
             window,
@@ -1433,7 +1444,7 @@ impl StitchCanvas {
                 let DialogEvent::Signal(s) = ev;
                 match s {
                     Signal::TextAccepted(text) => {
-                        if let Some(edit) = leaf.commit(text) {
+                        if let Some(edit) = leaf.as_ref().and_then(|l| l.commit(text)) {
                             cx.emit(CanvasEvent::Value(edit));
                         }
                     }
@@ -2434,7 +2445,25 @@ impl StitchCanvas {
                 if inside && self.press_row_control(at, count, window, cx) {
                     return;
                 }
-                if let Some(leaf) = inside.then(|| self.pick_expand(at)).flatten() {
+                if let Some(target) = inside.then(|| self.pick_expand(at)).flatten() {
+                    let leaf = match target {
+                        Expand::Inspect(location) => {
+                            if let Some(value) =
+                                self.reporter_at(&location).and_then(|v| v.get("value"))
+                            {
+                                let preview = structured_preview(value);
+                                self.commit(cx);
+                                self.show_text_dialog(
+                                    None,
+                                    Dialog::text(&preview, true, true),
+                                    window,
+                                    cx,
+                                );
+                            }
+                            return;
+                        }
+                        Expand::Edit(leaf) => leaf,
+                    };
                     // The typed text, as the field holds it when it lets go.
                     let text = match &self.typing {
                         Some(Typing {
@@ -3759,4 +3788,15 @@ impl EntityInputHandler for StitchCanvas {
             .as_ref()
             .map(|t| t.field.display().encode_utf16().count())
     }
+}
+
+// ValueChip.inspectStructured counts UTF-16 code units like JavaScript.
+fn structured_preview(value: &Value) -> String {
+    let json = serde_json::to_string_pretty(value).expect("JSON value");
+    let mut units = json.encode_utf16();
+    let prefix: Vec<_> = units.by_ref().take(8192).collect();
+    if units.next().is_none() {
+        return json;
+    }
+    format!("{}\nPreview truncated.", String::from_utf16_lossy(&prefix))
 }

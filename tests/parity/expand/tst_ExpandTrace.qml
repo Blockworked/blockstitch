@@ -3,11 +3,8 @@ import QtQuick.Controls
 import QtTest
 import com.blockworked.Blockstitch 1.0
 
-// Opens the bigger text editor from a real BlockCanvas (a text slot's
-// expand button, Shift+Enter, a text box's button, a multi-line summary),
-// types and closes it as expand/script.json says, and prints one
-// "PARITY-EXPAND {json}" line per gesture: each action with the point it
-// clicked, the text the editor opened with, and the edits sent.
+// Record the canvas editor's click points, initial text and emitted edits.
+// Structured previews stay read-only through attempted edits.
 Item {
     id: root
     width: 900; height: 560
@@ -50,6 +47,9 @@ Item {
             case "expand": return find(canvas, i => i.objectName === "expandTextButton");
             case "box": return find(find(canvas, i => i.objectName === "multilineBox"), i => i.children.length === 2 && i.width === 21);
             case "summary": return find(canvas, i => i.objectName === "multilineSummary");
+            case "record":
+            case "list": return find(canvas, i => i.objectName === "structuredValueChip");
+            case "close": return find(ov, i => i.text === "Close" && i.primary !== undefined);
             case "done": return find(ov, i => i.text === "Done" && i.primary !== undefined);
             case "cancel": return find(ov, i => i.text === "Cancel" && i.primary !== undefined);
             }
@@ -70,7 +70,14 @@ Item {
             for (const g of script.gestures) {
                 canvas.strands = [];
                 wait(0);
-                canvas.strands = JSON.parse(strands);
+                const data = JSON.parse(strands);
+                const chip = g[0].click;
+                const inspect = chip === "record" || chip === "list";
+                if (inspect) {
+                    const value = chip === "record" ? script.record : [script.listPrefix + "x".repeat(script.listLength)];
+                    data[0].instructions[2].args[0] = { kind: "Structured", value: value };
+                }
+                canvas.strands = data;
                 root.forceActiveFocus();
                 waitForRendering(canvas, 200);
                 root.log = [];
@@ -91,12 +98,23 @@ Item {
                     else if (a.key === "ShiftReturn") keyClick(Qt.Key_Return, Qt.ShiftModifier);
                     else if (a.key === "CtrlReturn") keyClick(Qt.Key_Return, Qt.ControlModifier);
                     else if (a.key === "Escape") keyClick(Qt.Key_Escape);
+                    else if (a.key === "Backspace") keyClick(Qt.Key_Backspace);
                     else if (a.key === "End") keyClick(Qt.Key_End);
                     waitForRendering(root, 200);
                     wait(20);
                     const e = editor();
                     if (e && opened === null) opened = e.text;
+                    if (inspect && a.click !== "close" && a.key !== "Escape") {
+                        verify(e);
+                        verify(e.readOnly);
+                        compare(e.cursorPosition, 0);
+                        compare(e.text, opened);
+                    }
                     actions.push(done);
+                }
+                if (inspect) {
+                    verify(!editor());
+                    compare(root.log.length, 0);
                 }
                 console.log("PARITY-EXPAND " + JSON.stringify({ actions: actions, opened: opened, open: !!editor(), log: root.log }));
                 const e = editor();

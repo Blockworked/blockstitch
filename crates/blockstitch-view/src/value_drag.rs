@@ -672,12 +672,18 @@ pub fn pick_leaf(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> 
     top.flatten()
 }
 
+/// A structured preview has no editable leaf.
+pub enum Expand {
+    Edit(LeafAt),
+    Inspect(Location),
+}
+
 /// The text a click at `(x, y)` opens in the bigger editor
 /// (`ValueChip.openTextEditor`): a typed text slot's expand button, a text
-/// box's, or a multi-line summary.
-pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> {
+/// box's, a multi-line summary, or a structured chip.
+pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<Expand> {
     let ids = paths(cx, board.strands);
-    let mut top: Option<Option<LeafAt>> = None;
+    let mut top: Option<Option<Expand>> = None;
     let inside =
         |(bx, by, bw, bh): (f64, f64, f64, f64)| x >= bx && y >= by && x < bx + bw && y < by + bh;
     for n in board.nodes {
@@ -698,6 +704,10 @@ pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt
                     )),
                 ),
                 Kind::BoxLeaf { text, .. } => (text, Some((nx + node.w - 24.0, ny + 3.0))),
+                Kind::Structured { .. } if over => {
+                    top = Some(at.and_then(|at| location(&ids, &at)).map(Expand::Inspect));
+                    return;
+                }
                 Kind::Summary { text } => (text, None),
                 k if over && takes_press(k) => {
                     top = Some(None);
@@ -711,7 +721,7 @@ pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt
             };
             if hit {
                 top = Some(at.and_then(|at| {
-                    Some(LeafAt {
+                    Some(Expand::Edit(LeafAt {
                         location: location(&ids, &at)?,
                         at,
                         text: text.clone(),
@@ -720,7 +730,7 @@ pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt
                         w: node.w,
                         h: node.h,
                         multiline: true,
-                    })
+                    }))
                 }));
             } else if over {
                 top = Some(None);

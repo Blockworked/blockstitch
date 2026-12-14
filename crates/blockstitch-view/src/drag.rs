@@ -261,6 +261,7 @@ pub(crate) fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
         | Kind::Keycap
         | Kind::Pick { .. }
         | Kind::PickButton { .. }
+        | Kind::Structured { .. }
         | Kind::Summary { .. } => inside(0.0, 0.0, w, h),
         _ => false,
     }

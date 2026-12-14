@@ -1,6 +1,9 @@
 {
  "at": [-400, -250],
  "summary": "dog\nbark\nwoof",
+ "record": { "detections": [{ "box": [0.2, 0.3], "label": "gate" }], "ready": true },
+ "listPrefix": "🌲",
+ "listLength": 10000,
  "gestures": [
   [ { "click": "leaf" }, { "click": "expand" }, { "type": "!" }, { "click": "done" } ],
   [ { "click": "leaf" }, { "key": "End" }, { "type": "x" }, { "key": "ShiftReturn" }, { "type": "y" }, { "key": "CtrlReturn" } ],
@@ -9,6 +12,8 @@
   [ { "click": "box" }, { "type": "z" }, { "click": "done" } ],
   [ { "click": "summary" }, { "click": "cancel" } ],
   [ { "click": "summary" }, { "type": "!" }, { "key": "CtrlReturn" } ],
-  [ { "click": "summary" }, { "click": "outside" } ]
+  [ { "click": "summary" }, { "click": "outside" } ],
+  [ { "click": "record" }, { "key": "Backspace" }, { "type": "x" }, { "key": "CtrlReturn" }, { "click": "close" } ],
+  [ { "click": "list" }, { "key": "Escape" } ]
  ]
 }
