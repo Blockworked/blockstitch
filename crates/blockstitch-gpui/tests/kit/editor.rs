@@ -26,7 +26,41 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/parity/fixt
 
 #[gpui::test]
 fn drag_to_trash_replays_qt_deletion_commands(cx: &mut TestAppContext) {
+    replay_trash(cx, false);
+}
+
+#[gpui::test]
+fn an_overlaid_palette_owns_drops_on_the_covered_canvas(cx: &mut TestAppContext) {
+    replay_trash(cx, true);
+}
+
+fn replay_trash(cx: &mut TestAppContext, overlay: bool) {
     use blockstitch_view::comments::{Floating, floating};
+    use gpui::{Context, Entity, Render, Window, div, prelude::*};
+
+    struct Host(Entity<StitchEditor>, bool);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            if !self.1 {
+                return self.0.clone().into_any_element();
+            }
+            let editor = self.0.read(cx);
+            div()
+                .relative()
+                .size_full()
+                .child(editor.canvas.clone())
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .occlude()
+                        .child(editor.palette.clone()),
+                )
+                .into_any_element()
+        }
+    }
 
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -57,7 +91,7 @@ fn drag_to_trash_replays_qt_deletion_commands(cx: &mut TestAppContext) {
     let mut registry = Registry::default();
     registry.register_rows(HashMap::from([("Wait".into(), trace.row)]));
     let registry = Rc::new(registry);
-    let (editor, cx) = cx.add_window_view(|window, cx| {
+    let (host, cx) = cx.add_window_view(|window, cx| {
         let kit = Rc::new(Kit::new(cx, false, None, vec![]));
         let palette = cx.new(|cx| {
             let mut palette =
@@ -78,8 +112,12 @@ fn drag_to_trash_replays_qt_deletion_commands(cx: &mut TestAppContext) {
             canvas.set_duration_scale(0.0);
             canvas
         });
-        StitchEditor::new(kit, palette, canvas, cx)
+        Host(
+            cx.new(|cx| StitchEditor::new(kit, palette, canvas, cx)),
+            overlay,
+        )
     });
+    let editor = cx.update(|_, app| host.read(app).0.clone());
     cx.simulate_resize(size(px(900.0), px(560.0)));
     cx.run_until_parked();
 

@@ -37,6 +37,12 @@ pub struct State {
     pub dragging: bool,
 }
 
+impl State {
+    pub fn flyout_shown(&self) -> bool {
+        self.layout == "flyout" && self.flyout_open && !self.dragging
+    }
+}
+
 impl Default for State {
     fn default() -> Self {
         Self {
@@ -328,7 +334,7 @@ impl Paint<'_, '_> {
             x0 = rail_width + 1.0;
         }
         let flyout = self.s.layout == "flyout";
-        if !flyout || self.s.flyout_open {
+        if !flyout || self.s.flyout_shown() {
             self.content(x0, w - x0)?;
         }
         let _ = p;

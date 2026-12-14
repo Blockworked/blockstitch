@@ -2537,10 +2537,8 @@ impl StitchCanvas {
                     cx.notify();
                 }
             }
-            Pointer::Move { at, inside } if self.held_value.is_some() => {
-                let view_inside = (0.0..self.view.width).contains(&at.0)
-                    && (0.0..self.view.height).contains(&at.1);
-                let _ = inside;
+            Pointer::Move { at, .. } if self.held_value.is_some() => {
+                let view_inside = self.accepts_drop(at, cx);
                 if self.value_drag.is_none()
                     && let Some(h) = &self.held_value
                     && (at.0 - h.at.0).hypot(at.1 - h.at.1)
@@ -2579,8 +2577,7 @@ impl StitchCanvas {
                 self.held_value = None;
                 if let Some(mut d) = self.value_drag.take() {
                     let (x, y) = self.world(at);
-                    let inside = (0.0..self.view.width).contains(&at.0)
-                        && (0.0..self.view.height).contains(&at.1);
+                    let inside = self.accepts_drop(at, cx);
                     let slots = self.value_slots(&d);
                     d.move_to(&slots, x, y, inside);
                     let edit = d.clone().end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
@@ -2627,7 +2624,7 @@ impl StitchCanvas {
                 }
                 if self.drag.is_some() {
                     let (x, y) = self.world(at);
-                    let clear_snap = self.trash_target.is_some() && !self.contains(at);
+                    let clear_snap = self.trash_target.is_some() && !self.accepts_drop(at, cx);
                     if let Some(d) = self.drag.as_mut() {
                         d.move_to(x, y);
                         if clear_snap {
@@ -2681,8 +2678,7 @@ impl StitchCanvas {
                 self.held = None;
                 if let Some(mut d) = self.drag.take() {
                     let (x, y) = self.world(at);
-                    let inside = (0.0..self.view.width).contains(&at.0)
-                        && (0.0..self.view.height).contains(&at.1);
+                    let inside = self.accepts_drop(at, cx);
                     let edit = d.clone().end(x, y, inside);
                     if inside {
                         d.move_to(x, y);
@@ -2790,6 +2786,11 @@ impl StitchCanvas {
         (0.0..self.view.width).contains(&at.0) && (0.0..self.view.height).contains(&at.1)
     }
 
+    // Hosts can overlay the palette without moving the canvas.
+    fn accepts_drop(&self, at: (f64, f64), cx: &App) -> bool {
+        self.contains(at) && !self.over_trash(at, cx)
+    }
+
     pub(crate) fn set_trash_target(&mut self, palette: gpui::WeakEntity<StitchPalette>) {
         self.trash_target = Some(palette);
     }
@@ -2892,7 +2893,7 @@ impl StitchCanvas {
         let Some(mut d) = self.palette.take() else {
             return;
         };
-        let inside = self.contains(at);
+        let inside = self.accepts_drop(at, cx);
         let (x, y) = self.world(at);
         let slots = if d.block.is_none() {
             let refs = self.refs();
@@ -2922,9 +2923,13 @@ impl StitchCanvas {
         let Some(d) = self.palette.take() else {
             return;
         };
-        let inside = self.contains(at);
         let (x, y) = self.world(at);
-        let edit = d.clone().end(x, y, inside, &self.doc.variables);
+        // A release can skip the last move and still have a slot targeted.
+        let edit = if self.over_trash(at, cx) {
+            None
+        } else {
+            d.clone().end(x, y, self.contains(at), &self.doc.variables)
+        };
         let landing = edit.as_ref().map(|edit| match edit {
             PaletteEdit::InsertInstruction { .. } => d
                 .block

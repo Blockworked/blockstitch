@@ -231,7 +231,7 @@ impl StitchPalette {
 
     /// `flyoutShown`: the flyout's list is showing.
     pub fn flyout_shown(&self) -> bool {
-        self.state.layout == "flyout" && self.state.flyout_open && !self.state.dragging
+        self.state.flyout_shown()
     }
 
     /// The width a host gives the panel, as Blockwork does: a closed flyout
@@ -1068,8 +1068,7 @@ impl Render for StitchPalette {
         let mut panel = self.panel();
         let spots = self.spots(&panel, cx);
         let search_rect = panel.search_rect;
-        let searching = !panel.search_items.is_empty()
-            && (self.state.layout != "flyout" || self.state.flyout_open);
+        let searching = !panel.search_items.is_empty();
         // Under the trash target the panel paints the field itself.
         let overlay = self.state.trash == Trash::Off;
         // The field draws itself, over where the panel would, and its icon over it.

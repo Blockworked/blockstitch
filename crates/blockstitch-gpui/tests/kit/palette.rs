@@ -228,6 +228,14 @@ fn clicks_reach_what_qml_painted(cx: &mut TestAppContext) {
         &dump,
         serde_json::json!({"layout": "flyout", "category": "control", "flyoutOpen": true}),
     ));
+    cx.update(|_, cx| {
+        view.update(cx, |p, _| {
+            p.state.dragging = true;
+            assert!(p.panel().search_items.is_empty());
+            p.state.dragging = false;
+            assert!(!p.panel().search_items.is_empty());
+        })
+    });
     let open = cx.update(|_, cx| view.read(cx).state.flyout_open);
     click(cx, at);
     let closed = !cx.update(|_, cx| view.read(cx).state.flyout_open);
