@@ -20,6 +20,10 @@ pub const MONO_STACK: &[&str] = &[
     "JetBrains Mono",
     "Menlo",
     "Consolas",
+    // GPUI on Linux can require a concrete family instead of the fontconfig alias.
+    "Noto Sans Mono",
+    "DejaVu Sans Mono",
+    "Liberation Mono",
     "monospace",
 ];
 
