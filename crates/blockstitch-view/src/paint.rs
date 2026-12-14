@@ -303,7 +303,11 @@ impl Painter<'_> {
                 border_width: 0.0,
                 opacity: 1.0,
             }),
-            Kind::BoxLeaf { text, focused } => {
+            Kind::BoxLeaf {
+                text,
+                focused,
+                monospace,
+            } => {
                 out.push(if *focused {
                     rect(self.c("field"), 5.0, Some(self.c("accent")))
                 } else {
@@ -317,8 +321,10 @@ impl Painter<'_> {
                 });
                 if !text.is_empty() && !focused {
                     // The TextEdit sits at (7, 6) in a Flickable inset by 1, 24 on the right.
-                    let (cw, lines) = self.measure.edit(text, BLOCK_TEXT, NORMAL);
-                    let ch = lines * self.line(BLOCK_TEXT, NORMAL);
+                    let (cw, lines, _) =
+                        self.measure.text_box(text, BLOCK_TEXT, NORMAL, *monospace);
+                    let font = self.font_in(*monospace, BLOCK_TEXT, NORMAL);
+                    let ch = lines * font.height.ceil();
                     out.push(Item::Text(Text {
                         x: x + 8.0,
                         y: y + 7.0,
@@ -330,14 +336,14 @@ impl Painter<'_> {
                         size: BLOCK_TEXT,
                         weight: f64::from(NORMAL),
                         italic: false,
-                        baseline: self.font(BLOCK_TEXT, NORMAL).ascent,
+                        baseline: font.ascent,
                         h_align: 1,
                         left_padding: 0.0,
                         content_width: cw,
                         elide: false,
-                        line_height: self.line(BLOCK_TEXT, NORMAL),
+                        line_height: font.height.ceil(),
                         breaks: vec![],
-                        family: None,
+                        family: monospace.then(|| "monospace".into()),
                     }));
                 }
                 out.push(Item::Unclip);

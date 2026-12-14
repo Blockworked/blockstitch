@@ -79,9 +79,19 @@ impl Measure {
         }
     }
     fn layout(&self, text: &str, size: f64, weight: u16) -> Arc<LineLayout> {
+        self.layout_in(text, size, weight, false)
+    }
+    fn layout_in(&self, text: &str, size: f64, weight: u16, mono: bool) -> Arc<LineLayout> {
         let text = text.replace('\n', " ");
-        let runs = [run(text.len(), weight, gpui::black())];
+        let runs = [run_in(mono, text.len(), weight, gpui::black())];
         self.text.layout_line(&text, px(size as f32), &runs, None)
+    }
+    pub(crate) fn area_width(&self, text: &str, size: f64, mono: bool) -> f64 {
+        if mono {
+            f64::from(self.layout_in(text, size, NORMAL, true).width)
+        } else {
+            self.advance(text, size, NORMAL)
+        }
     }
     fn recorded(&self, kind: &str, text: &str, size: f64, weight: u16) -> Option<(f64, f64)> {
         self.table.as_ref()?.lookup(kind, text, size, weight)
@@ -125,6 +135,24 @@ impl TextMeasure for Measure {
                     .fold(0.0, f64::max);
                 (w, lines.len() as f64)
             })
+    }
+    fn text_box(&self, text: &str, size: f64, weight: u16, mono: bool) -> (f64, f64, f64) {
+        if !mono {
+            let (w, lines) = self.edit(text, size, weight);
+            return (w, lines, self.line_height(size, weight));
+        }
+        let metrics = self.layout_in("Hg", size, weight, true);
+        let mut width = 0.0_f64;
+        let mut lines = 0;
+        for line in text.split('\n') {
+            width = width.max(f64::from(self.layout_in(line, size, weight, true).width));
+            lines += 1;
+        }
+        (
+            width,
+            f64::from(lines),
+            f64::from(metrics.ascent + metrics.descent),
+        )
     }
     fn line_height(&self, size: f64, weight: u16) -> f64 {
         self.recorded("lineHeight", "", size, weight)
@@ -213,6 +241,20 @@ impl Kit {
                     fonts.push(measure.metrics(size, weight));
                 }
             }
+        }
+        let size = blockstitch_view::tokens::BLOCK_TEXT;
+        if !fonts
+            .iter()
+            .any(|f| f.mono && f.size == size && f.weight == NORMAL)
+        {
+            let m = measure.layout_in("Hg", size, NORMAL, true);
+            fonts.push(FontMetrics {
+                size,
+                weight: NORMAL,
+                ascent: f64::from(m.ascent),
+                height: f64::from(m.ascent + m.descent),
+                mono: true,
+            });
         }
         Kit {
             dark,

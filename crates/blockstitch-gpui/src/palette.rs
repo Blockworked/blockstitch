@@ -274,7 +274,7 @@ impl StitchPalette {
             cx: &cx,
             painter: &painter,
         };
-        view.paint(&self.state).unwrap_or_default()
+        view.paint_available(&self.state).unwrap_or_default()
     }
 
     fn layout<'a>(&'a self, lists: &'a [String], dicts: &'a [String]) -> Layout<'a> {

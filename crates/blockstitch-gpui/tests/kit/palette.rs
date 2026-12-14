@@ -678,3 +678,31 @@ fn replay_value_draft(
         trace["before"]
     );
 }
+
+#[gpui::test]
+fn an_unsupported_row_does_not_hide_the_code_box_or_rail(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use serde_json::json;
+
+    let mut registry = Registry::default();
+    registry.register_rows(serde_json::from_value(json!({
+        "Bad": {"head":[{"kind":"dropdown","key":"choice","options":"unknown"}]},
+        "Script": {"head":[{"kind":"value","key":"code","field":"Code","box":true,"monospace":true}]}
+    })).unwrap());
+    let config = serde_json::from_value(json!({
+        "instructionTypes":["Bad","Script"],
+        "sections":[{"category":"input","items":["Bad","Script"]}],
+        "prefabs":{"Script":{"code":{"kind":"Text","value":"one\ntwo"}}}
+    }))
+    .unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        StitchPalette::new(kit, Rc::new(registry), config, window, cx)
+    });
+    let panel = cx.update(|_, app| view.read(app).panel());
+    assert!(panel.rail_width > 0.0);
+    assert!(panel.items.iter().any(|item| matches!(item, Item::Text(t)
+        if t.text == "one\ntwo" && t.family.as_deref() == Some("monospace"))));
+    assert!(!panel.hits.iter().any(|hit| matches!(&hit.target,
+        Target::Entry { spec, .. } if spec["type"] == "Bad")));
+}

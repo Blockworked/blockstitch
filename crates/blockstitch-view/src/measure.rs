@@ -18,6 +18,11 @@ pub trait TextMeasure {
     fn input(&self, text: &str, size: f64, weight: u16) -> f64;
     /// A wrapping-free text area's `contentWidth` and line count.
     fn edit(&self, text: &str, size: f64, weight: u16) -> (f64, f64);
+    /// Width, lines and line height of an unwrapped block text box.
+    fn text_box(&self, text: &str, size: f64, weight: u16, _mono: bool) -> (f64, f64, f64) {
+        let (width, lines) = self.edit(text, size, weight);
+        (width, lines, self.line_height(size, weight))
+    }
     /// `FontMetrics.height`.
     fn line_height(&self, size: f64, weight: u16) -> f64;
     /// A word-wrapping `Text` `width` wide: its contentWidth and height, and

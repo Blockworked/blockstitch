@@ -310,6 +310,10 @@ enum Writes {
 }
 
 impl Typing {
+    fn monospace(&self) -> bool {
+        matches!(&self.target, Writes::Leaf(leaf) if leaf.monospace)
+    }
+
     fn multiline(&self) -> bool {
         match &self.target {
             Writes::Leaf(l) => l.multiline,
@@ -1424,7 +1428,8 @@ impl StitchCanvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_dialog(Some(leaf), Dialog::text(&text, false, false), window, cx);
+        let model = Dialog::text(&text, leaf.monospace, false);
+        self.show_text_dialog(Some(leaf), model, window, cx);
     }
 
     fn show_text_dialog(
@@ -1613,10 +1618,10 @@ impl StitchCanvas {
     fn leaf_position(&self, at: (f64, f64), window: &mut Window) -> usize {
         if let Some((lines, origin, size)) = self.area_lines() {
             let (x, y) = self.world(at);
-            let lh = self.kit.painter().line(size, NORMAL);
+            let mono = self.typing.as_ref().is_some_and(Typing::monospace);
+            let lh = self.kit.painter().font_in(mono, size, NORMAL).height.ceil();
             let line = (((y - origin.1) / lh).floor().max(0.0) as usize).min(lines.count() - 1);
-            let measure = self.kit.painter();
-            let width = |s: &str| measure.measure.advance(s, size, NORMAL);
+            let width = |s: &str| self.kit.measure.area_width(s, size, mono);
             return lines.at_x(line, x - origin.0, &width);
         }
         let Some(t) = &self.typing else { return 0 };
@@ -1687,8 +1692,13 @@ impl StitchCanvas {
             .area_lines()
             .zip(self.typing.as_ref())
             .map(|((l, _, _), t)| l.line_of(t.field.caret()));
-        let lh = self.kit.painter().line(BOX_TEXT, NORMAL);
         let Some(t) = &mut self.typing else { return };
+        let lh = self
+            .kit
+            .painter()
+            .font_in(t.monospace(), BOX_TEXT, NORMAL)
+            .height
+            .ceil();
         let (Some(line), Writes::Leaf(_), Some((_, _, _, h))) = (line, &t.target, t.rect) else {
             return;
         };
@@ -3533,8 +3543,8 @@ impl StitchCanvas {
             _ => None,
         };
         if let Some(key) = key {
-            let measure = self.kit.painter();
-            let width = |s: &str| measure.measure.advance(s, size, NORMAL);
+            let mono = t.monospace();
+            let width = |s: &str| self.kit.measure.area_width(s, size, mono);
             t.area.key(&mut t.field.edit, key, shift, &lines, &width);
         } else if t.field.key(ev, cx) {
             t.area.forget();
@@ -3551,7 +3561,7 @@ impl StitchCanvas {
         let t = self.typing.as_ref()?;
         let (x, y, w, h) = t.rect?;
         let k = self.zoom.zoom;
-        let fm = self.kit.font(size, NORMAL);
+        let fm = self.kit.painter().font_in(t.monospace(), size, NORMAL);
         let blink_on = t
             .field
             .shown
@@ -3566,11 +3576,11 @@ impl StitchCanvas {
         let (cx0, cy0) = view((clip.0, clip.1));
         Some((
             AreaPaint {
-                mono: false,
+                mono: t.monospace(),
                 size: size * k,
                 text: t.field.display(),
                 starts: (0..lines.count()).map(|i| lines.start(i)).collect(),
-                line_height: self.kit.painter().line(size, NORMAL) * k,
+                line_height: fm.height.ceil() * k,
                 ascent: fm.ascent * k,
                 selection: if t.field.preedit.is_some() {
                     0..0

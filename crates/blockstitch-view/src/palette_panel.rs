@@ -183,6 +183,7 @@ struct Paint<'v, 'a> {
     s: &'v State,
     search: Search,
     out: Panel,
+    skip_unsupported: bool,
 }
 
 impl View<'_> {
@@ -210,7 +211,17 @@ impl View<'_> {
     }
 
     pub fn paint(&self, s: &State) -> Out<Panel> {
+        self.paint_entries(s, false)
+    }
+
+    /// Keep the rail and other entries usable if a host supplies an unsupported row.
+    pub fn paint_available(&self, s: &State) -> Out<Panel> {
+        self.paint_entries(s, true)
+    }
+
+    fn paint_entries(&self, s: &State, skip_unsupported: bool) -> Out<Panel> {
         let mut p = Paint {
+            skip_unsupported,
             v: self,
             s,
             search: self.palette.search(&s.search),
@@ -778,7 +789,10 @@ impl Paint<'_, '_> {
     }
 
     fn block_entry(&mut self, x: f64, y: f64, ins: &Value, spec: Value) -> Out<f64> {
-        let node = self.v.cx.block(ins)?;
+        let node = match self.v.cx.block(ins) {
+            Err(_) if self.skip_unsupported => return Ok(0.0),
+            result => result?,
+        };
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         let h = node.h;
         self.hit(
@@ -801,14 +815,17 @@ impl Paint<'_, '_> {
         spec: Value,
         operator: Option<String>,
     ) -> Out<f64> {
-        let node = self.v.cx.chip(
+        let node = match self.v.cx.chip(
             value,
             &ChipOptions {
                 boxed: true,
                 force_boolean,
                 ..Default::default()
             },
-        )?;
+        ) {
+            Err(_) if self.skip_unsupported => return Ok(0.0),
+            result => result?,
+        };
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         let h = node.h;
         self.hit(
