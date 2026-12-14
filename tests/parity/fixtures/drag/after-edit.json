@@ -1,0 +1,369 @@
+{
+    "rows": {
+        "TestSay": {
+            "icon": "cloud",
+            "head": [
+                {
+                    "kind": "label",
+                    "text": "say"
+                },
+                {
+                    "kind": "value",
+                    "key": "text",
+                    "field": "Say"
+                }
+            ]
+        },
+        "TestValue": {
+            "head": [
+                {
+                    "kind": "label",
+                    "text": "wait"
+                },
+                {
+                    "kind": "value",
+                    "key": "value",
+                    "field": "Value"
+                }
+            ]
+        }
+    },
+    "measures": [
+        {
+            "kind": "text",
+            "text": "wait",
+            "size": 13,
+            "weight": 400,
+            "w": 25.515625,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "wait",
+            "size": 13,
+            "weight": 400,
+            "w": 25.515625
+        },
+        {
+            "kind": "input",
+            "text": "0",
+            "size": 13,
+            "weight": 400,
+            "w": 7.421875
+        },
+        {
+            "kind": "text",
+            "text": "/",
+            "size": 13,
+            "weight": 400,
+            "w": 4.828125,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "/",
+            "size": 13,
+            "weight": 400,
+            "w": 4.828125
+        },
+        {
+            "kind": "input",
+            "text": "5",
+            "size": 13,
+            "weight": 400,
+            "w": 7.421875
+        },
+        {
+            "kind": "text",
+            "text": "say",
+            "size": 13,
+            "weight": 400,
+            "w": 20.125,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "say",
+            "size": 13,
+            "weight": 400,
+            "w": 20.125
+        },
+        {
+            "kind": "input",
+            "text": "hello",
+            "size": 13,
+            "weight": 400,
+            "w": 29.90625
+        }
+    ],
+    "cases": [
+        {
+            "strand": {
+                "id": "s1",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "b1",
+                        "type": "TestValue",
+                        "value": {
+                            "kind": "Op",
+                            "op": "Div",
+                            "args": [
+                                {
+                                    "kind": "Number",
+                                    "value": 0
+                                },
+                                {
+                                    "kind": "Number",
+                                    "value": 5
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "origin": [
+                450,
+                280
+            ],
+            "click": [
+                584,
+                346
+            ],
+            "text": "200",
+            "from": [
+                562,
+                346
+            ],
+            "move": [
+                590,
+                410
+            ],
+            "to": [
+                930,
+                110
+            ],
+            "during": [
+                {
+                    "kind": "valueEdited",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s1",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Value",
+                        "path": [
+                            0
+                        ]
+                    },
+                    "text": "200"
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueEdited",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s1",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Value",
+                        "path": [
+                            0
+                        ]
+                    },
+                    "text": "200"
+                },
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s1",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Value",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "Div",
+                        "args": [
+                            {
+                                "kind": "Number",
+                                "value": 200
+                            },
+                            {
+                                "kind": "Number",
+                                "value": 5
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "strand": {
+                "id": "s1",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "b1",
+                        "type": "TestValue",
+                        "value": {
+                            "kind": "Op",
+                            "op": "Div",
+                            "args": [
+                                {
+                                    "kind": "Number",
+                                    "value": 0
+                                },
+                                {
+                                    "kind": "Number",
+                                    "value": 5
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "origin": [
+                450,
+                280
+            ],
+            "click": null,
+            "text": "",
+            "from": [
+                562,
+                346
+            ],
+            "move": [
+                590,
+                410
+            ],
+            "to": [
+                930,
+                110
+            ],
+            "during": [],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s1",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Value",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "Div",
+                        "args": [
+                            {
+                                "kind": "Number",
+                                "value": 0
+                            },
+                            {
+                                "kind": "Number",
+                                "value": 5
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "strand": {
+                "id": "s2",
+                "x": 40,
+                "y": 40,
+                "instructions": [
+                    {
+                        "id": "b1",
+                        "type": "TestSay",
+                        "text": {
+                            "kind": "Text",
+                            "value": "hello"
+                        }
+                    }
+                ]
+            },
+            "origin": [
+                450,
+                280
+            ],
+            "click": [
+                578,
+                345
+            ],
+            "text": "hi",
+            "from": [
+                498,
+                328
+            ],
+            "move": [
+                530,
+                410
+            ],
+            "to": [
+                530,
+                410
+            ],
+            "during": [
+                {
+                    "kind": "valueEdited",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s2",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Say",
+                        "path": []
+                    },
+                    "text": "hi"
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueEdited",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "s2",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Say",
+                        "path": []
+                    },
+                    "text": "hi"
+                },
+                {
+                    "kind": "strandMoved",
+                    "strand": "s2",
+                    "x": 72,
+                    "y": 122
+                }
+            ]
+        }
+    ]
+}

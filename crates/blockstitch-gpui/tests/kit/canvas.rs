@@ -1102,94 +1102,93 @@ fn component_edits_replay_the_qt_instruction_log(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn reporter_drag_carries_the_typed_argument_before_the_document_refreshes(cx: &mut TestAppContext) {
-    use blockstitch_view::{layout::Kind, value_drag::ValueEdit};
-    use serde_json::json;
+fn drag_after_edit_replays_qt_before_the_document_refreshes(cx: &mut TestAppContext) {
+    #[derive(Deserialize)]
+    struct Trace {
+        rows: HashMap<String, Row>,
+        measures: Vec<Measured>,
+        cases: Vec<Case>,
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        strand: Value,
+        origin: (f64, f64),
+        click: Option<(f32, f32)>,
+        text: String,
+        from: (f32, f32),
+        #[serde(rename = "move")]
+        moved: (f32, f32),
+        to: (f32, f32),
+        during: Value,
+        edits: Value,
+    }
 
-    let instruction = json!({
-        "id":"block","type":"Wait","duration":{"kind":"Op","op":"Div","args":[
-            {"kind":"Number","value":0},{"kind":"Number","value":5}
-        ]}
-    });
-    let mut registry = Registry::default();
-    let row = serde_json::from_value(json!({"head":[
-        {"kind":"label","text":"wait"},
-        {"kind":"value","field":"WaitDuration","key":"duration"},
-    ]}))
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../../tests/parity/fixtures/drag/after-edit.json"
+    ))
     .unwrap();
-    registry.register_rows(HashMap::from([("Wait".into(), row)]));
-    let (view, cx) = cx.add_window_view(|_, cx| {
-        StitchCanvas::new(
-            Rc::new(Kit::new(cx, false, None, vec![])),
-            Rc::new(registry),
-            Document {
-                strands: vec![json!({"id":"strand","x":40,"y":40,"instructions":[instruction]})],
-                ..Default::default()
-            },
-            (900.0, 560.0),
-            (0.0, 0.0),
-            cx,
-        )
-    });
-    cx.simulate_resize(size(px(900.0), px(560.0)));
-    let seen = Rc::new(RefCell::new(vec![]));
-    cx.update(|window, app| {
-        let seen = seen.clone();
-        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
-            if let CanvasEvent::Value(edit) = event {
-                seen.borrow_mut().push(edit.clone());
-            }
-        })
-        .detach();
-        window.refresh();
-        window.draw(app).clear(app);
-    });
-    let (leaf, edge) = cx.update(|_, app| {
-        let block = view.read(app).layout().block(&instruction).unwrap();
-        let mut leaf = None;
-        let mut edge = None;
-        block.walk(40.0, 40.0, &mut |node, x, y| {
-            if matches!(node.kind, Kind::Leaf { .. }) && leaf.is_none() {
-                leaf = Some(point(
-                    px((x + node.w / 2.0) as f32),
-                    px((y + node.h / 2.0) as f32),
-                ));
-            }
-            if matches!(
-                node.kind,
-                Kind::Chip {
-                    draggable: true,
-                    ..
-                }
-            ) && edge.is_none()
-            {
-                edge = Some(point(px((x + 2.0) as f32), px((y + node.h / 2.0) as f32)));
-            }
+    let mut registry = Registry::default();
+    registry.register_rows(trace.rows);
+    let registry = Rc::new(registry);
+    assert_eq!(trace.cases.len(), 3);
+    for case in trace.cases {
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            StitchCanvas::new(
+                Rc::new(Kit::new(
+                    cx,
+                    false,
+                    Some(Table::new(&trace.measures)),
+                    vec![],
+                )),
+                registry.clone(),
+                Document {
+                    strands: vec![case.strand.clone()],
+                    ..Default::default()
+                },
+                (900.0, 560.0),
+                case.origin,
+                cx,
+            )
         });
-        (leaf.unwrap(), edge.unwrap())
-    });
-    let none = Modifiers::none();
-    cx.simulate_click(leaf, none);
-    cx.simulate_keystrokes("ctrl-a");
-    cx.simulate_input("200");
-    assert!(seen.borrow().is_empty());
-    let outside = point(px(930.0), px(110.0));
-    cx.simulate_mouse_down(edge, MouseButton::Left, none);
-    cx.simulate_mouse_move(outside, Some(MouseButton::Left), none);
-    cx.simulate_mouse_up(outside, MouseButton::Left, none);
-    cx.run_until_parked();
-
-    let events = seen.borrow();
-    let [
-        ValueEdit::ValueEdited { location, text },
-        ValueEdit::ValueDragOutside { value, .. },
-    ] = events.as_slice()
-    else {
-        panic!("unexpected edit log: {events:?}");
-    };
-    assert_eq!(text, "200");
-    assert_eq!(location.path(), [0]);
-    assert_eq!(value["args"][0]["value"].as_f64(), Some(200.0));
+        cx.simulate_resize(size(px(900.0), px(560.0)));
+        let seen = Rc::new(RefCell::new(vec![]));
+        cx.update(|window, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                let edit = match event {
+                    CanvasEvent::Value(edit) => serde_json::to_value(edit),
+                    CanvasEvent::Edit(edit) => serde_json::to_value(edit),
+                    other => panic!("unexpected event: {other:?}"),
+                };
+                seen.borrow_mut().push(edit.unwrap());
+            })
+            .detach();
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        let at = |(x, y)| point(px(x), px(y));
+        let none = Modifiers::none();
+        let left = MouseButton::Left;
+        if let Some(click) = case.click {
+            cx.simulate_click(at(click), none);
+            cx.simulate_keystrokes("ctrl-a");
+            for ch in case.text.chars() {
+                cx.simulate_keystrokes(&ch.to_string());
+            }
+        }
+        assert!(seen.borrow().is_empty());
+        cx.simulate_mouse_down(at(case.from), left, none);
+        cx.simulate_mouse_move(at(case.moved), Some(left), none);
+        let log = || norm(&Value::Array(seen.borrow().clone()));
+        assert_eq!(log(), norm(&case.during), "dragging after {:?}", case.text);
+        if case.to != case.moved {
+            cx.simulate_mouse_move(at(case.to), Some(left), none);
+        }
+        cx.simulate_mouse_up(at(case.to), left, none);
+        cx.run_until_parked();
+        assert_eq!(log(), norm(&case.edits), "released after {:?}", case.text);
+        cx.update(|_, app| assert_eq!(view.read(app).document().strands, [case.strand]));
+    }
 }
 
 #[gpui::test]

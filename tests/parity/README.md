@@ -29,6 +29,7 @@ rasterizing and text, not layout.
 | `drag/`, `drag.sh`, `fixtures/drag/` | G4: block drags (press, eight moves, release) on a real BlockCanvas; `drag::BlockDrag` replaying the same pointer must send the same edit signal, and every seventh gesture paint the same frame mid-drag (gap, mouths, preview, lifted tail) |
 | `source-collapse.sh`, `fixtures/drag/source-collapse.json` | G4: replay attach and detach edits and the collapsed source mouth through confirmation |
 | `drag-resize.sh`, `fixtures/drag/resize.json` | G4: replay the pointer landing and edit after a document refresh grows the canvas during a drag |
+| `drag-after-edit.sh`, `fixtures/drag/after-edit.json` | G4: replay typed and untouched operator drags and a block drag immediately after typing, checking edit order at drag start and release |
 | `snap-gap-resize.sh`, `drag-release.sh`, `fixtures/drag/` | G4: replay snap preview and landing at half scale, and block and palette handoffs at three zoom levels and the canvas edge |
 | `drop-confirmation.sh`, `fixtures/drag/drop-confirmation.json` | G4: blockstitch-gpui's `tests/kit/canvas.rs` replays Qt's immediate, mid-animation and fully collapsed branch detachments, plus deferred nested detach and attach, comparing the edit, landing and painted mouth heights |
 | `zoom-buttons.sh`, `fixtures/scroll-view/zoom-buttons.json` | G4: replay zoom button clicks and the reset to the document origin |
