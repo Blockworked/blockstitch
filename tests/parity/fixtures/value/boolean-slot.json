@@ -1,0 +1,1141 @@
+{
+    "measures": [
+        {
+            "kind": "text",
+            "text": "while",
+            "size": 13,
+            "weight": 400,
+            "w": 32.25,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "while",
+            "size": 13,
+            "weight": 400,
+            "w": 32.25
+        },
+        {
+            "kind": "text",
+            "text": "not",
+            "size": 13,
+            "weight": 600,
+            "w": 21.046875,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "not",
+            "size": 13,
+            "weight": 600,
+            "w": 21.046875
+        },
+        {
+            "kind": "text",
+            "text": "false",
+            "size": 13,
+            "weight": 600,
+            "w": 29.328125,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "false",
+            "size": 13,
+            "weight": 600,
+            "w": 29.328125
+        },
+        {
+            "kind": "input",
+            "text": "hello",
+            "size": 13,
+            "weight": 400,
+            "w": 29.90625
+        },
+        {
+            "kind": "text",
+            "text": "true",
+            "size": 13,
+            "weight": 600,
+            "w": 26.046875,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "true",
+            "size": 13,
+            "weight": 600,
+            "w": 26.046875
+        },
+        {
+            "kind": "text",
+            "text": "a rather long variable name",
+            "size": 13,
+            "weight": 600,
+            "w": 172.21875,
+            "h": 18
+        },
+        {
+            "kind": "advance",
+            "text": "a rather long variable name",
+            "size": 13,
+            "weight": 600,
+            "w": 172.21875
+        },
+        {
+            "kind": "input",
+            "text": "42",
+            "size": 13,
+            "weight": 400,
+            "w": 14.84375
+        },
+        {
+            "kind": "input",
+            "text": "0",
+            "size": 13,
+            "weight": 400,
+            "w": 7.421875
+        }
+    ],
+    "cases": [
+        {
+            "name": "blank",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Bool"
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                531,
+                326
+            ],
+            "move": [
+                631,
+                286
+            ],
+            "to": [
+                631,
+                286
+            ],
+            "during": [],
+            "restored": null,
+            "hover": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "menu": [
+                "Copy block",
+                "Copy all",
+                "Duplicate block",
+                "Cut block",
+                "Add Comment",
+                "Details",
+                "Delete block"
+            ],
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 607,
+                    "y": 272,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 607,
+                    "y": 272,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "strandMoved",
+                    "strand": "main",
+                    "x": 120,
+                    "y": -20
+                }
+            ]
+        },
+        {
+            "name": "nested blank",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "Not",
+                                "args": [
+                                    {
+                                        "kind": "Bool"
+                                    }
+                                ],
+                                "saved": {
+                                    "kind": "Bool"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                566,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Bool"
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "Not",
+                        "args": [
+                            {
+                                "kind": "Bool"
+                            }
+                        ],
+                        "saved": {
+                            "kind": "Bool"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "false",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "False",
+                                "args": [],
+                                "saved": {
+                                    "kind": "Bool"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                533,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Bool"
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "False",
+                        "args": [],
+                        "saved": {
+                            "kind": "Bool"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "drop into blank",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "False",
+                                "args": [],
+                                "saved": {
+                                    "kind": "Bool"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                },
+                {
+                    "id": "target",
+                    "x": 20,
+                    "y": 160,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "other",
+                            "condition": {
+                                "kind": "Bool"
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                533,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                531,
+                466
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Bool"
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 452,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#59006fc9",
+                    "strokeWidth": 6,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 452,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#006fc9",
+                    "strokeWidth": 2.4,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.36 .5 L47.5 13.5 L39.36 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueMoveRequested",
+                    "from": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "to": {
+                        "kind": "Field",
+                        "strand_id": "target",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "x": 0,
+                    "y": 0,
+                    "origin": ""
+                }
+            ]
+        },
+        {
+            "name": "saved text",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "False",
+                                "args": [],
+                                "saved": {
+                                    "kind": "Text",
+                                    "value": "hello"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                533,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Text",
+                "value": "hello"
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "rect",
+                    "x": 507,
+                    "y": 312,
+                    "w": 47.90625,
+                    "h": 27,
+                    "color": "#f0f2f5",
+                    "radius": 5,
+                    "border": "#aeb5c0",
+                    "borderWidth": 1,
+                    "opacity": 1
+                },
+                {
+                    "kind": "text",
+                    "x": 507,
+                    "y": 312,
+                    "w": 47.90625,
+                    "h": 27,
+                    "text": "hello",
+                    "color": "#202631",
+                    "opacity": 1,
+                    "family": "Sans Serif",
+                    "size": 13,
+                    "weight": 400,
+                    "italic": false,
+                    "baseline": 18.390625,
+                    "hAlign": 1,
+                    "contentWidth": 29.90625,
+                    "contentHeight": 18,
+                    "leftPadding": 7,
+                    "elide": false,
+                    "lineHeight": 0,
+                    "input": true
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "False",
+                        "args": [],
+                        "saved": {
+                            "kind": "Text",
+                            "value": "hello"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "saved operator",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "False",
+                                "args": [],
+                                "saved": {
+                                    "kind": "Op",
+                                    "op": "True",
+                                    "args": [],
+                                    "saved": {
+                                        "kind": "Bool"
+                                    }
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                533,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Op",
+                "op": "True",
+                "args": [],
+                "saved": {
+                    "kind": "Bool"
+                }
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48.046875,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.406875 .5 L47.546875 13.5 L39.406875 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 48.046875,
+                    "h": 27,
+                    "svg": "M8.64 .5 L39.406875 .5 L47.546875 13.5 L39.406875 26.5 L8.64 26.5 L.5 13.5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "text",
+                    "x": 518,
+                    "y": 317,
+                    "w": 26.046875,
+                    "h": 18,
+                    "text": "true",
+                    "color": "#202631",
+                    "opacity": 1,
+                    "family": "Sans Serif",
+                    "size": 13,
+                    "weight": 600,
+                    "italic": false,
+                    "baseline": 13.890625,
+                    "hAlign": 1,
+                    "contentWidth": 26.046875,
+                    "contentHeight": 18,
+                    "leftPadding": 0,
+                    "elide": false,
+                    "lineHeight": 0
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Op",
+                        "op": "False",
+                        "args": [],
+                        "saved": {
+                            "kind": "Op",
+                            "op": "True",
+                            "args": [],
+                            "saved": {
+                                "kind": "Bool"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "empty field",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Var",
+                                "name": "a rather long variable name"
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                599,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": null,
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "svg": "M5.5 .5 L30.5 .5 Q35.5 .5 35.5 5.5 L35.5 21.5 Q35.5 26.5 30.5 26.5 L5.5 26.5 Q.5 26.5 .5 21.5 L.5 5.5 Q.5 .5 5.5 .5 Z",
+                    "fill": "#00000000",
+                    "stroke": "#00000000",
+                    "strokeWidth": 0,
+                    "opacity": 1,
+                    "scale": 1
+                },
+                {
+                    "kind": "path",
+                    "x": 507,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "svg": "M5.5 .5 L30.5 .5 Q35.5 .5 35.5 5.5 L35.5 21.5 Q35.5 26.5 30.5 26.5 L5.5 26.5 Q.5 26.5 .5 21.5 L.5 5.5 Q.5 .5 5.5 .5 Z",
+                    "fill": "#f0f2f5",
+                    "stroke": "#aeb5c0",
+                    "strokeWidth": 1,
+                    "opacity": 1,
+                    "scale": 1
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": []
+                    },
+                    "value": {
+                        "kind": "Var",
+                        "name": "a rather long variable name"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "saved number",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "Not",
+                                "args": [
+                                    {
+                                        "kind": "Op",
+                                        "op": "False",
+                                        "args": [],
+                                        "saved": {
+                                            "kind": "Number",
+                                            "value": 42
+                                        }
+                                    }
+                                ],
+                                "saved": {
+                                    "kind": "Bool"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                568,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Number",
+                "value": 42
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "rect",
+                    "x": 542.046875,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "color": "#f0f2f5",
+                    "radius": 5,
+                    "border": "#aeb5c0",
+                    "borderWidth": 1,
+                    "opacity": 1
+                },
+                {
+                    "kind": "text",
+                    "x": 542.046875,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "text": "42",
+                    "color": "#202631",
+                    "opacity": 1,
+                    "family": "Sans Serif",
+                    "size": 13,
+                    "weight": 400,
+                    "italic": false,
+                    "baseline": 18.390625,
+                    "hAlign": 1,
+                    "contentWidth": 14.84375,
+                    "contentHeight": 18,
+                    "leftPadding": 7,
+                    "elide": false,
+                    "lineHeight": 0,
+                    "input": true
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": [
+                            0
+                        ]
+                    },
+                    "value": {
+                        "args": [],
+                        "kind": "Op",
+                        "op": "False",
+                        "saved": {
+                            "kind": "Number",
+                            "value": 42
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "nested default",
+            "strands": [
+                {
+                    "id": "main",
+                    "x": 20,
+                    "y": 20,
+                    "instructions": [
+                        {
+                            "type": "While",
+                            "id": "while",
+                            "condition": {
+                                "kind": "Op",
+                                "op": "Not",
+                                "args": [
+                                    {
+                                        "kind": "Var",
+                                        "name": "a rather long variable name"
+                                    }
+                                ],
+                                "saved": {
+                                    "kind": "Bool"
+                                }
+                            },
+                            "body": []
+                        }
+                    ]
+                }
+            ],
+            "origin": [
+                450,
+                280
+            ],
+            "from": [
+                634,
+                326
+            ],
+            "move": [
+                780,
+                120
+            ],
+            "to": [
+                930,
+                120
+            ],
+            "during": [],
+            "restored": {
+                "kind": "Number",
+                "value": 0
+            },
+            "hover": null,
+            "menu": null,
+            "highlight": null,
+            "paint": [
+                {
+                    "kind": "rect",
+                    "x": 542.046875,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "color": "#f0f2f5",
+                    "radius": 5,
+                    "border": "#aeb5c0",
+                    "borderWidth": 1,
+                    "opacity": 1
+                },
+                {
+                    "kind": "text",
+                    "x": 542.046875,
+                    "y": 312,
+                    "w": 36,
+                    "h": 27,
+                    "text": "0",
+                    "color": "#202631",
+                    "opacity": 1,
+                    "family": "Sans Serif",
+                    "size": 13,
+                    "weight": 400,
+                    "italic": false,
+                    "baseline": 18.390625,
+                    "hAlign": 1,
+                    "contentWidth": 7.421875,
+                    "contentHeight": 18,
+                    "leftPadding": 7,
+                    "elide": false,
+                    "lineHeight": 0,
+                    "input": true
+                }
+            ],
+            "edits": [
+                {
+                    "kind": "valueDragOutside",
+                    "location": {
+                        "kind": "Field",
+                        "strand_id": "main",
+                        "index": [
+                            {
+                                "index": 0
+                            }
+                        ],
+                        "field_id": "Condition",
+                        "path": [
+                            0
+                        ]
+                    },
+                    "value": {
+                        "kind": "Var",
+                        "name": "a rather long variable name"
+                    }
+                }
+            ]
+        }
+    ]
+}

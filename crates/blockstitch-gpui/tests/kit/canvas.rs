@@ -1102,6 +1102,153 @@ fn component_edits_replay_the_qt_instruction_log(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn boolean_slots_and_restored_values_replay_qt(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use blockstitch_view::value_drag::{self, ValueEdit};
+
+    #[derive(Deserialize)]
+    struct Trace {
+        measures: Vec<Measured>,
+        cases: Vec<Case>,
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        strands: Vec<Value>,
+        origin: (f64, f64),
+        from: (f32, f32),
+        #[serde(rename = "move")]
+        moved: (f32, f32),
+        to: (f32, f32),
+        during: Value,
+        hover: Option<Vec<Item>>,
+        menu: Option<Vec<String>>,
+        highlight: Option<Vec<Item>>,
+        paint: Vec<Item>,
+        restored: Value,
+        edits: Value,
+    }
+
+    fn check_paint(canvas: &StitchCanvas, expected: &[Item], name: &str) {
+        let items = canvas.items();
+        assert!(!expected.is_empty());
+        for wanted in expected {
+            assert!(
+                items.iter().any(|item| match (item, wanted) {
+                    (Item::Text(a), Item::Text(b)) => (a.x, a.y, &a.text) == (b.x, b.y, &b.text),
+                    _ => item == wanted,
+                }),
+                "{name}: missing {wanted:?} in {items:?}"
+            );
+        }
+    }
+
+    let trace: Trace = serde_json::from_str(include_str!(
+        "../../../../tests/parity/fixtures/value/boolean-slot.json"
+    ))
+    .unwrap();
+    let registry = Rc::new(Registry::default());
+    assert_eq!(trace.cases.len(), 9);
+    for case in trace.cases {
+        let (view, cx) = cx.add_window_view(|_, cx| {
+            StitchCanvas::new(
+                Rc::new(Kit::new(
+                    cx,
+                    false,
+                    Some(Table::new(&trace.measures)),
+                    vec![],
+                )),
+                registry.clone(),
+                Document {
+                    strands: case.strands.clone(),
+                    ..Default::default()
+                },
+                (900.0, 560.0),
+                case.origin,
+                cx,
+            )
+        });
+        cx.simulate_resize(size(px(900.0), px(560.0)));
+        let seen = Rc::new(RefCell::new(vec![]));
+        cx.update(|window, app| {
+            let seen = seen.clone();
+            app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+                let edit = match event {
+                    CanvasEvent::Value(edit) => serde_json::to_value(edit),
+                    CanvasEvent::Edit(edit) => serde_json::to_value(edit),
+                    other => panic!("unexpected event: {other:?}"),
+                };
+                seen.borrow_mut().push(edit.unwrap());
+            })
+            .detach();
+            window.refresh();
+            window.draw(app).clear(app);
+        });
+        let at = |(x, y)| point(px(x), px(y));
+        let none = Modifiers::none();
+        let left = MouseButton::Left;
+        let name = &case.name;
+        let log = || norm(&Value::Array(seen.borrow().clone()));
+        if let Some(menu) = case.menu {
+            let p = at(case.from);
+            cx.simulate_mouse_move(p, None, none);
+            cx.update(|_, app| check_paint(view.read(app), case.hover.as_ref().unwrap(), name));
+            cx.simulate_mouse_down(p, MouseButton::Right, none);
+            cx.simulate_mouse_up(p, MouseButton::Right, none);
+            cx.run_until_parked();
+            cx.update(|_, app| {
+                let open = view.read(app).open_menu().unwrap();
+                let rows: Vec<_> = open
+                    .read(app)
+                    .items
+                    .iter()
+                    .map(|row| row.text.clone())
+                    .collect();
+                assert_eq!(rows, menu);
+            });
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+        }
+        cx.simulate_mouse_down(at(case.from), left, none);
+        cx.simulate_mouse_move(at(case.moved), Some(left), none);
+        assert_eq!(log(), norm(&case.during), "{name} during drag");
+        cx.update(|_, app| check_paint(view.read(app), &case.paint, name));
+        if case.to != case.moved {
+            cx.simulate_mouse_move(at(case.to), Some(left), none);
+        }
+        if let Some(highlight) = case.highlight {
+            cx.update(|_, app| check_paint(view.read(app), &highlight, name));
+        }
+        cx.simulate_mouse_up(at(case.to), left, none);
+        cx.run_until_parked();
+        assert_eq!(log(), norm(&case.edits), "{name} after release");
+        cx.update(|_, app| {
+            let canvas = view.read(app);
+            assert_eq!(canvas.document().strands, case.strands);
+            let mut strands = case.strands;
+            for event in seen.borrow().iter() {
+                if event["kind"] == "strandMoved" {
+                    continue;
+                }
+                let edit: ValueEdit = serde_json::from_value(event.clone()).unwrap();
+                let source = match &edit {
+                    ValueEdit::ValueDragOutside { location, .. } => location,
+                    ValueEdit::ValueMoveRequested { from, .. } => from,
+                    _ => panic!("{name}: unexpected {edit:?}"),
+                };
+                let layout = canvas.layout();
+                assert!(value_drag::apply(&layout, &mut strands, &edit));
+                assert_eq!(
+                    value_drag::value_at(&layout, &strands, source),
+                    Some(&case.restored),
+                    "{name}"
+                );
+            }
+        });
+    }
+}
+
+#[gpui::test]
 fn drag_after_edit_replays_qt_before_the_document_refreshes(cx: &mut TestAppContext) {
     #[derive(Deserialize)]
     struct Trace {

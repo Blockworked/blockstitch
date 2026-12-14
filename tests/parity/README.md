@@ -26,6 +26,7 @@ rasterizing and text, not layout.
 | `gallery.sh` | G3: `blockstitch-gpui`'s live controls (`bin/gallery`) screenshotted against `Gallery.qml`, dark and light at 1x and 2x |
 | `text/`, `text.sh`, `fixtures/text/` | G3: a key script run through a real StitchTextField (qmltestrunner); `edit::LineEdit` must end each step with Qt's text, cursor, selection and undo state |
 | `value/`, `value.sh`, `fixtures/value/` | G4: value (reporter) drags on a real BlockCanvas, recording valueMoveRequested / valueDragOutside (and the block drags a press on a non-draggable chip starts), with every seventh gesture's mid-drag scene |
+| `boolean-slot.sh`, `fixtures/value/boolean-slot.json` | G4: replay blank socket hover, block menu and drag, nested and explicit boolean drags, and a drop into a blank. Check the painted source during the drag, ordered edits and restored values after applying them. |
 | `drag/`, `drag.sh`, `fixtures/drag/` | G4: block drags (press, eight moves, release) on a real BlockCanvas; `drag::BlockDrag` replaying the same pointer must send the same edit signal, and every seventh gesture paint the same frame mid-drag (gap, mouths, preview, lifted tail) |
 | `source-collapse.sh`, `fixtures/drag/source-collapse.json` | G4: replay attach and detach edits and the collapsed source mouth through confirmation |
 | `drag-resize.sh`, `fixtures/drag/resize.json` | G4: replay the pointer landing and edit after a document refresh grows the canvas during a drag |
