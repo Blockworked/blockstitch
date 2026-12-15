@@ -719,6 +719,119 @@ fn an_unsupported_row_does_not_hide_the_code_box_or_rail(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn hover_lights_only_the_visible_entry_under_the_pointer(cx: &mut TestAppContext) {
+    use blockstitch_view::paint::theme;
+    use blockstitch_view::scene::Item;
+    use gpui::{
+        Context, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, Window, div, prelude::*,
+    };
+    use serde_json::json;
+
+    struct Host(Entity<StitchPalette>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().pl(px(52.0)).pt(px(73.0)).child(self.0.clone())
+        }
+    }
+
+    let mut registry = Registry::default();
+    registry.register_rows(
+        serde_json::from_value(json!({
+            "WhenRun": {"shape":"header","head":[{"kind":"label","text":"WHEN RUN"}]},
+            "Next": {"head":[{"kind":"label","text":"Next"}]}
+        }))
+        .unwrap(),
+    );
+    let config = serde_json::from_value(json!({
+        "instructionTypes":["WhenRun","Next"],
+        "variables":["counter"],
+        "sections":[{"category":"events","items":["WhenRun","Next","@variables"]}]
+    }))
+    .unwrap();
+    let (host, cx) = cx.add_window_view(|window, cx| {
+        Host(cx.new(|cx| {
+            let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+            let mut p = StitchPalette::new(kit, Rc::new(registry), config, window, cx);
+            p.state.category = "events".into();
+            p.state.height = 148.0;
+            p
+        }))
+    });
+    cx.simulate_resize(size(px(480.0), px(350.0)));
+    cx.run_until_parked();
+    let view = cx.update(|_, app| host.read(app).0.clone());
+    let first = cx.update(|_, app| {
+        view.read(app)
+            .panel()
+            .hits
+            .into_iter()
+            .find(|h| matches!(&h.target, Target::Entry { spec, .. } if spec["type"] == "WhenRun"))
+            .unwrap()
+    });
+    let at = point(
+        px(52.0 + first.x as f32 + 10.0),
+        px(73.0 + first.y as f32 + 12.0),
+    );
+    let check = |cx: &mut VisualTestContext, expected: Option<(usize, f64)>| {
+        cx.run_until_parked();
+        cx.update(|_, app| {
+            let p = view.read(app);
+            let panel = p.panel();
+            let expected: Vec<_> = expected
+                .into_iter()
+                .map(|(row, width)| {
+                    let hit = panel
+                        .hits
+                        .iter()
+                        .filter(|h| matches!(h.target, Target::Entry { .. }))
+                        .nth(row)
+                        .unwrap();
+                    (hit.x, hit.y, width)
+                })
+                .collect();
+            for items in [&p.visible_items(), &panel.items] {
+                let outlines: Vec<_> = items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::Path {
+                            x,
+                            y,
+                            stroke: Some(color),
+                            stroke_width,
+                            ..
+                        } if color == theme("accent", true) => Some((*x, *y, *stroke_width)),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(outlines, expected);
+            }
+        });
+    };
+    let none = Modifiers::none();
+    check(cx, None);
+    cx.simulate_mouse_move(at, None, none);
+    check(cx, Some((0, 1.3)));
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-5.0))),
+        modifiers: none,
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    });
+    check(cx, Some((1, 1.3)));
+    cx.update(|_, app| view.update(app, |p, cx| p.set_search("counter", cx)));
+    check(cx, Some((0, 1.6)));
+    cx.update(|_, app| view.update(app, |p, cx| p.set_search("", cx)));
+    check(cx, Some((0, 1.3)));
+    cx.simulate_mouse_move(point(px(12.0), px(12.0)), None, none);
+    check(cx, None);
+    cx.simulate_mouse_move(at, None, none);
+    check(cx, Some((0, 1.3)));
+    cx.simulate_event(gpui::MouseExitEvent::default());
+    check(cx, None);
+}
+
+#[gpui::test]
 fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut TestAppContext) {
     use blockstitch_view::palette::SectionSpec;
     use blockstitch_view::rows::Resolver;
@@ -776,6 +889,7 @@ fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut Tes
         app.observe(&view, move |_, _| n.set(n.get() + 1)).detach();
     });
     cx.simulate_mouse_move(at, None, none);
+    assert!(notifications.get() > 0, "entering a row must request paint");
     notifications.set(0);
     for i in 0..64 {
         cx.simulate_mouse_move(at + point(px(i as f32 / 8.0), px(0.0)), None, none);

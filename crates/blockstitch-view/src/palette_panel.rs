@@ -515,6 +515,17 @@ impl Paint<'_, '_> {
         let cy = next(end, any) + 8.0;
         self.out.list_height = cy + 8.0 - top + 8.0;
         self.out.list_viewport = vh;
+        if !s.dragging
+            && s.trash == Trash::Off
+            && self.hovered(x0, y, w, vh)
+            && let Some((px, py)) = s.hover
+            && let Some(hit) = self.out.hits.iter().rev().find(|h| h.contains(px, py))
+            && let Target::Entry { node, .. } = &hit.target
+        {
+            self.v
+                .painter
+                .highlight_entry(node, hit.x, hit.y, &mut self.out.items);
+        }
         for _ in 0..3 {
             self.out.items.push(Item::Unclip);
         }

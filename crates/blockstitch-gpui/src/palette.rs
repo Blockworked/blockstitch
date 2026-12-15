@@ -352,6 +352,7 @@ impl Catalog {
         let panel = &self.panel;
         let mut out = Vec::new();
         let mut start = 0;
+        let hovered = s.hover.and_then(|at| self.hit(s, at));
         for (layer, offset) in [(&self.rail, s.rail_scroll), (&self.list, s.scroll)] {
             let Some(layer) = layer else { continue };
             out.extend_from_slice(&panel.items[start..layer.range.start]);
@@ -363,6 +364,14 @@ impl Catalog {
             ));
             start = layer.range.end;
         }
+        // The list clip is still open. Light only the visible copy of the row.
+        if !s.dragging
+            && s.trash == Trash::Off
+            && let Some(hit) = hovered.map(|i| &panel.hits[i])
+            && let Target::Entry { node, .. } = &hit.target
+        {
+            painter.highlight_entry(node, hit.x, hit.y - s.scroll, &mut out);
+        }
         out.extend_from_slice(&panel.items[start..]);
         if s.trash == Trash::Off && !panel.search_items.is_empty() {
             let skipped = self.rail.as_ref().map_or(0, |rail| {
@@ -371,7 +380,7 @@ impl Catalog {
             out.drain(panel.search_items.start - skipped..panel.search_items.end - skipped);
         }
         // Hover changes the background of one control, never the row layout.
-        if let Some(mut i) = s.hover.and_then(|at| self.hit(s, at)) {
+        if let Some(mut i) = hovered {
             if matches!(panel.hits[i].target, Target::Collection { check: true, .. }) {
                 i -= 1;
             }
@@ -463,7 +472,7 @@ impl StitchPalette {
             _activation: cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() {
                     this.cancel_drag(cx);
-                    this.hover_rail(None, cx);
+                    this.clear_hover(cx);
                 }
             }),
             drafts: HashMap::new(),
@@ -570,7 +579,7 @@ impl StitchPalette {
             return;
         }
         self.finish_entry_field(cx);
-        self.hover_rail(None, cx);
+        self.clear_hover(cx);
         self.state.trash = trash;
         cx.notify();
     }
@@ -602,6 +611,13 @@ impl StitchPalette {
 
     pub fn panel(&self) -> Panel {
         self.paint_panel(&self.state)
+    }
+
+    /// The visible catalog paint commands, before the search and trash overlays.
+    pub fn visible_items(&self) -> Vec<Item> {
+        self.catalog.as_ref().map_or_else(Vec::new, |catalog| {
+            catalog.items(&self.state, &self.kit.painter())
+        })
     }
 
     fn invalidate_catalog(&mut self) {
@@ -1147,6 +1163,13 @@ impl StitchPalette {
         }
     }
 
+    fn clear_hover(&mut self, cx: &mut Context<Self>) {
+        self.hover_rail(None, cx);
+        if self.state.hover.take().is_some() {
+            cx.notify();
+        }
+    }
+
     /// The rail switches once the pointer rests on an entry (rail layout only).
     fn hover_rail(&mut self, over: Option<String>, cx: &mut Context<Self>) {
         if over.is_some() && (self.state.layout != "rail" || !self.state.search.trim().is_empty()) {
@@ -1584,7 +1607,7 @@ impl Render for StitchPalette {
             .end
             .checked_sub(1)
             .and_then(|i| panel.items.get(i).cloned());
-        let mut items = catalog.items(&self.state, &self.kit.painter());
+        let mut items = self.visible_items();
         let dashed = self.trash_overlay(&mut items);
         let hover_target = self
             .state
@@ -1619,6 +1642,7 @@ impl Render for StitchPalette {
             .h(px(h as f32))
             .overflow_hidden()
             .children(spots)
+            .on_mouse_exit(cx.listener(|this, _, _, cx| this.clear_hover(cx)))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
             .child(surface(
                 items,

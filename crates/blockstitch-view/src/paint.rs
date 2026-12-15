@@ -56,6 +56,16 @@ struct Body {
     width: f64,
 }
 
+impl Edge {
+    fn stroke_width(self) -> f64 {
+        match self {
+            Edge::Target => 2.4,
+            Edge::Lit => 1.6,
+            Edge::Plain => 1.0,
+        }
+    }
+}
+
 impl Painter<'_> {
     pub fn c(&self, name: &str) -> String {
         theme(name, self.dark).into()
@@ -83,6 +93,43 @@ impl Painter<'_> {
     /// One line's height, as Qt lays text out (whole pixels).
     pub fn line(&self, size: f64, weight: u16) -> f64 {
         self.font(size, weight).height.ceil()
+    }
+
+    /// Light the root outline of a painted palette entry before closing the list clip.
+    pub fn highlight_entry(&self, node: &Node, x: f64, y: f64, items: &mut Vec<Item>) {
+        let (tone, wrap) = match &node.kind {
+            Kind::Block { hover, surface, .. } => (hover, surface.shape == "wrap"),
+            Kind::Chip { reference, .. } => (reference, false),
+            _ => return,
+        };
+        // Skip the chip's transparent glow path and leave nested inputs alone.
+        for item in items.iter_mut() {
+            if let Item::Path {
+                x: px,
+                y: py,
+                stroke,
+                stroke_width,
+                ..
+            } = item
+                && (*px, *py) == (x, y)
+                && *stroke_width > 0.0
+            {
+                *stroke = Some(self.tone(tone));
+                if matches!(node.kind, Kind::Chip { .. }) {
+                    *stroke_width = Edge::Lit.stroke_width();
+                }
+                if wrap {
+                    // Like a lit canvas wrap, raise the outline over the mouth contents.
+                    let mut outline = item.clone();
+                    if let Item::Path { fill, surface, .. } = &mut outline {
+                        *fill = Some(CLEAR.into());
+                        *surface = None;
+                    }
+                    items.push(outline);
+                }
+                break;
+            }
+        }
     }
 
     /// Everything `node` (at `(x, y)` in its parent) paints.
@@ -383,11 +430,7 @@ impl Painter<'_> {
                         *stroke_width = 6.0;
                     }
                     if let Item::Path { stroke_width, .. } = &mut line {
-                        *stroke_width = match lit {
-                            Edge::Target => 2.4,
-                            Edge::Lit => 1.6,
-                            Edge::Plain => 1.0,
-                        };
+                        *stroke_width = lit.stroke_width();
                     }
                     out.extend([glow, line]);
                 }
