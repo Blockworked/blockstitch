@@ -36,7 +36,12 @@ pub(crate) fn resolve_mono(cx: &App) {
         MONO_STACK
             .iter()
             .find(|f| names.iter().any(|n| n == *f))
-            .unwrap_or(&"monospace")
+            .copied()
+            .unwrap_or(if cfg!(target_family = "wasm") {
+                FONT_FAMILY
+            } else {
+                "monospace"
+            })
             .to_string()
             .into()
     });
