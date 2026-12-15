@@ -212,8 +212,9 @@ impl StitchCanvas {
             1 => format!("{label} and the block under it"),
             n => format!("{label} and the {n} blocks under it"),
         };
+        self.clear_settle();
         self.commit(cx);
-        self.hovered = None;
+        self.clear_drag_hover();
         self.drag = Some(drag);
         self.key_move = Some(KeyMove {
             targets,

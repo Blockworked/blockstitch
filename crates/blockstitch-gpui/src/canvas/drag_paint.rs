@@ -1,61 +1,83 @@
 //! Only the lifted blocks or value follow the pointer between target changes.
 
+use std::rc::Rc;
+
 use blockstitch_view::drag::Frame;
 use blockstitch_view::layout::{Kind, Node};
 use blockstitch_view::paint::Painter;
 use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::value_drag::ValueFrame;
 
-use super::Rect;
+use super::{Rect, StitchCanvas};
 
 #[derive(Default)]
 pub(super) struct DragPaint {
-    below: Vec<(Rect, Vec<Item>)>,
+    below: Vec<(Rect, Rc<Vec<Item>>)>,
     overlay: Vec<Item>,
     lifted: Vec<Item>,
     at: (f64, f64),
 }
 
 impl DragPaint {
-    fn board(painter: &Painter, nodes: &[Node], at: (f64, f64)) -> Self {
-        let below = nodes
-            .iter()
-            .map(|node| {
-                // An opening gap can push blocks past their strand's layout box.
-                let mut right = node.x + node.w;
-                let mut bottom = node.y + node.h;
-                node.walk(0.0, 0.0, &mut |n, x, y| {
-                    if matches!(n.kind, Kind::Block { .. }) {
-                        right = right.max(x + n.w);
-                        bottom = bottom.max(y + n.h);
-                    }
-                });
-                let mut items = vec![];
-                painter.paint(node, 0.0, 0.0, &mut items);
-                ((node.x, node.y, right - node.x, bottom - node.y), items)
-            })
-            .collect();
-        Self {
-            below,
-            at,
-            ..Self::default()
-        }
+    fn strand(painter: &Painter, node: &Node) -> (Rect, Rc<Vec<Item>>) {
+        // An opening gap can push blocks past their strand's layout box.
+        let mut right = node.x + node.w;
+        let mut bottom = node.y + node.h;
+        node.walk(0.0, 0.0, &mut |n, x, y| {
+            if matches!(n.kind, Kind::Block { .. }) {
+                right = right.max(x + n.w);
+                bottom = bottom.max(y + n.h);
+            }
+        });
+        let mut items = vec![];
+        painter.paint(node, 0.0, 0.0, &mut items);
+        (
+            (node.x, node.y, right - node.x, bottom - node.y),
+            Rc::new(items),
+        )
     }
 
     pub(super) fn blocks(
+        canvas: &StitchCanvas,
         painter: &Painter,
         mut frame: Frame,
         delta: (f64, f64),
-        trash: bool,
     ) -> Self {
-        let mut paint = Self::board(painter, &frame.below, delta);
+        if !canvas.run.is_empty() {
+            for node in frame.below.iter_mut().chain(&mut frame.above) {
+                canvas.run.apply(node);
+            }
+        }
+        // Splice the animated targets into the cached board in document order.
+        let mut targets = frame.below.iter().peekable();
+        let mut paint = Self {
+            below: Vec::with_capacity(canvas.strands.len()),
+            at: delta,
+            ..Self::default()
+        };
+        for (node, items) in canvas.strands.iter().zip(&canvas.strand_items) {
+            let Kind::Strand { id } = &node.kind else {
+                continue;
+            };
+            let same = |n: &Node| matches!(&n.kind, Kind::Strand { id: other } if id == other);
+            if frame.above.as_ref().is_some_and(same) {
+                continue;
+            }
+            if let Some(target) = targets.next_if(|target| same(target)) {
+                paint.below.push(Self::strand(painter, target));
+            } else {
+                paint
+                    .below
+                    .push(((node.x, node.y, node.w, node.h), items.clone()));
+            }
+        }
         if let Some(preview) = &frame.preview {
             painter.paint_preview(preview, &mut paint.overlay);
         }
         if let Some(source) = &mut frame.above {
             take_lifted(painter, source, 0.0, 0.0, &mut paint.lifted);
             painter.paint(source, 0.0, 0.0, &mut paint.overlay);
-            if trash {
+            if canvas.settled_trash {
                 paint.lifted.clear();
             }
         }
@@ -68,7 +90,14 @@ impl DragPaint {
         ghost: Option<Node>,
         at: (f64, f64),
     ) -> Self {
-        let mut paint = Self::board(painter, strands, at);
+        let mut paint = Self {
+            below: strands
+                .iter()
+                .map(|node| Self::strand(painter, node))
+                .collect(),
+            at,
+            ..Self::default()
+        };
         if let Some(ghost) = ghost {
             painter.paint_value_frame(
                 &ValueFrame {

@@ -2690,6 +2690,25 @@ fn large_drag_paints_only_visible_stacks_and_the_lifted_tail(cx: &mut TestAppCon
                 std::hint::black_box(canvas.items());
             }
             eprintln!("100 moves with items {:?}", start.elapsed());
+            let start = std::time::Instant::now();
+            for _ in 0..50 {
+                move_to(canvas, 50.0);
+                move_to(canvas, 399.0);
+            }
+            eprintln!("100 moves crossing a snap {:?}", start.elapsed());
+            move_to(canvas, 50.0);
+            assert!(
+                canvas.items().iter().any(|item| matches!(
+                    item,
+                    blockstitch_view::scene::Item::Path {
+                        opacity: 0.55,
+                        surface: Some(_),
+                        ..
+                    }
+                )),
+                "the lifted block should snap below the second strand"
+            );
+            move_to(canvas, 399.0);
             let visible: Vec<_> = canvas
                 .items()
                 .into_iter()
@@ -2931,4 +2950,106 @@ fn embedded_canvas_zooms_at_pointer_and_pans_under_a_drag(cx: &mut TestAppContex
     assert_eq!(position(cx), (x, y, k));
     cx.simulate_mouse_up(to, MouseButton::Left, none);
     assert_eq!(position(cx), (x, y, k));
+}
+
+#[gpui::test]
+fn keyboard_and_palette_drags_replace_previous_gestures(cx: &mut TestAppContext) {
+    use gpui::Focusable;
+    use serde_json::json;
+
+    let (view, cx) = cx.add_window_view(|_, cx| drag_canvas(cx));
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let spec = json!({"kind": "value", "value": {"kind": "Number", "value": 42}});
+    cx.update(|window, app| {
+        window.activate_window();
+        window.focus(&view.focus_handle(app), app);
+        view.update(app, |c, cx| {
+            assert!(c.palette_begin(&spec, (0.0, 0.0), "first", cx));
+            c.palette_end((500.0, 400.0), cx);
+            assert!(c.pending_palette_drop().is_some());
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("home space");
+    view.update(cx, |c, cx| {
+        assert!(c.moving_with_keys());
+        assert!(
+            c.pending_palette_drop().is_none(),
+            "the old landing must not cover the keyboard move"
+        );
+        assert!(c.palette_begin(&spec, (0.0, 0.0), "second", cx));
+        assert!(!c.moving_with_keys());
+        c.palette_cancel(cx);
+        assert!(c.palette_ghost().is_none());
+    });
+}
+
+#[gpui::test]
+fn moving_between_stacks_closes_the_previous_gap_in_place(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use serde_json::json;
+    use std::time::Duration;
+
+    let clock = cx.executor();
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut canvas = drag_canvas(cx);
+        let mut doc = canvas.document().clone();
+        doc.floating.clear();
+        let stack = doc.strands.remove(0);
+        for x in [40, 330, 620] {
+            let mut strand = stack.clone();
+            strand["id"] = json!(format!("s{x}"));
+            strand["x"] = json!(x);
+            strand["instructions"][0]["id"] = json!(format!("a{x}"));
+            strand["instructions"][1]["id"] = json!(format!("b{x}"));
+            doc.strands.push(strand);
+        }
+        canvas.set_duration_scale(1.0);
+        canvas.set_document(doc);
+        canvas
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    let rows = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, app| {
+            window.refresh();
+            window.draw(app).clear(app);
+            view.read(app)
+                .items()
+                .into_iter()
+                .filter_map(|item| match item {
+                    Item::Path {
+                        x,
+                        y,
+                        opacity: 1.0,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let idle = rows(cx);
+    let y = idle[1].1;
+    let spec = json!({"kind": "instruction", "instruction": view.read_with(cx, |c, _| c.document().strands[0]["instructions"][0].clone())});
+    view.update(cx, |c, cx| {
+        assert!(c.palette_begin(&spec, (0.0, 0.0), "new", cx));
+        c.palette_move((40.0, y), cx);
+    });
+    clock.advance_clock(Duration::from_millis(160));
+    let first = rows(cx);
+    assert!(first[1].1 > y);
+    assert_eq!(&first[2..], &idle[2..]);
+    view.update(cx, |c, cx| c.palette_move((620.0, y), cx));
+    clock.advance_clock(Duration::from_millis(40));
+    let middle = rows(cx);
+    assert!(y < middle[1].1 && middle[1].1 < first[1].1);
+    assert_eq!(&middle[2..4], &idle[2..4]);
+    assert!(middle[5].1 > y);
+    clock.advance_clock(Duration::from_millis(140));
+    let last = rows(cx);
+    assert_eq!(&last[..5], &idle[..5]);
+    assert_eq!(last[5].1, first[1].1);
+    view.update(cx, |c, cx| c.palette_cancel(cx));
+    assert_eq!(rows(cx), idle);
 }

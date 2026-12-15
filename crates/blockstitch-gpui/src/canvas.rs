@@ -368,7 +368,7 @@ pub struct StitchCanvas {
     document_generation: u64,
     // Keep nodes contiguous so hit testing can borrow the whole board.
     strands: Vec<Node>,
-    strand_items: Vec<Vec<Item>>,
+    strand_items: Vec<Rc<Vec<Item>>>,
     view: View,
     scroll: SmoothScroll,
     zoom: Zoom,
@@ -460,6 +460,8 @@ pub struct StitchCanvas {
 
 #[derive(Default)]
 struct Motion {
+    // Keep previous targets in the layout until their gaps finish closing.
+    targets: HashSet<String>,
     shifts: Behaviors,
     mouths: Behaviors,
     widths: Behaviors,
@@ -469,6 +471,7 @@ impl Motion {
     fn new(scale: f64) -> Self {
         let dur = (140.0 * scale).round();
         Self {
+            targets: HashSet::new(),
             shifts: Behaviors::new(dur),
             mouths: Behaviors::new(dur),
             widths: Behaviors::new(dur),
@@ -1419,7 +1422,8 @@ impl StitchCanvas {
             registry: Some(&self.registry),
             ..kit.painter()
         };
-        self.strand_items.resize_with(self.strands.len(), Vec::new);
+        self.strand_items
+            .resize_with(self.strands.len(), Rc::default);
         for (node, items) in self.strands.iter_mut().zip(&mut self.strand_items) {
             let hovered = self
                 .hovered
@@ -1433,6 +1437,11 @@ impl StitchCanvas {
             if let Some(h) = hovered {
                 light(shown.to_mut(), h);
             }
+            // A pending drop may still display the previous paint.
+            if Rc::get_mut(items).is_none() {
+                *items = Rc::default();
+            }
+            let items = Rc::make_mut(items);
             items.clear();
             painter.paint(&shown, 0.0, 0.0, items);
             // The field being typed into draws its own text, caret and selection.
@@ -2635,10 +2644,7 @@ impl StitchCanvas {
                     let drag = ValueDrag::begin(&board, h.source.clone(), h.world.0, h.world.1);
                     let slots = self.value_slots(&drag);
                     self.value_drag = Some(ValueMove { drag, slots });
-                    self.hovered = None;
-                    if self.hovered_chip.take().is_some() {
-                        self.lay_out();
-                    }
+                    self.clear_drag_hover();
                 }
                 if self.value_drag.is_some() {
                     self.move_value(at, view_inside);
@@ -2800,10 +2806,17 @@ impl StitchCanvas {
 
     fn begin_drag(&mut self, cx: &mut Context<Self>) {
         self.drag = self.drag_from_held();
-        if self.hovered.take().is_some() {
-            self.repaint();
-        }
+        self.clear_drag_hover();
         cx.notify();
+    }
+
+    fn clear_drag_hover(&mut self) {
+        let previous = self.hovered.take();
+        if self.hovered_chip.take().is_some() {
+            self.lay_out();
+        } else if let Some(hover) = previous {
+            self.repaint_strands(|n| contains_block(n, &hover.block));
+        }
     }
 
     fn move_block(&mut self, at: (f64, f64), inside: bool) {
@@ -2935,7 +2948,9 @@ impl StitchCanvas {
         if self.palette_locked {
             return false;
         }
+        self.cancel_key_move(cx);
         self.commit(cx);
+        self.clear_drag_hover();
         if self.settle_timeout.is_some() {
             self.clear_settle();
         }
@@ -3099,13 +3114,19 @@ impl StitchCanvas {
                 registry: Some(&self.registry),
                 ..self.kit.painter()
             };
-            DragPaint::blocks(&painter, frame, delta, self.settled_trash)
+            DragPaint::blocks(self, &painter, frame, delta)
         });
     }
 
     /// The drag's frame with its gap, mouths and widths as they show now.
     fn ease(&self, d: &BlockDrag, motion: &mut Motion, now: f64) -> Option<Frame> {
-        let refs = self.refs();
+        let target_id = d.snap.as_ref().map(|snap| snap.target.as_str());
+        if let Some(id) = target_id {
+            motion.targets.insert(id.to_owned());
+        }
+        let affected = |id: &str| id == d.strand || motion.targets.contains(id);
+        let mut refs = self.refs();
+        refs.retain(|strand| affected(strand.id));
         let board = self.board(&refs);
         let layout = self.layout();
         let target = d.look(&layout, &board);
@@ -3117,6 +3138,7 @@ impl StitchCanvas {
             return Some(aim);
         }
         if self.duration_scale == 0.0 {
+            motion.targets.clear();
             return Some(aim);
         }
         let mut shown = Look {
@@ -3136,6 +3158,9 @@ impl StitchCanvas {
         }
         let mut was = std::collections::HashMap::new();
         for n in &self.strands {
+            if !matches!(&n.kind, Kind::Strand { id } if affected(id)) {
+                continue;
+            }
             wraps(n, &mut |id, w| {
                 was.insert(id.to_string(), w);
             });
@@ -3150,10 +3175,15 @@ impl StitchCanvas {
             });
         }
         let shifts = &mut motion.shifts;
-        d.frame_with(&layout, &board, &shown, &mut |id, t| {
-            shifts.value(id, t, 0.0, now)
-        })
-        .ok()
+        let frame = d
+            .frame_with(&layout, &board, &shown, &mut |id, t| {
+                shifts.value(id, t, 0.0, now)
+            })
+            .ok();
+        if !motion.running(now) {
+            motion.targets.retain(|id| Some(id.as_str()) == target_id);
+        }
+        frame
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
