@@ -6,19 +6,29 @@ use gpui::{Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource, px};
 /// Qt's Flickable step per line. A standard Linux wheel notch reports three lines.
 pub const LINE_HEIGHT: f32 = 24.0;
 
+// Keep fine motion linear and immediate, even on direction changes.
+const TOUCHPAD_SPEED: f32 = 2.0;
+
 /// Signed content motion in logical pixels, preserving both axes and fractional steps.
 /// Pass `cx.compositor_name()` so XWayland clients use the X11 path.
 pub fn scroll_pixels(event: &ScrollEvent, line_height: f32, compositor: &str) -> Point<Pixels> {
-    match event.delta {
-        // GPUI 531fd5d scales wl_pointer.axis by 3 even for continuous events.
-        // Its touch gesture recognizer already reports logical pixel motion.
-        ScrollDelta::Pixels(delta)
-            if event.source == ScrollSource::Pointer && compositor == "Wayland" =>
-        {
-            delta.map(|v| v / 3.0)
-        }
-        delta => delta.pixel_delta(px(line_height)),
+    let pixels = event.delta.pixel_delta(px(line_height));
+    if event.source != ScrollSource::Pointer {
+        return pixels;
     }
+    // GPUI 531fd5d multiplies continuous wl_pointer.axis values by three.
+    // On X11 only fractional lines distinguish a touchpad from wheel ticks.
+    let units = match (compositor, event.delta) {
+        ("Wayland", ScrollDelta::Pixels(_)) => 3.0,
+        ("X11", ScrollDelta::Lines(_)) if !glide(event, compositor) => 1.0,
+        _ => return pixels,
+    };
+    let speed = if event.modifiers.control || event.modifiers.platform {
+        1.0 // Zoom has its own sensitivity.
+    } else {
+        TOUCHPAD_SPEED
+    };
+    pixels.map(|v| v / units * speed)
 }
 
 /// The X11 platform delivers touchpads as fractional wheel lines too.

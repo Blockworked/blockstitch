@@ -205,20 +205,35 @@ fn page_replays_qt_scrolling_wrapping_and_focus_reveal(cx: &mut TestAppContext) 
 fn gpui_wheel_lines_and_native_pointer_pixels_are_converted_once() {
     use blockstitch_gpui::scroll::{LINE_HEIGHT, scroll_pixels};
     let mut ev = ScrollEvent {
-        delta: ScrollDelta::Lines(point(0.25, -3.)),
+        delta: ScrollDelta::Lines(point(0., -3.)),
         ..Default::default()
     };
     for compositor in ["Wayland", "X11", ""] {
         assert_eq!(
             scroll_pixels(&ev, LINE_HEIGHT, compositor),
-            point(px(6.), px(-72.))
+            point(px(0.), px(-72.))
         );
     }
+    ev.delta = ScrollDelta::Lines(point(0.25, -0.5));
+    assert_eq!(
+        scroll_pixels(&ev, LINE_HEIGHT, "X11"),
+        point(px(12.), px(-24.))
+    );
+    assert_eq!(
+        scroll_pixels(&ev, LINE_HEIGHT, "Wayland"),
+        point(px(6.), px(-12.))
+    );
+    ev.modifiers.control = true;
+    assert_eq!(
+        scroll_pixels(&ev, LINE_HEIGHT, "X11"),
+        point(px(6.), px(-12.))
+    );
+    ev.modifiers.control = false;
     let native = point(px(0.75), px(-9.));
     ev.delta = ScrollDelta::Pixels(native);
     assert_eq!(
         scroll_pixels(&ev, LINE_HEIGHT, "Wayland"),
-        point(px(0.25), px(-3.))
+        point(px(0.5), px(-6.))
     );
     for compositor in ["X11", ""] {
         assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, compositor), native);
@@ -274,7 +289,7 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
             "Wayland"
         ));
     }
-    assert_eq!((view.content_x, view.content_y), (292., 528.));
+    assert_eq!((view.content_x, view.content_y), (284., 512.));
     event.delta = ScrollDelta::Lines(point(-0.25, 0.125));
     assert!(scroll_canvas(
         &mut scroll,
@@ -284,7 +299,7 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         at,
         "X11"
     ));
-    assert_eq!((view.content_x, view.content_y), (298., 525.));
+    assert_eq!((view.content_x, view.content_y), (296., 506.));
     assert!(!scroll.running());
     event.modifiers.shift = true;
     event.delta = ScrollDelta::Lines(point(-3., 0.));
@@ -297,7 +312,7 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         "X11"
     ));
     scroll.tick(&mut view, 0.3);
-    assert_eq!((view.content_x, view.content_y), (370., 525.));
+    assert_eq!((view.content_x, view.content_y), (368., 506.));
 
     event.modifiers = Modifiers {
         control: true,
@@ -313,8 +328,8 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         "Wayland"
     ));
     assert!((zoom.zoom - 1.12).abs() < 1e-6);
-    assert!(((view.content_x + at.0) / zoom.zoom - 500.).abs() < 1e-6);
-    assert!(((view.content_y + at.1) / zoom.zoom - 600.).abs() < 1e-6);
+    assert!(((view.content_x + at.0) / zoom.zoom - 498.).abs() < 1e-6);
+    assert!(((view.content_y + at.1) / zoom.zoom - 581.).abs() < 1e-6);
     event.delta = ScrollDelta::Lines(point(0., -3.));
     scroll_canvas(&mut scroll, &mut zoom, &mut view, &event, at, "X11");
     event.modifiers = Modifiers::none();
@@ -421,6 +436,6 @@ fn a_reverse_notch_cancels_queued_motion_even_at_the_edge() {
     assert!(view.content_y < start);
     let current = view.content_y;
     wheel(&mut scroll, &mut view, 0.125);
-    assert_eq!(view.content_y, current - 3.);
+    assert_eq!(view.content_y, current - 6.);
     assert!(!scroll.running());
 }
