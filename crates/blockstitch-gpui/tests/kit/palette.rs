@@ -989,6 +989,40 @@ fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut Tes
         full.items.len()
     );
 
+    // Height changes move the bottom of the viewport without reflowing rows.
+    let top = full
+        .hits
+        .iter()
+        .find(|h| matches!(h.target, Target::List))
+        .unwrap()
+        .y;
+    for height in [180., 375., 220., 360.] {
+        view.update(cx, |p, cx| {
+            p.state.height = height;
+            p.state.scroll = f64::MAX;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let (visible, scroll) = cx.update(|_, app| {
+            let p = view.read(app);
+            (p.visible_items(), p.state.scroll)
+        });
+        assert_eq!(scroll, full.list_height - (height - top));
+        assert!(visible.len() < full.items.len() / 10);
+        let clips = visible.iter().filter(|item| {
+            matches!(item, blockstitch_view::scene::Item::Clip { y, h, .. }
+                if *y == top && *h == height - top)
+        });
+        assert_eq!(clips.count(), 2);
+    }
+    view.update(cx, |p, cx| {
+        p.state.scroll = 0.;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let resize = calls.replace(0);
+    eprintln!("4 height changes made {resize} resolver calls");
+
     // The host can mutate a same-length prefab without changing the list of types.
     cx.update(|_, app| {
         view.update(app, |p, cx| {
@@ -1009,4 +1043,53 @@ fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut Tes
         matches!(seen.borrow().first(), Some(PaletteEvent::DragStarted { spec, .. })
         if spec["instruction"]["label"] == "new")
     );
+
+    // The flyout hides the filtered list for the duration of a drag.
+    view.update(cx, |p, cx| {
+        p.set_layout("flyout", cx);
+        p.state.flyout_open = true;
+        p.set_search("Sample", cx);
+    });
+    cx.run_until_parked();
+    let filtered = cx.update(|_, app| view.read(app).panel());
+    let first = filtered
+        .hits
+        .iter()
+        .find(|h| matches!(h.target, Target::Entry { .. }))
+        .unwrap();
+    let from = point(px(first.x as f32 + 8.), px(first.y as f32 + 10.));
+    calls.set(0);
+    cx.simulate_mouse_move(from, None, none);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(to, MouseButton::Left, none);
+    cx.run_until_parked();
+    assert!(!cx.update(|_, app| view.read(app).flyout_shown()));
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    cx.run_until_parked();
+    assert!(cx.update(|_, app| view.read(app).flyout_shown()));
+    let reopen = calls.get();
+    eprintln!("filtered flyout drag made {reopen} resolver calls");
+    assert_eq!((resize, reopen), (0, 0));
+}
+
+#[gpui::test]
+fn scrolling_a_pressed_row_away_does_not_drag_it(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    let dump = load();
+    let (view, cx) = open(cx, &dump);
+    let (x, y) = hit_centre(&view, cx, |t| matches!(t, Target::Entry { .. }));
+    let at = point(px(x), px(y));
+    let none = Modifiers::none();
+    cx.simulate_mouse_move(at, None, none);
+    cx.simulate_mouse_down(at, MouseButton::Left, none);
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-12.))),
+        modifiers: none,
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    });
+    assert!(cx.update(|_, app| view.read(app).state.scroll > 0.));
+    cx.simulate_mouse_move(point(px(380.), px(400.)), MouseButton::Left, none);
+    assert!(!cx.update(|_, app| view.read(app).state.dragging));
 }

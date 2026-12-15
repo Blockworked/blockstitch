@@ -3,6 +3,7 @@
 //! as a ghost at the canvas's zoom, snaps or targets a slot over the canvas,
 //! and its drop reaches the host as `CanvasEvent::Palette`.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use blockstitch_view::layout::Kind;
@@ -21,10 +22,31 @@ const GHOST_OPACITY: f64 = 0.92;
 
 /// An entry being dragged off the palette.
 struct Ghost {
-    items: Vec<Item>,
+    items: Rc<Vec<Item>>,
+    scaled: RefCell<(f64, Rc<Vec<Item>>)>,
     offset: (f64, f64),
     /// The pointer, in window pixels.
     at: (f64, f64),
+}
+
+impl Ghost {
+    // Zoom changes the paint commands. Pointer motion only moves their origin.
+    fn placement(&self, zoom: f64) -> (Rc<Vec<Item>>, f64, f64) {
+        let mut scaled = self.scaled.borrow_mut();
+        if scaled.0 != zoom {
+            let items = if zoom == 1. {
+                self.items.clone()
+            } else {
+                Rc::new(transform(&self.items, zoom, 0., 0.))
+            };
+            *scaled = (zoom, items);
+        }
+        (
+            scaled.1.clone(),
+            self.at.0 - self.offset.0 * zoom,
+            self.at.1 - self.offset.1 * zoom,
+        )
+    }
 }
 
 pub struct StitchEditor {
@@ -84,17 +106,34 @@ impl StitchEditor {
             cx.emit(ev.clone());
         });
         canvas.update(cx, |canvas, _| canvas.set_trash_target(palette.downgrade()));
-        let track_trash = cx.observe(&canvas, |this, canvas, cx| {
-            let trash = canvas.read(cx).trash_state(cx);
-            this.palette
-                .update(cx, |palette, cx| palette.set_trash(trash, cx));
+        let track_canvas = cx.observe(&canvas, |this, canvas, cx| {
+            let canvas = canvas.read(cx);
+            let trash = canvas.trash_state(cx);
+            let lost_drag = this.ghost.is_some() && canvas.palette_ghost().is_none();
+            if lost_drag {
+                // A host document refresh can invalidate the canvas's drag targets.
+                this.ghost = None;
+                cx.notify();
+            } else if let Some(ghost) = &this.ghost
+                && ghost.scaled.borrow().0 != canvas.zoom()
+            {
+                cx.notify();
+            }
+            if lost_drag || this.palette.read(cx).state.trash != trash {
+                this.palette.update(cx, |palette, cx| {
+                    if lost_drag {
+                        palette.cancel_drag(cx);
+                    }
+                    palette.set_trash(trash, cx);
+                });
+            }
         });
         Self {
             kit,
             palette,
             canvas,
             ghost: None,
-            _events: vec![from_palette, from_canvas, track_trash],
+            _events: vec![from_palette, from_canvas, track_canvas],
         }
     }
 
@@ -149,7 +188,13 @@ impl StitchEditor {
             for item in &mut items {
                 item.fade(GHOST_OPACITY);
             }
-            Ghost { items, offset, at }
+            let items = Rc::new(items);
+            Ghost {
+                scaled: RefCell::new((1., items.clone())),
+                items,
+                offset,
+                at,
+            }
         });
         cx.notify();
     }
@@ -186,10 +231,13 @@ impl StitchEditor {
     /// Paint over both cached siblings. Only exposed option buttons take clicks.
     /// A collapsed or animating sidebar must hide its preview.
     pub fn overlay(&self, show_preview: bool, cx: &App) -> impl IntoElement + use<> {
-        let ghost = self.ghost_items(cx);
+        let ghost = self
+            .ghost
+            .as_ref()
+            .map(|g| g.placement(self.canvas.read(cx).zoom()));
         let palette = self.palette.clone();
         let source = palette.clone();
-        let interactive = show_preview && ghost.is_empty();
+        let interactive = show_preview && ghost.is_none();
         let kit = self.kit.clone();
         canvas(
             move |bounds, window, cx| {
@@ -202,12 +250,10 @@ impl StitchEditor {
                 for button in &buttons {
                     window.set_cursor_style(gpui::CursorStyle::PointingHand, button);
                 }
-                if ghost.is_empty() {
-                    if show_preview && let Some(preview) = palette.read(cx).preview.clone() {
-                        preview.paint(palette.read(cx).component, &kit, bounds, window, cx);
-                    }
-                } else {
-                    crate::paint_list(&ghost, point(px(0.0), px(0.0)), window, cx);
+                if let Some((items, x, y)) = ghost {
+                    crate::paint_list(&items, point(px(x as f32), px(y as f32)), window, cx);
+                } else if show_preview && let Some(preview) = palette.read(cx).preview.clone() {
+                    preview.paint(palette.read(cx).component, &kit, bounds, window, cx);
                 }
             },
         )
@@ -222,13 +268,8 @@ impl StitchEditor {
         let Some(g) = &self.ghost else {
             return vec![];
         };
-        let k = self.canvas.read(cx).zoom();
-        transform(
-            &g.items,
-            k,
-            g.at.0 - g.offset.0 * k,
-            g.at.1 - g.offset.1 * k,
-        )
+        let (items, x, y) = g.placement(self.canvas.read(cx).zoom());
+        transform(&items, 1., x, y)
     }
 }
 

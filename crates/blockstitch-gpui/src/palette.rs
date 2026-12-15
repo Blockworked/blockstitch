@@ -149,15 +149,11 @@ struct Layer {
     range: Range<usize>,
     runs: Vec<Run>,
     top: f64,
-    height: f64,
 }
 
 impl Layer {
     fn new(items: &[Item], clip: usize) -> Self {
-        let Item::Clip {
-            y: top, h: height, ..
-        } = items[clip]
-        else {
+        let Item::Clip { y: top, .. } = items[clip] else {
             unreachable!()
         };
         let mut runs = Vec::new();
@@ -237,17 +233,16 @@ impl Layer {
             range: clip + 1..end,
             runs,
             top,
-            height,
         }
     }
 
-    fn visible(&self, scroll: f64) -> Range<usize> {
+    fn visible(&self, scroll: f64, bottom: f64) -> Range<usize> {
         // Leave room for strokes and text overhang.
         let top = self.top + scroll;
         let first = self.runs.partition_point(|r| r.bottom < top - 12.0);
         let end = self
             .runs
-            .partition_point(|r| r.top <= top + self.height + 12.0);
+            .partition_point(|r| r.top <= scroll + bottom + 12.0);
         let at = |i: usize| self.runs.get(i).map_or(self.range.end, |r| r.start);
         at(first)..at(end.max(first))
     }
@@ -306,7 +301,6 @@ impl Catalog {
             && a.category == s.category
             && a.search == s.search
             && a.width == s.width
-            && a.height == s.height
             && a.flyout_open == s.flyout_open
             && a.flyout_shown() == s.flyout_shown()
     }
@@ -321,10 +315,23 @@ impl Catalog {
         }
     }
 
+    // Rows depend on width. Height only moves the bottom of the viewport.
+    fn list_viewport(&self, s: &State) -> f64 {
+        self.list_hit
+            .map_or(0., |i| (s.height - self.panel.hits[i].y).max(0.))
+    }
+
+    fn in_list(&self, s: &State, x: f64, y: f64) -> bool {
+        self.list_hit.is_some_and(|i| {
+            let hit = &self.panel.hits[i];
+            (hit.x..hit.x + hit.w).contains(&x) && (hit.y..s.height).contains(&y)
+        })
+    }
+
     fn hit(&self, s: &State, (x, y): (f64, f64)) -> Option<usize> {
         let hits = &self.panel.hits;
         let fixed = if let Some(list) = self.list_hit {
-            if hits[list].contains(x, y) {
+            if self.in_list(s, x, y) {
                 let rows = &hits[list + 1..];
                 let y = y + s.scroll;
                 let n = rows.partition_point(|h| h.y <= y);
@@ -356,9 +363,26 @@ impl Catalog {
         let hovered = s.hover.and_then(|at| self.hit(s, at));
         for (layer, offset) in [(&self.rail, s.rail_scroll), (&self.list, s.scroll)] {
             let Some(layer) = layer else { continue };
+            let fixed = out.len();
             out.extend_from_slice(&panel.items[start..layer.range.start]);
+            if s.height != self.state.height {
+                // Resize the panel, rail divider and viewport clips only.
+                for item in &mut out[fixed..] {
+                    match item {
+                        Item::Rect { y: 0., h, .. } | Item::Clip { y: 0., h, .. }
+                            if *h == self.state.height =>
+                        {
+                            *h = s.height
+                        }
+                        Item::Clip { y, h, .. } if *y == layer.top && *h == panel.list_viewport => {
+                            *h = self.list_viewport(s);
+                        }
+                        _ => {}
+                    }
+                }
+            }
             out.extend(transform(
-                &panel.items[layer.visible(offset)],
+                &panel.items[layer.visible(offset, s.height)],
                 1.0,
                 0.0,
                 -offset,
@@ -376,7 +400,7 @@ impl Catalog {
         out.extend_from_slice(&panel.items[start..]);
         if s.trash == Trash::Off && !panel.search_items.is_empty() {
             let skipped = self.rail.as_ref().map_or(0, |rail| {
-                rail.range.len() - rail.visible(s.rail_scroll).len()
+                rail.range.len() - rail.visible(s.rail_scroll, s.height).len()
             });
             out.drain(panel.search_items.start - skipped..panel.search_items.end - skipped);
         }
@@ -543,6 +567,7 @@ pub struct StitchPalette {
     snapshot: Option<Config>,
     catalog: Option<Rc<Catalog>>,
     unfiltered: Option<Rc<Catalog>>,
+    closed_rail: Option<Rc<Catalog>>,
     _activation: Subscription,
     drafts: HashMap<String, Value>,
     custom_drafts: HashMap<String, Value>,
@@ -600,6 +625,7 @@ impl StitchPalette {
             tooltip_provider: None,
             catalog: None,
             unfiltered: None,
+            closed_rail: None,
             _activation: cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() {
                     this.cancel_drag(cx);
@@ -749,7 +775,7 @@ impl StitchPalette {
 
     /// The visible catalog paint commands, before the search and trash overlays.
     pub fn visible_items(&self) -> Vec<Item> {
-        self.catalog.as_ref().map_or_else(Vec::new, |catalog| {
+        self.displayed_catalog().map_or_else(Vec::new, |catalog| {
             catalog.items(&self.state, &self.kit.painter())
         })
     }
@@ -757,6 +783,16 @@ impl StitchPalette {
     fn invalidate_catalog(&mut self) {
         self.catalog = None;
         self.unfiltered = None;
+        self.closed_rail = None;
+    }
+
+    // Closing a flyout during a drag must keep both the results and the full list.
+    fn displayed_catalog(&self) -> Option<&Rc<Catalog>> {
+        if self.state.layout == "flyout" && !self.flyout_shown() {
+            self.closed_rail.as_ref()
+        } else {
+            self.catalog.as_ref()
+        }
     }
 
     fn catalog(&mut self) -> Rc<Catalog> {
@@ -780,7 +816,7 @@ impl StitchPalette {
             }
             self.snapshot = Some(self.config.clone());
         }
-        if let Some(catalog) = &self.catalog
+        if let Some(catalog) = self.displayed_catalog()
             && catalog.matches(&self.state)
         {
             return catalog.clone();
@@ -798,10 +834,14 @@ impl StitchPalette {
         state.trash = Trash::Off;
         let panel = self.paint_panel(&state);
         let catalog = Rc::new(Catalog::new(state, panel));
-        if self.state.search.is_empty() && catalog.list_hit.is_some() {
-            self.unfiltered = Some(catalog.clone());
+        if self.state.layout == "flyout" && !self.flyout_shown() {
+            self.closed_rail = Some(catalog.clone());
+        } else {
+            if self.state.search.is_empty() && catalog.list_hit.is_some() {
+                self.unfiltered = Some(catalog.clone());
+            }
+            self.catalog = Some(catalog.clone());
         }
-        self.catalog = Some(catalog.clone());
         catalog
     }
 
@@ -1324,7 +1364,7 @@ impl StitchPalette {
     }
 
     fn option_at(&self, at: (f64, f64), inside: bool) -> Option<OptionHit> {
-        let catalog = self.catalog.as_ref()?;
+        let catalog = self.displayed_catalog()?;
         let (row, source, scale) = if let Some(p) = self.preview.as_ref().filter(|p| p.contains(at))
         {
             let scale = p.scale.get();
@@ -1630,16 +1670,20 @@ impl StitchPalette {
                 };
                 if hover != self.state.hover {
                     // Use the geometry actually painted for this pointer frame.
-                    let Some(catalog) = &self.catalog else { return };
+                    let Some(catalog) = self.displayed_catalog() else {
+                        return;
+                    };
                     let target = |at| catalog.hit(&self.state, at);
                     let old = self.state.hover.and_then(target);
                     let new = hover.and_then(target);
-                    self.state.hover = hover;
-                    if old != new {
-                        let rail = new.and_then(|i| match &catalog.panel.hits[i].target {
+                    let rail = new.filter(|_| old != new).and_then(|i| {
+                        match &catalog.panel.hits[i].target {
                             Target::Rail(id) => Some(id.clone()),
                             _ => None,
-                        });
+                        }
+                    });
+                    self.state.hover = hover;
+                    if old != new {
                         self.hover_rail(rail, cx);
                         cx.notify();
                     }
@@ -1754,7 +1798,11 @@ impl StitchPalette {
             f64::from(ev.position.x - o.x),
             f64::from(ev.position.y - o.y),
         );
-        let catalog = self.catalog();
+        // Use the rendered viewport. The next render validates host config changes.
+        let catalog = self
+            .displayed_catalog()
+            .cloned()
+            .unwrap_or_else(|| self.catalog());
         let panel = &catalog.panel;
         let step = self.scroll.wheel_step(angle, pixel, touchpad, 6.0);
         if x < panel.rail_width && matches!(self.state.layout.as_str(), "rail" | "flyout") {
@@ -1765,12 +1813,9 @@ impl StitchPalette {
             }
             self.hover_rail(None, cx);
             self.state.rail_scroll = next;
-        } else if catalog
-            .list_hit
-            .is_some_and(|i| panel.hits[i].contains(x, y))
-        {
+        } else if catalog.in_list(&self.state, x, y) {
             self.view.content_height = panel.list_height;
-            self.view.height = panel.list_viewport;
+            self.view.height = catalog.list_viewport(&self.state);
             self.view.content_y = self.state.scroll;
             self.scroll.scroll_by(&mut self.view, 0.0, step, !touchpad);
             if !self.scroll.running() && self.state.scroll == self.view.content_y {
@@ -1780,6 +1825,8 @@ impl StitchPalette {
         } else {
             return;
         }
+        // The press no longer points at the row that received it.
+        self.cancel_drag(cx);
         cx.notify();
     }
 
@@ -1927,7 +1974,7 @@ impl Render for StitchPalette {
         let catalog = self.catalog();
         let panel = &catalog.panel;
         if catalog.list_hit.is_some() {
-            let max = (panel.list_height - panel.list_viewport).max(0.0);
+            let max = (panel.list_height - catalog.list_viewport(&self.state)).max(0.0);
             if self.state.scroll > max || self.scroll.running() && self.scroll.target_y > max {
                 self.scroll.stop();
                 self.state.scroll = self.state.scroll.min(max);

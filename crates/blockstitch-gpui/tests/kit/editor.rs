@@ -463,6 +463,54 @@ fn an_entry_dragged_onto_the_canvas_drops_there(cx: &mut TestAppContext) {
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
 
+    // A host refresh keeps a valid drag, but changing its targets ends it.
+    cx.simulate_mouse_move(from, None, none);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(to, MouseButton::Left, none);
+    let original = cx.update(|_, app| editor.read(app).ghost_items(app));
+    for zoom in [1.5, 1.0] {
+        canvas.update(cx, |c, cx| {
+            c.set_zoom(zoom);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let ghost = cx.update(|_, app| editor.read(app).ghost_items(app));
+        let expected = blockstitch_view::scene::transform(
+            &original,
+            zoom,
+            700. * (1. - zoom),
+            400. * (1. - zoom),
+        );
+        assert_eq!(ghost, expected);
+    }
+    // Zoom clamps the viewport. Restore the offscreen origin for the drop below.
+    canvas.update(cx, |c, _| c.show_origin(origin));
+    for changed in [false, true] {
+        canvas.update(cx, |c, cx| {
+            let mut doc = c.document().clone();
+            if changed {
+                doc.variables.push("new target".into());
+            }
+            c.set_document(doc);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            cx.update(|_, app| canvas.read(app).palette_ghost().is_none()),
+            changed
+        );
+        assert_eq!(
+            cx.update(|_, app| editor.read(app).ghost_items(app).is_empty()),
+            changed
+        );
+        assert_eq!(
+            cx.update(|_, app| palette.read(app).state.dragging),
+            !changed
+        );
+    }
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    assert!(seen.borrow().is_empty());
+
     cx.simulate_mouse_move(from, None, none);
     cx.simulate_mouse_down(from, MouseButton::Left, none);
     for i in 1..=8 {
