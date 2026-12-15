@@ -45,6 +45,7 @@ struct Overlay {
 }
 
 pub struct StitchDefinition {
+    origin: Rc<std::cell::Cell<gpui::Point<gpui::Pixels>>>,
     kit: Rc<Kit>,
     pub d: Definition,
     /// The editor's own size, and the window its popups centre in.
@@ -79,6 +80,7 @@ impl StitchDefinition {
         cx: &mut Context<Self>,
     ) -> Self {
         StitchDefinition {
+            origin: Default::default(),
             kit,
             d,
             size,
@@ -452,7 +454,8 @@ impl StitchDefinition {
             ScrollDelta::Lines(d) => (f64::from(d.x) * WHEEL, f64::from(d.y) * WHEEL),
             ScrollDelta::Pixels(d) => (f64::from(d.x), f64::from(d.y)),
         };
-        let (x, y) = (f64::from(ev.position.x), f64::from(ev.position.y));
+        let local = ev.position - self.origin.get();
+        let (x, y) = (f64::from(local.x), f64::from(local.y));
         if let Some(panel) = self.top_panel() {
             if panel
                 .scroll_view
@@ -698,7 +701,18 @@ impl Render for StitchDefinition {
         if let Some(b) = self.backdrop {
             root = root.bg(b);
         }
+        let origin = self.origin.clone();
         let mut root = root
+            .child(
+                gpui::canvas(
+                    move |bounds, _, _| origin.set(bounds.origin),
+                    |_, _, _, _| (),
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
             .child(place(0.0, 0.0, w, h).child(surface(
                 panel.items,
                 cx.entity(),

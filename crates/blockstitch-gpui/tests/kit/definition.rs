@@ -236,3 +236,49 @@ fn every_definition_gesture_leaves_what_qml_left(cx: &mut TestAppContext) {
         bad.join("\n")
     );
 }
+
+#[gpui::test]
+fn embedded_preview_scrolls_in_local_coordinates(cx: &mut TestAppContext) {
+    use gpui::{
+        Context, Entity, Render, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, Window, div,
+        prelude::*,
+    };
+    struct Host(Entity<StitchDefinition>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().pl(px(350.)).pt(px(90.)).child(self.0.clone())
+        }
+    }
+    let (host, cx) = cx.add_window_view(|_, cx| {
+        Host(cx.new(|cx| {
+            let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+            StitchDefinition::new(
+                kit,
+                Definition::new(Config::default(), 7),
+                (760., 620.),
+                (760., 620.),
+                cx,
+            )
+        }))
+    });
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.run_until_parked();
+    let panel =
+        |cx: &mut gpui::VisualTestContext| cx.update(|_, app| host.read(app).0.read(app).panel());
+    let before = panel(cx);
+    let (x, y, w, h) = before.preview;
+    let position = point(
+        px(350. + (x + w - 20.) as f32),
+        px(90. + (y + h / 2.) as f32),
+    );
+    cx.simulate_mouse_move(position, None, Modifiers::none());
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-20.))),
+        modifiers: Modifiers::none(),
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    });
+    cx.run_until_parked();
+    assert_eq!(panel(cx).scroll.1, before.scroll.1 + 20.);
+}
