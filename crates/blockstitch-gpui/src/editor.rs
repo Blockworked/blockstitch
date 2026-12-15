@@ -183,6 +183,29 @@ impl StitchEditor {
         self.canvas.read(cx).to_view(p)
     }
 
+    /// Paint after both cached siblings, without taking pointer events from
+    /// the canvas. A collapsed or animating sidebar must hide its preview.
+    pub fn overlay(&self, show_preview: bool, cx: &App) -> impl IntoElement + use<> {
+        let ghost = self.ghost_items(cx);
+        let palette = self.palette.clone();
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, cx| {
+                if ghost.is_empty() {
+                    if show_preview && let Some(preview) = palette.read(cx).preview.clone() {
+                        preview.paint(bounds, window, cx);
+                    }
+                } else {
+                    crate::paint_list(&ghost, point(px(0.0), px(0.0)), window, cx);
+                }
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+    }
+
     /// The ghost as it shows now, in window pixels.
     pub fn ghost_items(&self, cx: &App) -> Vec<Item> {
         let Some(g) = &self.ghost else {
@@ -200,7 +223,6 @@ impl StitchEditor {
 
 impl Render for StitchEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let ghost = self.ghost_items(cx);
         let state = &self.palette.read(cx).state;
         let palette = gpui::StyleRefinement::default()
             .w(px(state.width as f32))
@@ -214,18 +236,6 @@ impl Render for StitchEditor {
             .flex_row()
             .child(self.palette.clone().cached(palette))
             .child(self.canvas.clone().cached(canvas_style))
-            .child(
-                canvas(
-                    |_, _, _| (),
-                    move |_, _, window, cx| {
-                        // Over everything, as the controller's ghost is.
-                        crate::paint_list(&ghost, point(px(0.0), px(0.0)), window, cx);
-                    },
-                )
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full(),
-            )
+            .child(self.overlay(true, cx))
     }
 }

@@ -18,6 +18,7 @@ pub mod palette;
 pub mod popups;
 pub mod progress;
 pub mod property_form;
+pub mod resize;
 pub mod scene;
 mod text_input;
 pub mod tooltip;

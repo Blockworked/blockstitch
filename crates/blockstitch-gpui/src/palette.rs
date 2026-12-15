@@ -411,7 +411,67 @@ impl Catalog {
     }
 }
 
+/// A paint-only continuation of the highlighted entry. A short dwell keeps
+/// previews from flashing across the canvas on the way to another row.
+pub(crate) struct Preview {
+    items: Vec<Item>,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    edge: f64,
+    top: f64,
+    panel: gpui::Hsla,
+}
+
+impl Preview {
+    pub(crate) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut gpui::App) {
+        let available = f64::from(bounds.size.width) - self.x - 8.;
+        if available <= 0. {
+            return;
+        }
+        let scale = (available / self.width).min(1.);
+        let top = bounds.top() + px(self.top as f32);
+        let edge = bounds.left() + px(self.edge as f32);
+        let mut origin = bounds.origin + point(px(self.x as f32), px(self.y as f32));
+        // Normally paint only the missing end, keeping the original pixels
+        // (including the text and outline) untouched on the palette side.
+        let mut left = edge;
+        let scaled;
+        let items = if scale < 1. {
+            // A very long entry can exceed the whole editor on a narrow window.
+            // Replace its row in place instead of cutting it off a second time.
+            left = origin.x - px(2.);
+            origin.y += px((self.height * (1. - scale) / 2.) as f32);
+            scaled = transform(&self.items, scale, 0., 0.);
+            &scaled
+        } else {
+            &self.items
+        };
+        if left >= bounds.right() || top >= bounds.bottom() {
+            return;
+        }
+        let clip = Bounds::from_corners(point(left, top), bounds.bottom_right());
+        window.with_content_mask(Some(gpui::ContentMask { bounds: clip }), |window| {
+            if scale < 1. {
+                let y = bounds.top() + px(self.y as f32);
+                let cover = Bounds::from_corners(
+                    point(left, y - px(2.)),
+                    point(
+                        edge - px(1.),
+                        y + px((self.height + crate::silhouette::TAB + 1.) as f32),
+                    ),
+                );
+                window.paint_quad(gpui::fill(cover, self.panel));
+            }
+            crate::paint_list(items, origin, window, cx);
+        });
+    }
+}
+
 pub struct StitchPalette {
+    pub(crate) preview: Option<Rc<Preview>>,
+    preview_wait: Option<(usize, f64, std::rc::Weak<Catalog>, Task<()>)>,
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     pub config: Config,
@@ -467,6 +527,8 @@ impl StitchPalette {
             registry,
             config,
             snapshot: None,
+            preview: None,
+            preview_wait: None,
             catalog: None,
             unfiltered: None,
             _activation: cx.observe_window_activation(window, |this, window, cx| {
@@ -1163,6 +1225,96 @@ impl StitchPalette {
         }
     }
 
+    fn preview_target(&self, catalog: &Catalog) -> Option<usize> {
+        if self.state.dragging
+            || self.state.trash != Trash::Off
+            || self.scroll.running()
+            || self.pressed.is_some()
+            || self.entry_menu.is_some()
+            || self.entry_field.is_some()
+            || self.pending_query.is_some()
+        {
+            return None;
+        }
+        let i = catalog.hit(&self.state, self.state.hover?)?;
+        let hit = &catalog.panel.hits[i];
+        (matches!(hit.target, Target::Entry { .. }) && hit.x + hit.w > self.state.width)
+            .then_some(i)
+    }
+
+    fn update_preview(&mut self, catalog: &Rc<Catalog>, cx: &mut Context<Self>) {
+        let Some(i) = self.preview_target(catalog) else {
+            self.preview = None;
+            self.preview_wait = None;
+            return;
+        };
+        if self
+            .preview_wait
+            .as_ref()
+            .is_some_and(|(row, scroll, source, _)| {
+                *row == i && *scroll == self.state.scroll && source.ptr_eq(&Rc::downgrade(catalog))
+            })
+        {
+            return;
+        }
+        self.preview = None;
+        let task = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(HOVER_INTENT).await;
+            let _ = this.update(cx, |this, cx| {
+                this.show_preview(i);
+                cx.notify();
+            });
+        });
+        self.preview_wait = Some((i, self.state.scroll, Rc::downgrade(catalog), task));
+    }
+
+    fn show_preview(&mut self, i: usize) {
+        let Some(catalog) = &self.catalog else { return };
+        if self.preview_target(catalog) != Some(i) {
+            return;
+        }
+        let hit = &catalog.panel.hits[i];
+        let Target::Entry { node, .. } = &hit.target else {
+            return;
+        };
+        let painter = Painter {
+            registry: Some(&self.registry),
+            ..self.kit.painter()
+        };
+        let mut items = Vec::new();
+        painter.paint(node, 0., 0., &mut items);
+        painter.highlight_entry(node, 0., 0., &mut items);
+        // A small shadow follows the actual block silhouette.
+        if let Some(Item::Path { svg, .. }) = items.iter().find(
+            |it| matches!(it, Item::Path { x:0., y:0., stroke_width, .. } if *stroke_width > 0.),
+        ) {
+            items.insert(
+                0,
+                Item::Path {
+                    x: 0.,
+                    y: 2.,
+                    svg: svg.clone(),
+                    fill: Some("#000000".into()),
+                    stroke: None,
+                    stroke_width: 0.,
+                    opacity: 0.18,
+                    scale: 1.,
+                    surface: None,
+                },
+            );
+        }
+        self.preview = Some(Rc::new(Preview {
+            items,
+            x: hit.x,
+            y: hit.y - self.state.scroll,
+            width: hit.w,
+            height: hit.h,
+            edge: self.state.width,
+            top: catalog.list.as_ref().map_or(0., |list| list.top),
+            panel: self.kit.c("panel"),
+        }));
+    }
+
     fn clear_hover(&mut self, cx: &mut Context<Self>) {
         self.hover_rail(None, cx);
         if self.state.hover.take().is_some() {
@@ -1592,6 +1744,7 @@ impl Render for StitchPalette {
                 .rail_scroll
                 .min((panel.rail_height - self.state.height).max(0.0));
         }
+        self.update_preview(&catalog, cx);
         let spots = if window.is_a11y_active() {
             self.spots(&catalog, cx)
         } else {
@@ -1783,5 +1936,73 @@ fn paint_dashed(
             phase += step;
         }
         phase += corner;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Modifiers, TestAppContext};
+    use serde_json::json;
+
+    #[gpui::test]
+    fn only_a_resting_pointer_on_a_clipped_row_reveals_its_end(cx: &mut TestAppContext) {
+        let mut registry = Registry::default();
+        registry.register_rows(serde_json::from_value(json!({
+            "Long": {"head":[{"kind":"label","text":"A longer block than the narrow sidebar can show"}]}
+        })).unwrap());
+        let config = serde_json::from_value(json!({
+            "instructionTypes":["Long"],
+            "sections":[{"category":"events","items":["Long"]}]
+        }))
+        .unwrap();
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+            let mut p = StitchPalette::new(kit, Rc::new(registry), config, window, cx);
+            p.state.width = 190.;
+            p.state.height = 420.;
+            p.state.category = "events".into();
+            p
+        });
+        cx.simulate_resize(size(px(700.), px(420.)));
+        cx.run_until_parked();
+        let at = cx.update(|_, app| {
+            let p = view.read(app);
+            let hit = p
+                .catalog
+                .as_ref()
+                .unwrap()
+                .panel
+                .hits
+                .iter()
+                .find(|hit| matches!(hit.target, Target::Entry { .. }))
+                .unwrap();
+            point(px(hit.x as f32 + 8.), px(hit.y as f32 + 10.))
+        });
+        let none = Modifiers::none();
+        cx.simulate_mouse_move(at, None, none);
+        cx.run_until_parked();
+        assert!(cx.update(|_, app| view.read(app).preview.is_none()));
+        cx.executor().advance_clock(HOVER_INTENT);
+        cx.run_until_parked();
+        assert!(cx.update(|_, app| {
+            view.read(app)
+                .preview
+                .as_ref()
+                .is_some_and(|p| p.x + p.width > p.edge)
+        }));
+        cx.simulate_mouse_move(point(px(550.), px(150.)), None, none);
+        cx.run_until_parked();
+        assert!(cx.update(|_, app| view.read(app).preview.is_none()));
+        view.update(cx, |p, cx| {
+            p.state.width = 600.;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(at, None, none);
+        cx.run_until_parked();
+        cx.executor().advance_clock(HOVER_INTENT);
+        cx.run_until_parked();
+        assert!(cx.update(|_, app| view.read(app).preview.is_none()));
     }
 }
