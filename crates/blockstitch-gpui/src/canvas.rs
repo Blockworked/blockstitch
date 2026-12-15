@@ -1410,6 +1410,10 @@ impl StitchCanvas {
 
     /// Paints every strand again, with the hovered block outlined.
     fn repaint(&mut self) {
+        self.repaint_strands(|_| true);
+    }
+
+    fn repaint_strands(&mut self, dirty: impl Fn(&Node) -> bool) {
         let kit = self.kit.clone();
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
@@ -1417,9 +1421,16 @@ impl StitchCanvas {
         };
         self.strand_items.resize_with(self.strands.len(), Vec::new);
         for (node, items) in self.strands.iter_mut().zip(&mut self.strand_items) {
+            let hovered = self
+                .hovered
+                .as_ref()
+                .filter(|h| contains_block(node, &h.block));
+            if hovered.is_none() && !dirty(node) {
+                continue;
+            }
             self.run.apply(node);
             let mut shown = Cow::Borrowed(&*node);
-            if let Some(h) = &self.hovered {
+            if let Some(h) = hovered {
                 light(shown.to_mut(), h);
             }
             items.clear();
@@ -2699,8 +2710,12 @@ impl StitchCanvas {
                     }
                     let id = inside.then(|| self.pick_hover(at)).flatten();
                     if id != self.hovered {
-                        self.hovered = id;
-                        self.repaint();
+                        let previous = std::mem::replace(&mut self.hovered, id);
+                        self.repaint_strands(|node| {
+                            previous
+                                .as_ref()
+                                .is_some_and(|h| contains_block(node, &h.block))
+                        });
                         cx.notify();
                     }
                 }
@@ -2815,6 +2830,10 @@ impl StitchCanvas {
     /// The rows and operators it lays blocks out with.
     pub fn registry(&self) -> Rc<Registry> {
         self.registry.clone()
+    }
+
+    pub fn view_size(&self) -> (f64, f64) {
+        (self.view.width, self.view.height)
     }
 
     /// The view's size, in pixels.
@@ -3321,6 +3340,14 @@ fn wraps(node: &Node, f: &mut impl FnMut(&str, f64)) {
     for c in &node.children {
         wraps(c, f);
     }
+}
+
+fn contains_block(node: &Node, block: &str) -> bool {
+    matches!(&node.kind, Kind::Block { id, .. } if id == block)
+        || node
+            .children
+            .iter()
+            .any(|child| contains_block(child, block))
 }
 
 /// Outlines the hovered block and lifts it over its siblings, as hovering

@@ -171,10 +171,23 @@ fn paint_items(
                 stroke_width,
                 opacity,
                 scale,
-                ..
+                surface,
             } => {
-                let cmds = silhouette::parse_svg(svg);
                 let k = if *scale > 0.0 { *scale } else { 1.0 };
+                // One visible block can keep a very long strand in the scene.
+                // Reject hidden silhouettes before parsing and binning curves.
+                if let Some(surface) = surface {
+                    let clip = window.content_mask().bounds;
+                    let bleed = (16. + stroke_width) * k;
+                    if ox + x - bleed > f64::from(clip.right())
+                        || oy + y - bleed > f64::from(clip.bottom())
+                        || ox + x + surface.width * k + bleed < f64::from(clip.left())
+                        || oy + y + surface.height * k + bleed < f64::from(clip.top())
+                    {
+                        continue;
+                    }
+                }
+                let cmds = silhouette::parse_svg(svg);
                 if let Some(fill) = fill.as_deref().filter(|f| color(f, 1.0).a > 0.0)
                     && let Some(path) = build(&cmds, ox + x, oy + y, k, PathBuilder::fill())
                 {
@@ -445,6 +458,65 @@ pub fn paint_text(t: &scene::Text, ox: f64, oy: f64, window: &mut Window, cx: &m
     }
 }
 
+/// Group 64 dots into one atlas mask. Centering dots inside the stamp avoids
+/// stitching four separately rounded quadrants together on fractional zooms.
+fn paint_grid(origin: (f64, f64), pitch: f64, tint: Hsla, window: &mut Window, cx: &App) {
+    const COUNT: usize = 8;
+    static MASK: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        use std::fmt::Write;
+        let side = COUNT * 44;
+        let mut svg =
+            format!("<svg xmlns='http://www.w3.org/2000/svg' width='{side}' height='{side}'>");
+        for y in 0..COUNT {
+            for x in 0..COUNT {
+                write!(
+                    svg,
+                    "<circle cx='{}' cy='{}' r='2.3'/>",
+                    22 + 44 * x,
+                    22 + 44 * y
+                )
+                .unwrap();
+            }
+        }
+        svg.push_str("</svg>");
+        svg
+    });
+    let viewport = window.content_mask().bounds;
+    let side = pitch * COUNT as f64;
+    let dpi = window.scale_factor();
+    // GPUI caches by raster size. Bound the number of atlas entries even when
+    // zooming continuously, and let the sprite transform handle exact placement.
+    let physical = side as f32 * dpi;
+    let raster = (physical / 176.).log2().round().clamp(-2., 2.).exp2() * 176.;
+    let edge = px(raster / dpi);
+    let bounds = Bounds::new(p(0., 0.), size(edge, edge));
+    let k = physical / raster;
+    let first = |start: Pixels, phase: f64| {
+        let start = f64::from(start);
+        start - (start - phase + pitch / 2.).rem_euclid(side)
+    };
+    let left = first(viewport.left(), origin.0);
+    let mut y = first(viewport.top(), origin.1);
+    while y < f64::from(viewport.bottom()) {
+        let mut x = left;
+        while x < f64::from(viewport.right()) {
+            let transform = TransformationMatrix::unit()
+                .translate(p(x, y).scale(dpi))
+                .scale(size(k, k));
+            let _ = window.paint_svg(
+                bounds,
+                "blockstitch:grid8".into(),
+                Some(MASK.as_bytes()),
+                transform,
+                tint,
+                cx,
+            );
+            x += side;
+        }
+        y += side;
+    }
+}
+
 /// Only the canvas's dot grid is an image in the G0 scene: an SVG tile of one dot.
 #[allow(clippy::too_many_arguments)]
 fn paint_image(
@@ -468,6 +540,9 @@ fn paint_image(
         .map(|(tw, th)| (tw * scale, th * scale))
         .unwrap_or((w, h));
     let dot = scene::svg_fill(&svg).unwrap_or_else(|| "#ffffff".into());
+    if fill_mode == 3 && scale > 0. && svg.contains("id='blockstitch-grid'") {
+        return paint_grid((ox + x, oy + y), tile.0, color(&dot, opacity), window, cx);
+    }
     let key: SharedString = format!("tile:{}", svg.len()).into();
     let viewport = window.content_mask().bounds;
     let (cols, rows) = if fill_mode == 3 {

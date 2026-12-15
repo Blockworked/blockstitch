@@ -815,7 +815,7 @@ pub fn grid(origin: (f64, f64), w: f64, h: f64, dark: bool) -> Item {
     let left = origin.0.rem_euclid(22.0) - 22.0;
     let top = origin.1.rem_euclid(22.0) - 22.0;
     let svg = format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44'><g fill='{}'><circle cx='0' cy='0' r='2.3'/><circle cx='44' cy='0' r='2.3'/><circle cx='0' cy='44' r='2.3'/><circle cx='44' cy='44' r='2.3'/></g></svg>",
+        "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' id='blockstitch-grid'><g fill='{}'><circle cx='0' cy='0' r='2.3'/><circle cx='44' cy='0' r='2.3'/><circle cx='0' cy='44' r='2.3'/><circle cx='44' cy='44' r='2.3'/></g></svg>",
         theme("grid", dark)
     );
     Item::Image {
