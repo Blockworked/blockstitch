@@ -2552,6 +2552,7 @@ impl StitchCanvas {
                 if let Some(t) = &mut self.typing {
                     t.field.selecting = false;
                     // X11 and Wayland's primary selection, as Qt keeps it.
+                    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
                     if let Some(s) = t.field.edit.copy() {
                         cx.write_to_primary(ClipboardItem::new_string(s));
                     }

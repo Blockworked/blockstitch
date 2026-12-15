@@ -954,6 +954,7 @@ impl StitchControl {
                 let f = self.field.as_mut().expect("a field has state");
                 f.selecting = false;
                 // X11 and Wayland's primary selection, as Qt keeps it.
+                #[cfg(any(target_os = "linux", target_os = "freebsd"))]
                 if let Some(s) = f.edit.copy() {
                     cx.write_to_primary(ClipboardItem::new_string(s));
                 }
@@ -964,6 +965,7 @@ impl StitchControl {
         cx.notify();
     }
 
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     fn middle_click(&mut self, at: (f64, f64), window: &mut Window, cx: &mut Context<Self>) {
         if self.field.is_none() || !enabled(&self.control) {
             return;
@@ -1449,6 +1451,7 @@ impl Render for StitchControl {
                                         f64::from(ev.position.y),
                                     ))
                                 }
+                                #[cfg(any(target_os = "linux", target_os = "freebsd"))]
                                 MouseButton::Middle => {
                                     this.middle_click(local(ev.position), window, cx)
                                 }
