@@ -21,6 +21,7 @@ pub mod progress;
 pub mod property_form;
 pub mod resize;
 pub mod scene;
+pub mod scroll;
 mod text_input;
 pub mod tooltip;
 pub use blockstitch_view::silhouette;

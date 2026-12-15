@@ -200,3 +200,29 @@ fn page_replays_qt_scrolling_wrapping_and_focus_reveal(cx: &mut TestAppContext) 
             <= narrow_top + height - trace.footer + 1.0;
     assert_eq!(revealed, trace.revealed, "{bounds:?}");
 }
+
+#[test]
+fn gpui_wheel_lines_and_native_pointer_pixels_are_converted_once() {
+    use blockstitch_gpui::scroll::{LINE_HEIGHT, scroll_pixels};
+    let mut ev = ScrollEvent {
+        delta: ScrollDelta::Lines(point(0.25, -3.)),
+        ..Default::default()
+    };
+    for compositor in ["Wayland", "X11", ""] {
+        assert_eq!(
+            scroll_pixels(&ev, LINE_HEIGHT, compositor),
+            point(px(6.), px(-72.))
+        );
+    }
+    let native = point(px(0.75), px(-9.));
+    ev.delta = ScrollDelta::Pixels(native);
+    assert_eq!(
+        scroll_pixels(&ev, LINE_HEIGHT, "Wayland"),
+        point(px(0.25), px(-3.))
+    );
+    for compositor in ["X11", ""] {
+        assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, compositor), native);
+    }
+    ev.source = ScrollSource::Touch;
+    assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, "Wayland"), native);
+}
