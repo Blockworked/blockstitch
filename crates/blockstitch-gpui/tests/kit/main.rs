@@ -23,6 +23,7 @@ mod expand;
 mod header_drag;
 mod hover;
 mod key_move;
+mod list_scroll;
 mod marks;
 mod menus;
 mod notes;

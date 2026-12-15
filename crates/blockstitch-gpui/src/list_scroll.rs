@@ -1,0 +1,164 @@
+//! Vertical GPUI lists use the same wheel step as the block palette.
+use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
+use blockstitch_view::scroll::{SmoothScroll, View};
+use gpui::{
+    App, Div, Element, Entity, InteractiveElement, Overflow, ScrollEvent, ScrollHandle, Stateful,
+    StatefulInteractiveElement, Styled, UniformList, UniformListScrollHandle, Window, px,
+};
+use web_time::Instant;
+
+#[derive(Default)]
+struct Motion {
+    handle: ScrollHandle,
+    scroll: SmoothScroll,
+    frame: Option<Instant>,
+    last: f32,
+}
+
+impl Motion {
+    fn view(&mut self) -> View {
+        let offset = -f32::from(self.handle.offset().y);
+        let max = f32::from(self.handle.max_offset().y);
+        // A search, keyboard selection or resize can reposition the list.
+        if self.last != offset || self.scroll.target_y > f64::from(max) {
+            self.scroll.stop();
+        }
+        View {
+            content_y: offset.into(),
+            content_height: max.into(),
+            ..View::default()
+        }
+    }
+
+    fn write(&mut self, view: &View) {
+        self.last = view.content_y as f32;
+        let mut offset = self.handle.offset();
+        offset.y = px(-self.last);
+        self.handle.set_offset(offset);
+    }
+
+    fn schedule(state: &Entity<Self>, window: &Window) {
+        let weak = state.downgrade();
+        window.on_next_frame(move |window, cx| {
+            let _ = weak.update(cx, |this, cx| {
+                let Some(start) = this.frame.take() else {
+                    return;
+                };
+                let mut view = this.view();
+                if !this.scroll.running() {
+                    return;
+                }
+                let now = Instant::now();
+                this.scroll
+                    .tick(&mut view, now.duration_since(start).as_secs_f64());
+                this.write(&view);
+                cx.notify();
+                if this.scroll.running() {
+                    this.frame = Some(now);
+                    Self::schedule(&cx.entity(), window);
+                }
+            });
+        });
+    }
+
+    fn input(
+        &mut self,
+        event: &ScrollEvent,
+        scale: f64,
+        window: &Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let compositor = cx.compositor_name();
+        let dy = f64::from(scroll_pixels(event, LINE_HEIGHT, compositor).y);
+        if dy == 0. || !dy.is_finite() {
+            return;
+        }
+        let mut view = self.view();
+        let animate = glide(event, compositor) && scale > 0.;
+        let before = view.content_y;
+        self.scroll.speed = scale;
+        crate::scroll::pan(&mut self.scroll, &mut view, 0., dy, animate);
+        if !self.scroll.running() && view.content_y == before {
+            return;
+        }
+        if self.scroll.running() {
+            if self.frame.is_none() {
+                self.frame = Some(Instant::now());
+                Self::schedule(&cx.entity(), window);
+            }
+        } else {
+            self.write(&view);
+            cx.notify();
+        }
+        cx.stop_propagation();
+    }
+}
+
+/// Attach to a div with an element ID instead of calling overflow_y_scroll.
+/// Clipping and keyboard reveals use GPUI's scroll handle. Only this listener
+/// should apply wheel input, so the stock listener gets no scrollable axis.
+pub trait ListScroll: Sized {
+    fn list_scroll_y(self, window: &mut Window, cx: &mut App) -> Self {
+        self.list_scroll_y_with_scale(window, cx, 1.)
+    }
+    fn list_scroll_y_with_scale(self, window: &mut Window, cx: &mut App, scale: f64) -> Self {
+        self.tracked_list_scroll(window, cx, scale, None)
+    }
+    fn tracked_list_scroll(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+        scale: f64,
+        handle: Option<ScrollHandle>,
+    ) -> Self;
+}
+
+fn motion(
+    element: &impl Element,
+    window: &mut Window,
+    cx: &mut App,
+    handle: Option<ScrollHandle>,
+) -> Entity<Motion> {
+    window.with_id("stitch-list-scroll", |window| {
+        window.use_keyed_state(element.id().unwrap(), cx, |_, _| Motion {
+            handle: handle.unwrap_or_default(),
+            ..Motion::default()
+        })
+    })
+}
+
+impl ListScroll for Stateful<Div> {
+    fn tracked_list_scroll(
+        mut self,
+        window: &mut Window,
+        cx: &mut App,
+        scale: f64,
+        handle: Option<ScrollHandle>,
+    ) -> Self {
+        let state = motion(&self, window, cx, handle);
+        self.style().overflow.y = Some(Overflow::Hidden);
+        self.track_scroll(&state.read(cx).handle)
+            .on_scroll(move |e, window, cx| {
+                state.update(cx, |this, cx| this.input(e, scale, window, cx));
+            })
+    }
+}
+
+/// Preserve the UniformList's handle for keyboard and programmatic navigation.
+pub fn vertical_list(
+    mut list: UniformList,
+    handle: &UniformListScrollHandle,
+    window: &mut Window,
+    cx: &mut App,
+) -> UniformList {
+    let state = motion(
+        &list,
+        window,
+        cx,
+        Some(handle.0.borrow().base_handle.clone()),
+    );
+    list.style().overflow.y = Some(Overflow::Hidden);
+    list.track_scroll(handle).on_scroll(move |e, window, cx| {
+        state.update(cx, |this, cx| this.input(e, 1., window, cx));
+    })
+}
