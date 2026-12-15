@@ -237,12 +237,10 @@ fn every_definition_gesture_leaves_what_qml_left(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui::test]
-fn embedded_preview_scrolls_in_local_coordinates(cx: &mut TestAppContext) {
-    use gpui::{
-        Context, Entity, Render, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, Window, div,
-        prelude::*,
-    };
+fn embedded(
+    cx: &mut TestAppContext,
+) -> (gpui::Entity<StitchDefinition>, &mut gpui::VisualTestContext) {
+    use gpui::{Context, Entity, Render, Window, div, prelude::*};
     struct Host(Entity<StitchDefinition>);
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -263,8 +261,14 @@ fn embedded_preview_scrolls_in_local_coordinates(cx: &mut TestAppContext) {
     });
     cx.simulate_resize(size(px(1200.), px(800.)));
     cx.run_until_parked();
-    let panel =
-        |cx: &mut gpui::VisualTestContext| cx.update(|_, app| host.read(app).0.read(app).panel());
+    (cx.update(|_, app| host.read(app).0.clone()), cx)
+}
+
+#[gpui::test]
+fn embedded_preview_scrolls_in_local_coordinates(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    let (view, cx) = embedded(cx);
+    let panel = |cx: &mut gpui::VisualTestContext| cx.update(|_, app| view.read(app).panel());
     let before = panel(cx);
     let (x, y, w, h) = before.preview;
     let position = point(
@@ -281,4 +285,51 @@ fn embedded_preview_scrolls_in_local_coordinates(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(panel(cx).scroll.1, before.scroll.1 + 20.);
+}
+
+#[gpui::test]
+fn nested_icon_picker_scrolls_and_selects_the_visible_tile(cx: &mut TestAppContext) {
+    use blockstitch_view::icons::Icons;
+    use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    let (view, cx) = embedded(cx);
+    let names = Icons::names();
+    let none = Modifiers::none();
+    // First tile in a nine-column grid inside the padded editor.
+    let tile = point(px(350. + 132. + 27.), px(90. + 106. + 26.));
+    for (position, delta, expected) in [
+        (tile, ScrollDelta::Pixels(point(px(0.), px(-52.))), 9),
+        (tile, ScrollDelta::Lines(point(0., -1.)), 9),
+        (
+            point(tile.x, tile.y - px(55.)),
+            ScrollDelta::Lines(point(0., -1.)),
+            0,
+        ),
+    ] {
+        cx.update(|_, app| {
+            view.update(app, |v, cx| {
+                v.load(None, cx);
+                v.open_popup(Popup::Appearance);
+                v.open_popup(Popup::Icon);
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(position, None, none);
+        cx.simulate_event(ScrollEvent {
+            position,
+            delta,
+            modifiers: none,
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        cx.run_until_parked();
+        cx.simulate_mouse_move(tile, None, none);
+        cx.simulate_click(tile, none);
+        cx.run_until_parked();
+        cx.update(|_, app| {
+            let v = view.read(app);
+            assert_eq!(v.popups(), &[Popup::Appearance]);
+            assert_eq!(v.d.icon, names[expected]);
+        });
+    }
 }

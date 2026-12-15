@@ -14,7 +14,7 @@ use blockstitch_view::icons::Icons;
 use blockstitch_view::measure::{DEMI_BOLD, NORMAL};
 use gpui::{
     Context, CursorStyle, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    Render, ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
+    Render, ScrollEvent, Subscription, Window, div, prelude::*, px,
 };
 use serde_json::json;
 
@@ -450,23 +450,13 @@ impl StitchDefinition {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
-        let (dx, dy) = match ev.delta {
-            ScrollDelta::Lines(d) => (f64::from(d.x) * WHEEL, f64::from(d.y) * WHEEL),
-            ScrollDelta::Pixels(d) => (f64::from(d.x), f64::from(d.y)),
-        };
-        let local = ev.position - self.origin.get();
-        let (x, y) = (f64::from(local.x), f64::from(local.y));
-        if let Some(panel) = self.top_panel() {
-            if panel
-                .scroll_view
-                .is_some_and(|v| x >= v.0 && y >= v.1 && x < v.0 + v.2 && y < v.1 + v.3)
-            {
-                self.popup_look.scroll =
-                    (self.popup_look.scroll - dy).clamp(0.0, panel.max_scroll());
-                cx.notify();
-            }
+        if !self.stack.is_empty() {
             return;
         }
+        let delta = ev.delta.pixel_delta(px(WHEEL as f32));
+        let (dx, dy) = (f64::from(delta.x), f64::from(delta.y));
+        let local = ev.position - self.origin.get();
+        let (x, y) = (f64::from(local.x), f64::from(local.y));
         let panel = self.panel();
         let p = panel.preview;
         if x >= p.0 && y >= p.1 && x < p.0 + p.2 && y < p.1 + p.3 {
@@ -738,6 +728,23 @@ impl Render for StitchDefinition {
                 },
             ));
             if top {
+                // The modal surface blocks the editor's hitbox underneath it.
+                if let Some((x, y, w, h)) = pp.scroll_view {
+                    let max = pp.max_scroll();
+                    l = l.child(place(x, y, w, h).on_scroll(cx.listener(
+                        move |this, ev: &ScrollEvent, _, cx| {
+                            cx.stop_propagation();
+                            let dy = f64::from(ev.delta.pixel_delta(px(WHEEL as f32)).y);
+                            let look = &mut this.popup_look;
+                            let scroll = (look.scroll - dy).clamp(0., max);
+                            if scroll != look.scroll {
+                                look.scroll = scroll;
+                                look.hovered = None;
+                                cx.notify();
+                            }
+                        },
+                    )));
+                }
                 let view = pp
                     .scroll_view
                     .filter(|_| self.stack[layer] == Popup::Inputs);
