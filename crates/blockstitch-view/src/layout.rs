@@ -1462,13 +1462,26 @@ impl Context<'_> {
             pick_arg: None,
             pick_op: None,
         };
-        let op = (kind == "Op").then(|| reg.operator(str_of(value, "op")).unwrap_or(&unknown));
+        let op = (kind == "Op").then(|| {
+            let name = str_of(value, "op");
+            let tagged = reg.tagged_operators.get(name).and_then(|variants| {
+                let tag = &value["args"][0];
+                if str_of(tag, "kind") != "Text" {
+                    return None;
+                }
+                variants.get(tag["value"].as_str()?)
+            });
+            match tagged {
+                Some(layout) => (layout, 1),
+                None => (reg.operator(name).unwrap_or(&unknown), 0),
+            }
+        });
         let call_def = (kind == "Call")
             .then(|| self.definition(str_of(value, "block_id")))
             .flatten();
         let boolean = opts.force_boolean
             || kind == "Bool"
-            || (kind == "Op" && reg.is_bool_op(str_of(value, "op")))
+            || op.is_some_and(|(layout, _)| layout.result == crate::rows::Kind::Bool)
             || call_def.is_some_and(|d| str_of(d, "shape") == "ReturnsBool");
         let is_ref = matches!(kind, "Op" | "Var" | "Param" | "Call");
         let call_color = call_def
@@ -1602,7 +1615,7 @@ impl Context<'_> {
                 None => items.push(word("custom block", DEMI_BOLD)),
             },
             "Op" => {
-                let op = op.expect("checked above");
+                let (op, offset) = op.expect("checked above");
                 if !op.prefix.is_empty() {
                     items.push(word(&op.prefix, DEMI_BOLD));
                 }
@@ -1611,15 +1624,17 @@ impl Context<'_> {
                     .and_then(Value::as_array)
                     .map(Vec::as_slice)
                     .unwrap_or_default();
-                for (i, arg) in args.iter().enumerate() {
+                // The selector is not editable. Slots and events still use wire indices.
+                for (position, arg) in args.iter().skip(offset).enumerate() {
+                    let i = position + offset;
                     let mut parts = vec![];
-                    if i > 0 && !op.infix_at(i).is_empty() {
-                        parts.push(word(op.infix_at(i), NORMAL));
+                    if position > 0 && !op.infix_at(position).is_empty() {
+                        parts.push(word(op.infix_at(position), NORMAL));
                     }
                     let en = op
                         .enum_arg
                         .as_ref()
-                        .filter(|e| e.index == i && str_of(arg, "kind") == "Text");
+                        .filter(|e| e.index == position && str_of(arg, "kind") == "Text");
                     if let Some(en) = en {
                         let choices = match &en.source {
                             Some(source) => self.choices(&Options::Named(source.clone()))?,
@@ -1661,7 +1676,7 @@ impl Context<'_> {
                     if let Some(p) = op
                         .pick_arg
                         .as_ref()
-                        .filter(|p| p.index == Some(i) && str_of(arg, "kind") == "Text")
+                        .filter(|p| p.index == Some(position) && str_of(arg, "kind") == "Text")
                     {
                         parts.push((self.pick_button(p, Some(i), "list"), Anchor::Centre));
                     }

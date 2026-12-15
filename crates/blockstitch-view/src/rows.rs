@@ -379,6 +379,9 @@ pub struct Registry {
     pub resolver: Option<Resolver>,
     pub builtin_rows: HashMap<String, Row>,
     pub operators: HashMap<String, Operator>,
+    /// Host reporters selected by a leading text argument. Their layouts
+    /// describe the remaining arguments in the same order as the palette.
+    pub tagged_operators: HashMap<String, HashMap<String, Operator>>,
     pub icons: HashMap<String, String>,
     pub variable_fields: HashMap<String, Vec<String>>,
 }
@@ -390,6 +393,7 @@ impl Default for Registry {
             resolver: None,
             builtin_rows: builtin_rows(),
             operators: builtin_operators(),
+            tagged_operators: HashMap::new(),
             icons: HashMap::new(),
             variable_fields: HashMap::new(),
         }

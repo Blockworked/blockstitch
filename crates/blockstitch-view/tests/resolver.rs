@@ -92,3 +92,57 @@ fn a_value_slot_can_name_a_key_of_its_record() {
     let long = json!({"id": "k", "type": "Key", "gesture": {"kind": "Double", "ms": {"kind": "Text", "value": "a long wait written out in words"}}});
     assert!(cx.block(&long).unwrap().w > cx.block(&short).unwrap().w);
 }
+
+#[test]
+fn tagged_reporters_hide_the_selector_but_preserve_edit_paths() {
+    use blockstitch_view::layout::{Kind, Slot};
+    let mut registry = Registry::default();
+    let operator = serde_json::from_value(json!({
+        "prefix":"is", "infix":"inside", "result":"bool"
+    }))
+    .unwrap();
+    registry.tagged_operators.insert(
+        "Read".into(),
+        HashMap::from([("contains".into(), operator)]),
+    );
+    let cx = Context {
+        registry: &registry,
+        measure: &Fixed,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    let mut value = json!({"kind":"Op","op":"Read","args":[
+        {"kind":"Text","value":"contains"},
+        {"kind":"Text","value":"ball"},
+        {"kind":"Text","value":"box"}
+    ]});
+    let chip = cx.chip(&value, &Default::default()).unwrap();
+    assert!(matches!(chip.kind, Kind::Chip { boolean: true, .. }));
+    let mut slots = Vec::new();
+    let mut words = Vec::new();
+    chip.walk(0., 0., &mut |n, _, _| {
+        if let Some(Slot::Arg(i)) = n.slot {
+            slots.push(i);
+        }
+        if let Kind::Text { text, .. } = &n.kind {
+            words.push(text.clone());
+        }
+    });
+    assert_eq!(slots, [1, 2]);
+    assert_eq!(words, ["is", "inside"]);
+    value["args"][0]["value"] = "unregistered".into();
+    let fallback = cx.chip(&value, &Default::default()).unwrap();
+    assert!(matches!(fallback.kind, Kind::Chip { boolean: false, .. }));
+    slots.clear();
+    fallback.walk(0., 0., &mut |n, _, _| {
+        if let Some(Slot::Arg(i)) = n.slot {
+            slots.push(i);
+        }
+    });
+    assert_eq!(slots, [0, 1, 2]);
+}
