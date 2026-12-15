@@ -183,17 +183,28 @@ impl StitchEditor {
         self.canvas.read(cx).to_view(p)
     }
 
-    /// Paint after both cached siblings, without taking pointer events from
-    /// the canvas. A collapsed or animating sidebar must hide its preview.
+    /// Paint over both cached siblings. Only exposed option buttons take clicks.
+    /// A collapsed or animating sidebar must hide its preview.
     pub fn overlay(&self, show_preview: bool, cx: &App) -> impl IntoElement + use<> {
         let ghost = self.ghost_items(cx);
         let palette = self.palette.clone();
+        let source = palette.clone();
+        let interactive = show_preview && ghost.is_empty();
+        let kit = self.kit.clone();
         canvas(
-            |_, _, _| (),
-            move |bounds, _, window, cx| {
+            move |bounds, window, cx| {
+                if interactive && let Some(preview) = &source.read(cx).preview {
+                    return preview.hitboxes(bounds, window);
+                }
+                Vec::new()
+            },
+            move |bounds, buttons, window, cx| {
+                for button in &buttons {
+                    window.set_cursor_style(gpui::CursorStyle::PointingHand, button);
+                }
                 if ghost.is_empty() {
                     if show_preview && let Some(preview) = palette.read(cx).preview.clone() {
-                        preview.paint(bounds, window, cx);
+                        preview.paint(palette.read(cx).component, &kit, bounds, window, cx);
                     }
                 } else {
                     crate::paint_list(&ghost, point(px(0.0), px(0.0)), window, cx);

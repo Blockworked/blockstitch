@@ -255,6 +255,7 @@ impl PaletteLanding {
 }
 
 enum PressedRow {
+    Component(Box<value_drag::RowControlAt>),
     Pick {
         location: value_drag::Location,
         action: String,
@@ -412,6 +413,7 @@ pub struct StitchCanvas {
     block_menu_provider: Option<BlockMenuProvider>,
     tooltip_provider: Option<TooltipProvider>,
     tip: crate::tooltip::Tip,
+    component: Option<crate::component::Button>,
     commented: HashSet<String>,
     /// Run and debug marks, and a press on a breakpoint bar or marker.
     run: RunState,
@@ -551,6 +553,7 @@ impl StitchCanvas {
             block_menu_provider: None,
             tooltip_provider: None,
             tip: Default::default(),
+            component: None,
             commented: HashSet::new(),
             run: RunState::default(),
             mark_press: None,
@@ -766,10 +769,14 @@ impl StitchCanvas {
 
     /// Points the tooltip at what sits under `at` (view pixels), or hides it.
     fn hover_tip(&mut self, at: Option<(f64, f64)>, cx: &mut Context<Self>) {
+        let mut button = None;
         let target = at.and_then(|at| {
             let (x, y) = self.world(at);
             let nodes: Vec<&Node> = self.strands.iter().collect();
-            let target = blockstitch_view::tips::tip_at(&nodes, x, y)?;
+            let hit = blockstitch_view::tips::tip_hit(&nodes, x, y)?;
+            button = crate::component::Button::from_hit(&hit)
+                .map(|b| b.transform(self.zoom.zoom, -self.view.content_x, -self.view.content_y));
+            let target = hit.target;
             let strand = self.run.strand_mark.as_ref().map(|m| m.text.as_str());
             let english = target.default_text(strand);
             let text = match &self.tooltip_provider {
@@ -777,9 +784,17 @@ impl StitchCanvas {
                 None => english,
             }?;
             let o = self.window_origin.get();
-            let point = o + point(px(at.0 as f32), px(at.1 as f32));
+            let point = button.map_or_else(
+                || o + point(px(at.0 as f32), px(at.1 as f32)),
+                |b| b.anchor(o),
+            );
             Some((text, point, target.delay()))
         });
+        if self.component != button {
+            self.component = button;
+            self.tip.clear(cx);
+            cx.notify();
+        }
         self.tip.hover(target, |c: &mut Self| &mut c.tip, cx);
     }
 
@@ -1941,7 +1956,6 @@ impl StitchCanvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        use blockstitch_view::popups::MenuItem;
         use value_drag::RowControl;
 
         let refs = self.refs();
@@ -2019,6 +2033,23 @@ impl StitchCanvas {
             ));
             return true;
         }
+        if matches!(
+            choice.target,
+            RowControl::Components { .. } | RowControl::RemoveComponent { .. }
+        ) {
+            self.row_press = Some(RowPress::new(at, PressedRow::Component(Box::new(choice))));
+            return true;
+        }
+        self.apply_row_control(choice, window, cx)
+    }
+
+    fn apply_row_control(
+        &mut self,
+        choice: value_drag::RowControlAt,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        use value_drag::RowControl;
         if let RowControl::RemoveComponent { mut at, component } = choice.target {
             component.set(&mut at.instruction, false);
             cx.emit(CanvasEvent::InstructionEdited(at));
@@ -2032,15 +2063,12 @@ impl StitchCanvas {
                 px((choice.x * self.zoom.zoom - self.view.content_x) as f32),
                 px((choice.bottom * self.zoom.zoom - self.view.content_y) as f32),
             );
-        let items = choice
-            .choices
-            .iter()
-            .map(|option| MenuItem {
-                text: option.label.clone(),
-                enabled: true,
-                ..MenuItem::default()
-            })
-            .collect();
+        let items = crate::component::choices(&choice);
+        let pos = if matches!(choice.target, RowControl::Components { .. }) {
+            pos + point(px(0.), px(2.))
+        } else {
+            pos
+        };
         let kit = self.kit.clone();
         let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
         let events = cx.subscribe_in(
@@ -2230,6 +2258,14 @@ impl StitchCanvas {
                 button: MouseButton::Left,
             } if let Some(press) = self.row_press.take() => {
                 match press.release(at, inside) {
+                    Some(PressedRow::Component(choice)) => {
+                        let (x, y) = self.world(at);
+                        if (choice.x..choice.x + choice.width).contains(&x)
+                            && (choice.y..choice.bottom).contains(&y)
+                        {
+                            self.apply_row_control(*choice, window, cx);
+                        }
+                    }
                     Some(PressedRow::Key(location)) => {
                         cx.emit(CanvasEvent::KeyCaptureRequested(location))
                     }
@@ -3101,7 +3137,7 @@ impl StitchCanvas {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
-        self.tip.clear(cx);
+        self.hover_tip(None, cx);
         let (angle, pixel, touchpad) = match ev.delta {
             ScrollDelta::Lines(d) => (
                 (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
@@ -3261,6 +3297,9 @@ impl StitchCanvas {
         if let Some(landing) = &self.palette_landing {
             items.extend(transform(&landing.items, k, -x0, -y0));
         }
+        if let Some(button) = self.component {
+            button.highlight(&mut items, &self.kit);
+        }
         items.extend(self.current_ring());
         items.extend(zoom_buttons(
             self.view.width,
@@ -3351,6 +3390,7 @@ impl Render for StitchCanvas {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() {
                     this.cancel_pointer(cx);
+                    this.hover_tip(None, cx);
                 }
             }));
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {
@@ -3366,6 +3406,8 @@ impl Render for StitchCanvas {
             || self.pan_press.as_ref().is_some_and(|pan| pan.moving)
         {
             CursorStyle::ClosedHand
+        } else if self.component.is_some() {
+            CursorStyle::PointingHand
         } else if self.over_leaf {
             CursorStyle::IBeam
         } else if self.hovered.is_some() || self.hovered_chip.is_some() {
@@ -3407,6 +3449,7 @@ impl Render for StitchCanvas {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .bg(crate::color(background, 1.0))
+            .on_mouse_exit(cx.listener(|this, _, _, cx| this.hover_tip(None, cx)))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
             .child(
                 // The world extends past the viewport. Clip its grid and blocks

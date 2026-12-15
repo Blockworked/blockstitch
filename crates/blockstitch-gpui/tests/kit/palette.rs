@@ -478,8 +478,25 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
         }
     });
     let none = Modifiers::none();
-    cx.simulate_click(add.unwrap(), none);
+    let add = add.unwrap();
+    cx.simulate_mouse_move(add, None, none);
     frame(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(410));
+    frame(cx);
+    assert!(cx.update(|_, app| view.read(app).shown_tooltip() == Some("Add an option")));
+    cx.simulate_mouse_down(add, MouseButton::Left, none);
+    frame(cx);
+    assert!(
+        cx.update(|_, app| view.read(app).open_menu().is_none()
+            && view.read(app).shown_tooltip().is_none())
+    );
+    cx.simulate_mouse_up(add, MouseButton::Left, none);
+    frame(cx);
+    cx.update(|_, app| {
+        let menu = view.read(app).open_menu().unwrap();
+        assert_eq!(menu.read(app).items[0].icon_name, "list-ordered");
+    });
     cx.simulate_keystrokes("down enter");
     frame(cx);
     let hit = entry(cx);

@@ -32,6 +32,7 @@ use serde_json::Value;
 
 use crate::RowPress;
 use crate::access::AccessNode;
+use crate::component::Button;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
 
@@ -414,6 +415,9 @@ impl Catalog {
 /// A paint-only continuation of the highlighted entry. A short dwell keeps
 /// previews from flashing across the canvas on the way to another row.
 pub(crate) struct Preview {
+    row: usize,
+    buttons: Vec<Button>,
+    scale: Cell<f64>,
     items: Vec<Item>,
     x: f64,
     y: f64,
@@ -425,12 +429,56 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    pub(crate) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut gpui::App) {
+    fn offset(&self) -> (f64, f64) {
+        (self.x, self.y + self.height * (1. - self.scale.get()) / 2.)
+    }
+
+    // Keep a revealed option reachable across the resize strip. Only
+    // the actual buttons take clicks away from the canvas.
+    fn contains(&self, (x, y): (f64, f64)) -> bool {
+        let scale = self.scale.get();
+        let (left, top) = self.offset();
+        !self.buttons.is_empty()
+            && (left..left + self.width * scale).contains(&x)
+            && (top.max(self.top)..top + self.height * scale).contains(&y)
+    }
+
+    pub(crate) fn hitboxes(
+        &self,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+    ) -> Vec<gpui::Hitbox> {
+        let scale = ((f64::from(bounds.size.width) - self.x - 8.) / self.width).clamp(0., 1.);
+        self.scale.set(scale);
+        let (x, y) = self.offset();
+        let mut buttons = Vec::new();
+        for b in &self.buttons {
+            let (left, top, w, h) = b.transform(scale, x, y).rect;
+            if (scale == 1. && left + w <= self.edge) || top + h <= self.top || scale == 0. {
+                continue;
+            }
+            let rect = Bounds::from_corners(
+                bounds.origin + point(px(left as f32), px(top.max(self.top) as f32)),
+                bounds.origin + point(px((left + w) as f32), px((top + h) as f32)),
+            );
+            buttons.push(window.insert_hitbox(rect, gpui::HitboxBehavior::BlockMouse));
+        }
+        buttons
+    }
+
+    pub(crate) fn paint(
+        &self,
+        button: Option<Button>,
+        kit: &Kit,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut gpui::App,
+    ) {
         let available = f64::from(bounds.size.width) - self.x - 8.;
         if available <= 0. {
             return;
         }
-        let scale = (available / self.width).min(1.);
+        let scale = self.scale.get();
         let top = bounds.top() + px(self.top as f32);
         let edge = bounds.left() + px(self.edge as f32);
         let mut origin = bounds.origin + point(px(self.x as f32), px(self.y as f32));
@@ -464,12 +512,30 @@ impl Preview {
                 );
                 window.paint_quad(gpui::fill(cover, self.panel));
             }
-            crate::paint_list(items, origin, window, cx);
+            if let Some(b) = button {
+                let mut active = items.clone();
+                let (x, y) = self.offset();
+                b.transform(1., -x, -y).highlight(&mut active, kit);
+                crate::paint_list(&active, origin, window, cx);
+            } else {
+                crate::paint_list(items, origin, window, cx);
+            }
         });
     }
 }
 
+struct OptionHit {
+    row: usize,
+    source: (f64, f64),
+    button: Button,
+    target: blockstitch_view::tips::TipTarget,
+}
+
 pub struct StitchPalette {
+    pub(crate) component: Option<Button>,
+    option_press: Option<RowPress<OptionHit>>,
+    tip: crate::tooltip::Tip,
+    tooltip_provider: Option<crate::canvas::TooltipProvider>,
     pub(crate) preview: Option<Rc<Preview>>,
     preview_wait: Option<(usize, f64, std::rc::Weak<Catalog>, Task<()>)>,
     kit: Rc<Kit>,
@@ -528,6 +594,10 @@ impl StitchPalette {
             config,
             snapshot: None,
             preview: None,
+            component: None,
+            option_press: None,
+            tip: Default::default(),
+            tooltip_provider: None,
             preview_wait: None,
             catalog: None,
             unfiltered: None,
@@ -612,7 +682,7 @@ impl StitchPalette {
     fn search_changed(&mut self, text: &str, cx: &mut Context<Self>) {
         self.finish_entry_field(cx);
         if self.state.search != text {
-            self.hover_rail(None, cx);
+            self.clear_hover(cx);
             self.reset_scroll();
             self.state.search = text.into();
             cx.notify();
@@ -629,6 +699,7 @@ impl StitchPalette {
     /// Back at the top whenever the category changes.
     pub fn set_category(&mut self, category: &str, cx: &mut Context<Self>) {
         if self.state.category != category {
+            self.hover_option(None, cx);
             self.finish_entry_field(cx);
             self.state.category = category.into();
             self.reset_scroll();
@@ -1012,20 +1083,22 @@ impl StitchPalette {
         {
             return false;
         }
-        let items = control
-            .choices
-            .iter()
-            .map(|choice| MenuItem {
-                text: choice.label.clone(),
-                enabled: true,
-                ..Default::default()
-            })
-            .collect();
-        let pos = self.window_origin.get()
-            + point(
-                px((hit.x + control.x) as f32),
-                px((hit.y + control.bottom) as f32),
-            );
+        let items = crate::component::choices(&control);
+        let (x, y) = if matches!(control.target, RowControl::Components { .. }) {
+            if let Some(p) = &self.preview {
+                let (x, y) = p.offset();
+                (
+                    x + control.x * p.scale.get(),
+                    y + control.bottom * p.scale.get() + 2.,
+                )
+            } else {
+                (hit.x + control.x, hit.y + control.bottom + 2.)
+            }
+        } else {
+            (hit.x + control.x, hit.y + control.bottom)
+        };
+        let pos = self.window_origin.get() + point(px(x as f32), px(y as f32));
+        self.clear_hover(cx);
         let kit = self.kit.clone();
         let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
         let kind = kind.to_owned();
@@ -1225,6 +1298,72 @@ impl StitchPalette {
         }
     }
 
+    /// Hosts may use the same translations for the palette and the canvas.
+    pub fn set_tooltip_provider(&mut self, provider: Option<crate::canvas::TooltipProvider>) {
+        self.tooltip_provider = provider;
+    }
+
+    pub fn shown_tooltip(&self) -> Option<&str> {
+        self.tip.shown()
+    }
+
+    fn option_at(&self, at: (f64, f64), inside: bool) -> Option<OptionHit> {
+        let catalog = self.catalog.as_ref()?;
+        let (row, source, scale) = if let Some(p) = self.preview.as_ref().filter(|p| p.contains(at))
+        {
+            let scale = p.scale.get();
+            let (x, y) = p.offset();
+            (
+                p.row,
+                (p.x + (at.0 - x) / scale, p.y + (at.1 - y) / scale),
+                scale,
+            )
+        } else if inside {
+            (catalog.hit(&self.state, at)?, at, 1.)
+        } else {
+            return None;
+        };
+        let hit = catalog.panel.hits.get(row)?;
+        let Target::Entry { node, spec, .. } = &hit.target else {
+            return None;
+        };
+        if spec["kind"] == "custom" || spec.get("instruction").is_none() {
+            return None;
+        }
+        let y = hit.y - self.state.scroll;
+        let tip = blockstitch_view::tips::tip_hit(&[node], source.0 - hit.x, source.1 - y)?;
+        let button = Button::from_hit(&tip)?.transform(scale, hit.x, y + hit.h * (1. - scale) / 2.);
+        Some(OptionHit {
+            row,
+            source,
+            button,
+            target: tip.target,
+        })
+    }
+
+    fn hover_option(&mut self, hit: Option<&OptionHit>, cx: &mut Context<Self>) {
+        let button = hit.map(|h| h.button);
+        if button == self.component {
+            return;
+        }
+        self.component = button;
+        self.tip.clear(cx);
+        if let Some(hit) = hit {
+            let english = hit.target.default_text(None);
+            let text = match &self.tooltip_provider {
+                Some(provider) => provider(&hit.target, english.as_deref()),
+                None => english,
+            };
+            let anchor = hit.button.anchor(self.window_origin.get());
+            self.tip.hover(
+                text.map(|t| (t, anchor, hit.target.delay())),
+                |p: &mut Self| &mut p.tip,
+                cx,
+            );
+        }
+        cx.notify();
+    }
+
     fn preview_target(&self, catalog: &Catalog) -> Option<usize> {
         if self.state.dragging
             || self.state.trash != Trash::Off
@@ -1303,7 +1442,19 @@ impl StitchPalette {
                 },
             );
         }
+        let mut buttons = Vec::new();
+        if let Target::Entry { spec, .. } = &hit.target
+            && spec["kind"] != "custom"
+            && spec.get("instruction").is_some()
+        {
+            node.walk(0., 0., &mut |n, x, y| {
+                buttons.extend(Button::from_node(n, x, y))
+            });
+        }
         self.preview = Some(Rc::new(Preview {
+            row: i,
+            buttons,
+            scale: Cell::new(1.),
             items,
             x: hit.x,
             y: hit.y - self.state.scroll,
@@ -1316,6 +1467,7 @@ impl StitchPalette {
     }
 
     fn clear_hover(&mut self, cx: &mut Context<Self>) {
+        self.hover_option(None, cx);
         self.hover_rail(None, cx);
         if self.state.hover.take().is_some() {
             cx.notify();
@@ -1353,6 +1505,29 @@ impl StitchPalette {
             return;
         }
         match *p {
+            Pointer::Move { at, .. } if let Some(press) = &mut self.option_press => {
+                press.moved(at);
+                return;
+            }
+            Pointer::Up {
+                at,
+                inside,
+                button: MouseButton::Left,
+            } if let Some(press) = self.option_press.take() => {
+                if let Some(pressed) = press.release(at, true)
+                    && let Some(over) = self.option_at(at, inside)
+                    && pressed.row == over.row
+                    && pressed.button == over.button
+                {
+                    let catalog = self.catalog();
+                    let Some(mut hit) = catalog.panel.hits.get(pressed.row).cloned() else {
+                        return;
+                    };
+                    hit.y -= self.state.scroll;
+                    self.press_entry_control(&hit, pressed.source, 1, window, cx);
+                }
+                return;
+            }
             Pointer::Move { at, .. } if let Some(press) = &mut self.key_press => {
                 press.moved(at);
                 return;
@@ -1374,8 +1549,23 @@ impl StitchPalette {
             _ => {}
         }
         if matches!(p, Pointer::Down { .. }) {
+            self.hover_option(None, cx);
+            self.option_press = None;
             self.finish_entry_field(cx);
             self.hover_rail(None, cx);
+            if let Pointer::Down {
+                at,
+                inside,
+                button: MouseButton::Left,
+                ..
+            } = *p
+                && let Some(hit) = self.option_at(at, inside)
+            {
+                self.scroll.stop();
+                self.option_press = Some(RowPress::new(at, hit));
+                cx.stop_propagation();
+                return;
+            }
         }
         let window_at =
             |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
@@ -1434,7 +1624,13 @@ impl StitchPalette {
                         return;
                     }
                 }
-                let hover = inside.then_some(at);
+                let option = self.option_at(at, inside);
+                self.hover_option(option.as_ref(), cx);
+                let hover = if self.preview.as_ref().is_some_and(|p| p.contains(at)) {
+                    self.state.hover
+                } else {
+                    inside.then_some(at)
+                };
                 if hover != self.state.hover {
                     // Use the geometry actually painted for this pointer frame.
                     let Some(catalog) = &self.catalog else { return };
@@ -1535,6 +1731,7 @@ impl StitchPalette {
     /// Cancels a drag in progress (Escape, a lost grab).
     pub fn cancel_drag(&mut self, cx: &mut Context<Self>) {
         self.key_press = None;
+        self.option_press = None;
         self.right_press = None;
         self.clear_pressed = false;
         if self.pressed.take().is_some_and(|p| p.escape.is_some()) {
@@ -1548,6 +1745,8 @@ impl StitchPalette {
         if self.state.dragging || self.state.trash != Trash::Off {
             return;
         }
+        self.hover_option(None, cx);
+        self.option_press = None;
         self.finish_entry_field(cx);
         let (angle, pixel, touchpad) = match ev.delta {
             ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
@@ -1744,6 +1943,14 @@ impl Render for StitchPalette {
                 .rail_scroll
                 .min((panel.rail_height - self.state.height).max(0.0));
         }
+        if self.component.is_some()
+            && self
+                .preview_wait
+                .as_ref()
+                .is_some_and(|(_, _, source, _)| !source.ptr_eq(&Rc::downgrade(&catalog)))
+        {
+            self.hover_option(None, cx);
+        }
         self.update_preview(&catalog, cx);
         let spots = if window.is_a11y_active() {
             self.spots(&catalog, cx)
@@ -1761,6 +1968,9 @@ impl Render for StitchPalette {
             .checked_sub(1)
             .and_then(|i| panel.items.get(i).cloned());
         let mut items = self.visible_items();
+        if let Some(b) = self.component {
+            b.highlight(&mut items, &self.kit);
+        }
         let dashed = self.trash_overlay(&mut items);
         let hover_target = self
             .state
@@ -1769,6 +1979,7 @@ impl Render for StitchPalette {
             .map(|i| &panel.hits[i].target);
         let cursor = match (&self.pressed, hover_target) {
             (Some(p), _) if p.escape.is_some() => CursorStyle::ClosedHand,
+            _ if self.component.is_some() => CursorStyle::PointingHand,
             (_, Some(Target::Entry { .. })) => CursorStyle::OpenHand,
             (
                 _,
@@ -1871,6 +2082,7 @@ impl Render for StitchPalette {
         div()
             .relative()
             .child(root)
+            .children(self.tip.element(&self.kit))
             .children(self.entry_menu.as_ref().map(|(menu, _)| menu.clone()))
     }
 }

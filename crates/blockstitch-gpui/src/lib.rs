@@ -7,6 +7,7 @@
 pub mod access;
 pub mod canvas;
 pub mod collections;
+mod component;
 pub mod controls;
 pub mod definition;
 pub mod dialog;

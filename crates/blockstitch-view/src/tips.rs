@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::drag::{hit_test, takes_press};
 use crate::layout::{Kind, Node, centred};
-use crate::marks::{MarkHit, Marks, badge_at, mark_at, z};
+use crate::marks::{MarkHit, Marks, badge_at, mark_at};
 
 /// A canvas piece that shows a tooltip on hover.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,26 +76,43 @@ impl TipTarget {
 /// The tooltip target at world point (`x`, `y`) on `nodes` (painted in
 /// order): marks first, as they paint on top, then the topmost row control.
 pub fn tip_at(nodes: &[&Node], x: f64, y: f64) -> Option<TipTarget> {
+    tip_hit(nodes, x, y).map(|hit| hit.target)
+}
+
+/// Keep the geometry from the same hit test that resolved overlapping blocks.
+pub struct TipHit {
+    pub target: TipTarget,
+    pub rect: (f64, f64, f64, f64),
+}
+
+pub fn tip_hit(nodes: &[&Node], x: f64, y: f64) -> Option<TipHit> {
+    let mark = |target| {
+        Some(TipHit {
+            target,
+            rect: (x, y, 0., 0.),
+        })
+    };
     if let Some(block) = badge_at(nodes.iter().copied(), x, y) {
-        return Some(TipTarget::StrandBadge { block });
+        return mark(TipTarget::StrandBadge { block });
     }
     match mark_at(nodes.iter().copied(), x, y) {
-        Some(MarkHit::Breakpoint(block)) => return Some(TipTarget::Breakpoint { block }),
+        Some(MarkHit::Breakpoint(block)) => return mark(TipTarget::Breakpoint { block }),
         Some(MarkHit::Marker(block)) => {
             let text = find_marks(nodes, &block)?.mark.clone().unwrap_or_default();
-            return Some(TipTarget::Marker { block, text });
+            return mark(TipTarget::Marker { block, text });
         }
         None => {}
     }
     let mut top = None;
     for n in nodes {
-        control(n, 0.0, 0.0, x, y, &mut top);
+        n.walk(0., 0., &mut |node, nx, ny| {
+            control(node, nx, ny, x, y, &mut top)
+        });
     }
     top
 }
 
-fn control(node: &Node, ox: f64, oy: f64, x: f64, y: f64, top: &mut Option<TipTarget>) {
-    let (nx, ny) = (ox + node.x, oy + node.y);
+fn control(node: &Node, nx: f64, ny: f64, x: f64, y: f64, top: &mut Option<TipHit>) {
     let inside = |l: f64, t: f64, w: f64, h: f64| {
         x >= nx + l && y >= ny + t && x < nx + l + w && y < ny + t + h
     };
@@ -130,12 +147,10 @@ fn control(node: &Node, ox: f64, oy: f64, x: f64, y: f64, top: &mut Option<TipTa
         _ => None,
     };
     if let Some(hit) = hit {
-        *top = hit;
-    }
-    let mut kids: Vec<&Node> = node.children.iter().collect();
-    kids.sort_by(|a, b| z(a).total_cmp(&z(b)));
-    for c in kids {
-        control(c, nx, ny, x, y, top);
+        *top = hit.map(|target| TipHit {
+            target,
+            rect: (nx, ny, node.w, node.h),
+        });
     }
 }
 

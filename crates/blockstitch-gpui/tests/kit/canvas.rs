@@ -1085,6 +1085,33 @@ fn component_edits_replay_the_qt_instruction_log(cx: &mut TestAppContext) {
             });
             hit.expect("field control in the row")
         });
+        if step == 0 || step == 3 {
+            let none = Modifiers::none();
+            cx.simulate_mouse_move(hit, None, none);
+            frame(cx);
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(410));
+            frame(cx);
+            let (icon, tone, tip) = if step == 0 {
+                ("plus", "accent", "Add an option")
+            } else {
+                ("x", "danger", "Remove which match")
+            };
+            cx.update(|_,app| {
+                let c = view.read(app);
+                assert_eq!(c.shown_tooltip(),Some(tip));
+                assert!(c.items().iter().any(|item| matches!(item,
+                    blockstitch_view::scene::Item::Icon { name,color,.. } if name == icon && color == blockstitch_view::paint::theme(tone,false))));
+            });
+            // Release away from the control must not edit the block or open its menu.
+            let away = point(px(800.), px(440.));
+            cx.simulate_mouse_down(hit, MouseButton::Left, none);
+            cx.simulate_mouse_move(away, Some(MouseButton::Left), none);
+            cx.simulate_mouse_up(away, MouseButton::Left, none);
+            frame(cx);
+            assert_eq!(seen.borrow().len(), step);
+            assert!(cx.update(|_, app| view.read(app).shown_tooltip().is_none()));
+        }
         cx.simulate_click(hit, Modifiers::none());
         frame(cx);
         match step {
