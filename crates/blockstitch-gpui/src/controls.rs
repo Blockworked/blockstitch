@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use blockstitch_view::area::{Area, AreaKey, Lines};
 use blockstitch_view::controls::{Control, Field, State};

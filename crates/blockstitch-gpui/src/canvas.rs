@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use blockstitch_core::diagnostics::CanvasMarks;
 use blockstitch_view::area::{Area, AreaKey, Lines};

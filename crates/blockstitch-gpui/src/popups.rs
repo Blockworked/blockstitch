@@ -3,7 +3,7 @@
 //! paints them; these run them like Qt Quick's Popup, Menu and Dialog.
 
 use std::rc::Rc;
-use std::time::Instant;
+use web_time::Instant;
 
 use blockstitch_view::popups::{Dialog, MENU_WIDTH, MenuItem, Page, Rect, scroll_handle};
 use blockstitch_view::scene::Item;

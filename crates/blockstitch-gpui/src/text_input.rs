@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::Instant;
+use web_time::Instant;
 
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::measure::NORMAL;

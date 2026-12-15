@@ -3,7 +3,7 @@
 //! 8 px bar or the 4 px meter beside a list row.
 
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use gpui::{Context, Div, Render, Role, Window, div, prelude::*, px};
 
