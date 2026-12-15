@@ -260,6 +260,17 @@ fn typing_a_search_shows_what_qml_showed(cx: &mut TestAppContext) {
         serde_json::json!({"layout": "rail", "search": "set"}),
     );
     let at = hit_centre(&view, cx, |t| matches!(t, Target::ClearSearch));
+    // A release over the clear icon belongs to the original press.
+    let clear = point(px(at.0), px(at.1));
+    let none = Modifiers::none();
+    let outside = point(px(380.0), px(220.0));
+    cx.simulate_mouse_down(outside, MouseButton::Left, none);
+    cx.simulate_mouse_move(clear, MouseButton::Left, none);
+    cx.simulate_mouse_up(clear, MouseButton::Left, none);
+    assert_eq!(
+        cx.update(|_, app| view.read(app).state.search.clone()),
+        "set"
+    );
     click(cx, at);
     bad.extend(check(
         &view,
@@ -705,4 +716,166 @@ fn an_unsupported_row_does_not_hide_the_code_box_or_rail(cx: &mut TestAppContext
         if t.text == "one\ntwo" && t.family.as_deref() == Some("monospace"))));
     assert!(!panel.hits.iter().any(|hit| matches!(&hit.target,
         Target::Entry { spec, .. } if spec["type"] == "Bad")));
+}
+
+#[gpui::test]
+fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut TestAppContext) {
+    use blockstitch_view::palette::SectionSpec;
+    use blockstitch_view::rows::Resolver;
+    use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    use serde_json::json;
+    use std::cell::Cell;
+
+    let calls = Rc::new(Cell::new(0usize));
+    let count = calls.clone();
+    let mut registry = Registry::default();
+    let row: Row =
+        serde_json::from_value(json!({"head":[{"kind":"label","text":"Sample"}]})).unwrap();
+    registry.resolver = Some(Resolver(Rc::new(move |_, _| {
+        count.set(count.get() + 1);
+        None
+    })));
+    let names: Vec<_> = (0..1024).map(|i| format!("Sample{i}")).collect();
+    for name in &names {
+        registry.rows.insert(name.clone(), row.clone());
+    }
+    let config = Config {
+        prefabs: HashMap::from([("Sample0".into(), json!({"label":"old"}))]),
+        instruction_types: names.clone(),
+        sections: vec![SectionSpec {
+            category: "events".into(),
+            items: names,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        let mut p = StitchPalette::new(kit, Rc::new(registry), config, window, cx);
+        p.state.category = "events".into();
+        p.state.height = 360.0;
+        p
+    });
+    cx.simulate_resize(size(px(440.0), px(400.0)));
+    cx.run_until_parked();
+    calls.set(0);
+    let full = cx.update(|_, app| view.read(app).panel());
+    let baseline = calls.replace(0);
+    let rows: Vec<_> = full
+        .hits
+        .iter()
+        .filter(|h| matches!(&h.target, Target::Entry { .. }))
+        .collect();
+    assert_eq!(rows.len(), 1024);
+    assert!(baseline >= rows.len());
+    let none = Modifiers::none();
+    let at = point(px((rows[0].x + 8.0) as f32), px((rows[0].y + 10.0) as f32));
+    let notifications = Rc::new(Cell::new(0));
+    let n = notifications.clone();
+    cx.update(|_, app| {
+        app.observe(&view, move |_, _| n.set(n.get() + 1)).detach();
+    });
+    cx.simulate_mouse_move(at, None, none);
+    notifications.set(0);
+    for i in 0..64 {
+        cx.simulate_mouse_move(at + point(px(i as f32 / 8.0), px(0.0)), None, none);
+    }
+    assert_eq!(
+        notifications.get(),
+        0,
+        "motion inside a row invalidated the view"
+    );
+    for _ in 0..32 {
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(-8.0))),
+            modifiers: none,
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+    }
+    let scroll = cx.update(|_, app| view.read(app).state.scroll);
+    assert!(scroll > 3000.0);
+    assert_eq!(calls.get(), 0, "pointer and scroll must reuse the catalog");
+    let seen = Rc::new(RefCell::new(vec![]));
+    let events = seen.clone();
+    cx.update(|_, app| {
+        app.subscribe(&view, move |_, ev: &PaletteEvent, _| {
+            events.borrow_mut().push(ev.clone())
+        })
+        .detach();
+    });
+    let hit = rows.iter().find(|h| h.y > scroll + 120.0).unwrap();
+    let from = point(px((hit.x + 6.0) as f32), px((hit.y - scroll + 9.0) as f32));
+    let to = point(px(380.0), px(220.0));
+    cx.simulate_mouse_move(from, None, none);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(to, MouseButton::Left, none);
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    let Target::Entry { spec: expected, .. } = &hit.target else {
+        unreachable!()
+    };
+    assert!(
+        matches!(seen.borrow().first(), Some(PaletteEvent::DragStarted { spec, offset, .. })
+        if spec == expected && *offset == (6.0, 9.0))
+    );
+    let drag = calls.replace(0);
+    assert!(drag < 10, "drag resolved {drag} rows");
+
+    // Search from far down the list. A previous scroll must not hide the match.
+    let (x, y, _, _) = full.search_rect;
+    click(cx, ((x + 10.0) as f32, (y + 10.0) as f32));
+    cx.simulate_input("Sample1018");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(32));
+    cx.run_until_parked();
+    assert_eq!(cx.update(|_, app| view.read(app).state.scroll), 0.0);
+    assert_eq!(
+        cx.update(|_, app| view.read(app).state.search.clone()),
+        "Sample1018"
+    );
+    let search = calls.replace(0);
+    assert!(
+        (1..10).contains(&search),
+        "one match resolved {search} rows"
+    );
+    // A pending keystroke must not restore the query after an explicit clear.
+    cx.simulate_input("x");
+    cx.update(|_, app| view.update(app, |p, cx| p.set_search("", cx)));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(32));
+    cx.run_until_parked();
+    assert!(cx.update(|_, app| view.read(app).state.search.is_empty()));
+    assert_eq!(calls.get(), 0, "clearing search should restore the catalog");
+    use blockstitch_view::palette_panel::Trash;
+    for trash in [Trash::Active, Trash::Armed, Trash::Off] {
+        cx.update(|_, app| view.update(app, |p, cx| p.set_trash(trash, cx)));
+        cx.run_until_parked();
+    }
+    assert_eq!(calls.get(), 0, "trash overlay rebuilt the catalog");
+    eprintln!(
+        "1024 entries, {} items, {baseline} resolver calls per full layout, 0 for 64 moves and 32 scrolls, {drag} for drag, {search} for query, 0 for clear",
+        full.items.len()
+    );
+
+    // The host can mutate a same-length prefab without changing the list of types.
+    cx.update(|_, app| {
+        view.update(app, |p, cx| {
+            p.config
+                .prefabs
+                .insert("Sample0".into(), json!({"label":"new"}));
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert!(calls.get() >= baseline);
+    seen.borrow_mut().clear();
+    cx.simulate_mouse_move(at, None, none);
+    cx.simulate_mouse_down(at, MouseButton::Left, none);
+    cx.simulate_mouse_move(to, MouseButton::Left, none);
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    assert!(
+        matches!(seen.borrow().first(), Some(PaletteEvent::DragStarted { spec, .. })
+        if spec["instruction"]["label"] == "new")
+    );
 }

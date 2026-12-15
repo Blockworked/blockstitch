@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use blockstitch_view::layout::{Kind, Node};
+use blockstitch_view::layout::Kind;
 use blockstitch_view::scene::{Item, transform};
 use gpui::{
     App, Context, Entity, EventEmitter, Pixels, Point, Render, Subscription, Window, canvas, div,
@@ -21,7 +21,7 @@ const GHOST_OPACITY: f64 = 0.92;
 
 /// An entry being dragged off the palette.
 struct Ghost {
-    node: Node,
+    items: Vec<Item>,
     offset: (f64, f64),
     /// The pointer, in window pixels.
     at: (f64, f64),
@@ -75,7 +75,10 @@ impl StitchEditor {
                 }
                 CanvasEvent::PaletteDragMoved(at) => this.move_ghost(*at, cx),
                 CanvasEvent::PaletteDragEnded(at) => this.end_ghost(*at, cx),
-                CanvasEvent::PaletteDragCanceled => this.cancel_ghost(cx),
+                CanvasEvent::PaletteDragCanceled => {
+                    this.cancel_ghost(cx);
+                    this.palette.update(cx, |p, cx| p.cancel_drag(cx));
+                }
                 _ => {}
             }
             cx.emit(ev.clone());
@@ -131,7 +134,23 @@ impl StitchEditor {
         if node.is_none() && from_palette {
             self.palette.update(cx, |p, cx| p.cancel_drag(cx));
         }
-        self.ghost = node.map(|node| Ghost { node, offset, at });
+        self.ghost = node.map(|mut node| {
+            // Paint the outlined ghost once. Motion only changes its transform.
+            if let Kind::Block { lit, .. } = &mut node.kind {
+                *lit = true;
+            }
+            let mut items = Vec::new();
+            let registry = self.canvas.read(cx).registry();
+            let painter = blockstitch_view::paint::Painter {
+                registry: Some(&registry),
+                ..self.kit.painter()
+            };
+            painter.paint(&node, 0.0, 0.0, &mut items);
+            for item in &mut items {
+                item.fade(GHOST_OPACITY);
+            }
+            Ghost { items, offset, at }
+        });
         cx.notify();
     }
 
@@ -169,36 +188,32 @@ impl StitchEditor {
         let Some(g) = &self.ghost else {
             return vec![];
         };
-        let canvas = self.canvas.read(cx);
-        let (k, registry) = (canvas.zoom(), canvas.registry());
-        let mut node = g.node.clone();
-        // A dragged block is outlined as one dragged on the canvas.
-        if let Kind::Block { lit, .. } = &mut node.kind {
-            *lit = true;
-        }
-        let mut items = vec![];
-        let painter = blockstitch_view::paint::Painter {
-            registry: Some(&registry),
-            ..self.kit.painter()
-        };
-        painter.paint(&node, 0.0, 0.0, &mut items);
-        for i in &mut items {
-            i.fade(GHOST_OPACITY);
-        }
-        transform(&items, k, g.at.0 - g.offset.0 * k, g.at.1 - g.offset.1 * k)
+        let k = self.canvas.read(cx).zoom();
+        transform(
+            &g.items,
+            k,
+            g.at.0 - g.offset.0 * k,
+            g.at.1 - g.offset.1 * k,
+        )
     }
 }
 
 impl Render for StitchEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ghost = self.ghost_items(cx);
+        let state = &self.palette.read(cx).state;
+        let palette = gpui::StyleRefinement::default()
+            .w(px(state.width as f32))
+            .h(px(state.height as f32))
+            .flex_shrink_0();
+        let canvas_style = gpui::StyleRefinement::default().flex_1().min_w_0().h_full();
         div()
             .relative()
             .size_full()
             .flex()
             .flex_row()
-            .child(self.palette.clone())
-            .child(self.canvas.clone())
+            .child(self.palette.clone().cached(palette))
+            .child(self.canvas.clone().cached(canvas_style))
             .child(
                 canvas(
                     |_, _, _| (),

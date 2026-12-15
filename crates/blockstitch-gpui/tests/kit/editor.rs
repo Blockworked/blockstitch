@@ -433,9 +433,38 @@ fn an_entry_dragged_onto_the_canvas_drops_there(cx: &mut TestAppContext) {
     };
     let from = point(px((hit.x + 10.0) as f32), px((hit.y + 10.0) as f32));
     let none = Modifiers::none();
+    let to = point(px(700.0), px(400.0));
+    // The palette need not own keyboard focus to cancel its drag.
+    for blur in [false, true] {
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, MouseButton::Left, none);
+        assert!(
+            !cx.update(|_, app| editor.read(app).ghost_items(app))
+                .is_empty()
+        );
+        if blur {
+            cx.deactivate_window();
+        } else {
+            cx.simulate_keystrokes("escape");
+        }
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        cx.run_until_parked();
+        assert!(
+            cx.update(|_, app| editor.read(app).ghost_items(app))
+                .is_empty()
+        );
+        assert!(cx.update(|_, app| canvas.read(app).palette_ghost().is_none()));
+        assert!(!cx.update(|_, app| palette.read(app).state.dragging));
+        assert!(seen.borrow().is_empty());
+    }
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+
     cx.simulate_mouse_move(from, None, none);
     cx.simulate_mouse_down(from, MouseButton::Left, none);
-    let to = point(px(700.0), px(400.0));
     for i in 1..=8 {
         let t = i as f32 / 8.0;
         cx.simulate_mouse_move(from + (to - from) * t, MouseButton::Left, none);

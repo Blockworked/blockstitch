@@ -6,6 +6,7 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -17,6 +18,7 @@ use blockstitch_view::palette::{Config, Palette};
 use blockstitch_view::palette_panel::{Panel, State, Target, Trash, View};
 use blockstitch_view::popups::MenuItem;
 use blockstitch_view::rows::Registry;
+use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{self, SmoothScroll};
 use blockstitch_view::snap::StrandRef;
 use blockstitch_view::tokens::BLOCK_TEXT;
@@ -76,7 +78,7 @@ struct Pressed {
     target: Target,
     /// The hit's corner, for an entry's pick-up offset.
     corner: (f64, f64),
-    dragging: bool,
+    escape: Option<Subscription>,
 }
 
 const PALETTE_STRAND: &str = "palette";
@@ -108,10 +110,306 @@ enum DraftField {
     },
 }
 
+// Hosts replace the config or edit it in place. Check the contents before reusing layout.
+fn same_catalog(a: &Config, b: &Config) -> bool {
+    a.variables == b.variables
+        && a.lists == b.lists
+        && a.dicts == b.dicts
+        && a.block_definitions == b.block_definitions
+        && a.instruction_types == b.instruction_types
+        && a.list_instruction_types == b.list_instruction_types
+        && a.dict_instruction_types == b.dict_instruction_types
+        && a.sections_list_blocks == b.sections_list_blocks
+        && a.dicts_enabled == b.dicts_enabled
+        && a.block_library_enabled == b.block_library_enabled
+        && a.extra_operators == b.extra_operators
+        && a.extra_categories == b.extra_categories
+        && a.app_categories == b.app_categories
+        && a.sections.len() == b.sections.len()
+        && a.sections.iter().zip(&b.sections).all(|(a, b)| {
+            a.category == b.category
+                && a.title == b.title
+                && a.action == b.action
+                && a.action_text == b.action_text
+                && a.items == b.items
+        })
+        && a.prefabs == b.prefabs
+        && a.operator_prefabs == b.operator_prefabs
+}
+
+/// A contiguous run of paint commands. Never split a nested clip.
+struct Run {
+    start: usize,
+    top: f64,
+    bottom: f64,
+}
+
+struct Layer {
+    range: Range<usize>,
+    runs: Vec<Run>,
+    top: f64,
+    height: f64,
+}
+
+impl Layer {
+    fn new(items: &[Item], clip: usize) -> Self {
+        let Item::Clip {
+            y: top, h: height, ..
+        } = items[clip]
+        else {
+            unreachable!()
+        };
+        let mut runs = Vec::new();
+        let mut start = clip + 1;
+        let mut depth = 0;
+        let mut low = f64::INFINITY;
+        let mut high = f64::NEG_INFINITY;
+        let mut end = start;
+        for (i, item) in items.iter().enumerate().skip(start) {
+            if depth == 0 && matches!(item, Item::Unclip) {
+                break;
+            }
+            if depth == 0 {
+                let (y, h) = match item {
+                    Item::Rect { y, h, .. }
+                    | Item::Image { y, h, .. }
+                    | Item::Gradient { y, h, .. }
+                    | Item::Icon { y, h, .. }
+                    | Item::Canvas { y, h, .. }
+                    | Item::Clip { y, h, .. } => (*y, *h),
+                    Item::Text(t) => (t.y, t.h),
+                    Item::Path {
+                        y,
+                        surface: Some(s),
+                        ..
+                    } => (*y, s.height + crate::silhouette::TAB),
+                    Item::Path { y, svg, .. } => {
+                        use crate::silhouette::Cmd;
+                        let mut min = 0f64;
+                        let mut max = 0f64;
+                        for cmd in crate::silhouette::parse_svg(svg) {
+                            let (a, b) = match cmd {
+                                Cmd::Move(_, y) | Cmd::Line(_, y) => (y, y),
+                                Cmd::Quad(_, cy, _, y) => (cy.min(y), cy.max(y)),
+                                Cmd::Close => continue,
+                            };
+                            min = min.min(a);
+                            max = max.max(b);
+                        }
+                        (y + min, max - min)
+                    }
+                    Item::Unclip => unreachable!(),
+                };
+                low = low.min(y);
+                high = high.max(y + h);
+            }
+            match item {
+                Item::Clip { .. } => depth += 1,
+                Item::Unclip => depth -= 1,
+                _ => {}
+            }
+            end = i + 1;
+            if depth == 0 && end - start >= 32 {
+                runs.push(Run {
+                    start,
+                    top: low,
+                    bottom: high,
+                });
+                start = end;
+                low = f64::INFINITY;
+            }
+        }
+        if start < end {
+            runs.push(Run {
+                start,
+                top: low,
+                bottom: high,
+            });
+        }
+        // Prefix maxima and suffix minima bound unsorted pieces within a row.
+        let mut next = f64::INFINITY;
+        for run in runs.iter_mut().rev() {
+            next = next.min(run.top);
+            run.top = next;
+        }
+        Self {
+            range: clip + 1..end,
+            runs,
+            top,
+            height,
+        }
+    }
+
+    fn visible(&self, scroll: f64) -> Range<usize> {
+        // Leave room for strokes and text overhang.
+        let top = self.top + scroll;
+        let first = self.runs.partition_point(|r| r.bottom < top - 12.0);
+        let end = self
+            .runs
+            .partition_point(|r| r.top <= top + self.height + 12.0);
+        let at = |i: usize| self.runs.get(i).map_or(self.range.end, |r| r.start);
+        at(first)..at(end.max(first))
+    }
+}
+
+/// The shared painter lays out the catalog once at offset zero.
+struct Catalog {
+    state: State,
+    panel: Panel,
+    list_hit: Option<usize>,
+    rail: Option<Layer>,
+    list: Option<Layer>,
+}
+
+impl Catalog {
+    fn new(state: State, panel: Panel) -> Self {
+        let list_hit = panel
+            .hits
+            .iter()
+            .position(|h| matches!(h.target, Target::List));
+        let items = &panel.items;
+        let rail = if panel.rail_height > 0.0 {
+            items
+                .iter()
+                .position(|i| matches!(i, Item::Clip { .. }))
+                .map(|i| Layer::new(items, i))
+        } else {
+            None
+        };
+        // ScrollView and Flickable clip to the same list viewport. Translate only their contents.
+        let list = list_hit.and_then(|i| {
+            let h = &panel.hits[i];
+            let clip = Item::Clip {
+                x: h.x,
+                y: h.y,
+                w: h.w,
+                h: h.h,
+            };
+            items
+                .windows(2)
+                .position(|w| w[0] == clip && w[1] == clip)
+                .map(|i| Layer::new(items, i + 1))
+        });
+        Self {
+            panel,
+            state,
+            list_hit,
+            rail,
+            list,
+        }
+    }
+
+    fn matches(&self, s: &State) -> bool {
+        let a = &self.state;
+        a.layout == s.layout
+            && a.category == s.category
+            && a.search == s.search
+            && a.width == s.width
+            && a.height == s.height
+            && a.flyout_open == s.flyout_open
+            && a.flyout_shown() == s.flyout_shown()
+    }
+
+    fn offset(&self, i: usize, s: &State) -> f64 {
+        if matches!(self.panel.hits[i].target, Target::Rail(_)) {
+            s.rail_scroll
+        } else if self.list_hit.is_some_and(|list| i > list) {
+            s.scroll
+        } else {
+            0.0
+        }
+    }
+
+    fn hit(&self, s: &State, (x, y): (f64, f64)) -> Option<usize> {
+        let hits = &self.panel.hits;
+        let fixed = if let Some(list) = self.list_hit {
+            if hits[list].contains(x, y) {
+                let rows = &hits[list + 1..];
+                let y = y + s.scroll;
+                let n = rows.partition_point(|h| h.y <= y);
+                // Only the two tiles or the row and checkbox can share a line.
+                let first = n.saturating_sub(2);
+                return Some(
+                    rows[first..n]
+                        .iter()
+                        .rposition(|h| h.contains(x, y))
+                        .map_or(list, |i| list + 1 + first + i),
+                );
+            }
+            &hits[..list]
+        } else {
+            &hits[..]
+        };
+        fixed
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(i, h)| h.contains(x, y + self.offset(*i, s)))
+            .map(|(i, _)| i)
+    }
+
+    fn items(&self, s: &State, painter: &Painter) -> Vec<Item> {
+        let panel = &self.panel;
+        let mut out = Vec::new();
+        let mut start = 0;
+        for (layer, offset) in [(&self.rail, s.rail_scroll), (&self.list, s.scroll)] {
+            let Some(layer) = layer else { continue };
+            out.extend_from_slice(&panel.items[start..layer.range.start]);
+            out.extend(transform(
+                &panel.items[layer.visible(offset)],
+                1.0,
+                0.0,
+                -offset,
+            ));
+            start = layer.range.end;
+        }
+        out.extend_from_slice(&panel.items[start..]);
+        if s.trash == Trash::Off && !panel.search_items.is_empty() {
+            let skipped = self.rail.as_ref().map_or(0, |rail| {
+                rail.range.len() - rail.visible(s.rail_scroll).len()
+            });
+            out.drain(panel.search_items.start - skipped..panel.search_items.end - skipped);
+        }
+        // Hover changes the background of one control, never the row layout.
+        if let Some(mut i) = s.hover.and_then(|at| self.hit(s, at)) {
+            if matches!(panel.hits[i].target, Target::Collection { check: true, .. }) {
+                i -= 1;
+            }
+            let h = &panel.hits[i];
+            let tone = match h.target {
+                Target::Tile(_) | Target::Collection { .. } => "panelRaised",
+                Target::Rail(_) | Target::Header(_) | Target::Back => "field",
+                _ => return out,
+            };
+            for item in &mut out {
+                if let Item::Rect {
+                    x,
+                    y,
+                    w,
+                    h: height,
+                    color,
+                    ..
+                } = item
+                    && (*x, *y, *w, *height) == (h.x, h.y - self.offset(i, s), h.w, h.h)
+                    && (color == "#00000000" || matches!(h.target, Target::Tile(_)))
+                {
+                    *color = painter.c(tone);
+                    break;
+                }
+            }
+        }
+        out
+    }
+}
+
 pub struct StitchPalette {
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     pub config: Config,
+    snapshot: Option<Config>,
+    catalog: Option<Rc<Catalog>>,
+    unfiltered: Option<Rc<Catalog>>,
+    _activation: Subscription,
     drafts: HashMap<String, Value>,
     operator_drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
@@ -119,6 +417,8 @@ pub struct StitchPalette {
     key_press: Option<RowPress<blockstitch_view::value_drag::Location>>,
     pub state: State,
     search: Entity<StitchControl>,
+    pending_query: Option<(String, Task<()>)>,
+    clear_pressed: bool,
     scroll: SmoothScroll,
     view: scroll::View,
     last_frame: Option<Instant>,
@@ -150,15 +450,22 @@ impl StitchPalette {
         let search = cx.new(|cx| StitchControl::new(field, kit.clone(), window, cx));
         let sub = cx.subscribe(&search, |this: &mut Self, _, ev: &ControlEvent, cx| {
             if let ControlEvent::Edited(text) = ev {
-                this.finish_entry_field(cx);
-                this.state.search = text.clone();
-                cx.notify();
+                this.queue_search(text, cx);
             }
         });
         StitchPalette {
             kit,
             registry,
             config,
+            snapshot: None,
+            catalog: None,
+            unfiltered: None,
+            _activation: cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.cancel_drag(cx);
+                    this.hover_rail(None, cx);
+                }
+            }),
             drafts: HashMap::new(),
             operator_drafts: HashMap::new(),
             entry_menu: None,
@@ -166,6 +473,8 @@ impl StitchPalette {
             key_press: None,
             state: State::default(),
             search,
+            pending_query: None,
+            clear_pressed: false,
             scroll: SmoothScroll::default(),
             view: scroll::View::default(),
             last_frame: None,
@@ -180,6 +489,8 @@ impl StitchPalette {
 
     /// `layout`: clears the search, closes the flyout and picks its category.
     pub fn set_layout(&mut self, layout: &str, cx: &mut Context<Self>) {
+        self.reset_scroll();
+        self.hover_rail(None, cx);
         self.state.layout = layout.into();
         self.state.flyout_open = false;
         self.set_search("", cx);
@@ -189,13 +500,59 @@ impl StitchPalette {
             "all".into()
         };
         self.set_category(&category, cx);
+        cx.notify();
     }
 
     pub fn set_search(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.finish_entry_field(cx);
-        self.state.search = text.into();
+        self.pending_query = None;
+        self.search_changed(text, cx);
         self.search.update(cx, |s, cx| s.set_text(text, cx));
-        cx.notify();
+    }
+
+    // Keep typing live in the field. Coalesce bursts on large catalogs without
+    // postponing results indefinitely when keys keep arriving.
+    fn queue_search(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.hover_rail(None, cx);
+        if text.is_empty()
+            || !self
+                .unfiltered
+                .as_ref()
+                .is_some_and(|c| c.panel.hits.len() >= 256)
+        {
+            self.pending_query = None;
+            self.search_changed(text, cx);
+        } else if let Some((query, _)) = &mut self.pending_query {
+            text.clone_into(query);
+        } else {
+            let task = cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(24))
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    if let Some((query, _)) = this.pending_query.take() {
+                        this.search_changed(&query, cx);
+                    }
+                });
+            });
+            self.pending_query = Some((text.to_owned(), task));
+        }
+    }
+
+    fn search_changed(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.finish_entry_field(cx);
+        if self.state.search != text {
+            self.hover_rail(None, cx);
+            self.reset_scroll();
+            self.state.search = text.into();
+            cx.notify();
+        }
+    }
+
+    fn reset_scroll(&mut self) {
+        self.scroll.stop();
+        self.last_frame = None;
+        self.view.content_y = 0.0;
+        self.state.scroll = 0.0;
     }
 
     /// Back at the top whenever the category changes.
@@ -203,11 +560,9 @@ impl StitchPalette {
         if self.state.category != category {
             self.finish_entry_field(cx);
             self.state.category = category.into();
-            self.scroll.stop();
-            self.view.content_y = 0.0;
-            self.state.scroll = 0.0;
+            self.reset_scroll();
+            cx.notify();
         }
-        cx.notify();
     }
 
     pub fn set_trash(&mut self, trash: Trash, cx: &mut Context<Self>) {
@@ -215,6 +570,7 @@ impl StitchPalette {
             return;
         }
         self.finish_entry_field(cx);
+        self.hover_rail(None, cx);
         self.state.trash = trash;
         cx.notify();
     }
@@ -238,23 +594,66 @@ impl StitchPalette {
     /// is as wide as its rail.
     pub fn wanted_width(&self, width: f64) -> f64 {
         if self.state.layout == "flyout" && !self.flyout_shown() {
-            self.panel().rail_width
+            self.with_view(&self.config, |view| view.rail_width("flyout"))
         } else {
             width
         }
     }
 
     pub fn panel(&self) -> Panel {
-        let lists = names(&self.config.lists);
-        let dicts = names(&self.config.dicts);
-        let cx = self.layout(&lists, &dicts);
-        let painter = Painter {
-            dark: self.kit.dark,
-            registry: Some(&self.registry),
-            measure: &self.kit.measure,
-            fonts: &self.kit.fonts,
-            icons: &self.kit.icons,
-        };
+        self.paint_panel(&self.state)
+    }
+
+    fn invalidate_catalog(&mut self) {
+        self.catalog = None;
+        self.unfiltered = None;
+    }
+
+    fn catalog(&mut self) -> Rc<Catalog> {
+        if !self
+            .snapshot
+            .as_ref()
+            .is_some_and(|config| same_catalog(config, &self.config))
+        {
+            self.invalidate_catalog();
+            self.snapshot = Some(self.config.clone());
+        }
+        if let Some(catalog) = &self.catalog
+            && catalog.matches(&self.state)
+        {
+            return catalog.clone();
+        }
+        if let Some(catalog) = &self.unfiltered
+            && catalog.matches(&self.state)
+        {
+            self.catalog = Some(catalog.clone());
+            return catalog.clone();
+        }
+        let mut state = self.state.clone();
+        state.scroll = 0.0;
+        state.rail_scroll = 0.0;
+        state.hover = None;
+        state.trash = Trash::Off;
+        let panel = self.paint_panel(&state);
+        let catalog = Rc::new(Catalog::new(state, panel));
+        if self.state.search.is_empty() && catalog.list_hit.is_some() {
+            self.unfiltered = Some(catalog.clone());
+        }
+        self.catalog = Some(catalog.clone());
+        catalog
+    }
+
+    fn paint_panel(&self, state: &State) -> Panel {
+        let paint = |view: &View| view.paint_available(state).unwrap_or_default();
+        if state.layout == "flyout" && !state.flyout_shown() {
+            // A closed flyout only needs category labels, even during a drag.
+            let rail = Config {
+                app_categories: self.config.app_categories.clone(),
+                block_library_enabled: self.config.block_library_enabled,
+                ..Default::default()
+            };
+            return self.with_view(&rail, paint);
+        }
         let mut config = Cow::Borrowed(&self.config);
         if !self.drafts.is_empty() {
             config.to_mut().prefabs.extend(self.drafts.clone());
@@ -265,8 +664,40 @@ impl StitchPalette {
                 .operator_prefabs
                 .extend(self.operator_drafts.clone());
         }
+        self.with_view(&config, paint)
+    }
+
+    // The shared trash overlay is independent of the catalog behind it.
+    fn trash_overlay(
+        &self,
+        items: &mut Vec<Item>,
+    ) -> Option<blockstitch_view::palette_panel::Dashed> {
+        if self.state.trash == Trash::Off {
+            return None;
+        }
+        let mut overlay = self.paint_panel(&State {
+            layout: "flyout".into(),
+            width: self.state.width,
+            height: self.state.height,
+            trash: self.state.trash,
+            ..State::default()
+        });
+        let dashed = overlay.dashed?;
+        // The full-panel wash immediately precedes the dashed outline.
+        items.extend(overlay.items.drain(dashed.after - 1..));
+        Some(dashed)
+    }
+
+    fn with_view<T>(&self, config: &Config, f: impl FnOnce(&View) -> T) -> T {
+        let lists = names(&config.lists);
+        let dicts = names(&config.dicts);
+        let cx = self.layout(&lists, &dicts);
+        let painter = Painter {
+            registry: Some(&self.registry),
+            ..self.kit.painter()
+        };
         let palette = Palette {
-            config: &config,
+            config,
             registry: &self.registry,
         };
         let view = View {
@@ -274,7 +705,7 @@ impl StitchPalette {
             cx: &cx,
             painter: &painter,
         };
-        view.paint_available(&self.state).unwrap_or_default()
+        f(&view)
     }
 
     fn layout<'a>(&'a self, lists: &'a [String], dicts: &'a [String]) -> Layout<'a> {
@@ -291,13 +722,13 @@ impl StitchPalette {
         }
     }
 
-    fn variable_at(&self, at: (f64, f64)) -> Option<String> {
-        let panel = self.panel();
+    fn variable_at(&mut self, at: (f64, f64)) -> Option<String> {
+        let catalog = self.catalog();
         let Target::Entry {
             spec,
             operator: None,
             ..
-        } = &panel.hit(at.0, at.1)?.target
+        } = &catalog.panel.hits[catalog.hit(&self.state, at)?].target
         else {
             return None;
         };
@@ -483,6 +914,7 @@ impl StitchPalette {
         }
         if let RowControl::RemoveComponent { mut at, component } = control.target {
             component.set(&mut at.instruction, false);
+            self.invalidate_catalog();
             self.drafts.insert(kind.to_owned(), at.instruction);
             cx.notify();
             return true;
@@ -544,6 +976,7 @@ impl StitchPalette {
                         }
                         _ => return,
                     };
+                    this.invalidate_catalog();
                     this.drafts.insert(kind.clone(), changed.instruction);
                 }
                 MenuEvent::Closed => this.entry_menu = None,
@@ -611,6 +1044,7 @@ impl StitchPalette {
     }
 
     fn apply_draft(&mut self, target: DraftField, text: &str) {
+        self.invalidate_catalog();
         match target {
             DraftField::Instruction {
                 kind,
@@ -665,6 +1099,7 @@ impl StitchPalette {
             self.set_search("", cx);
             self.set_category(target, cx);
             self.state.flyout_open = true;
+            cx.notify();
         } else {
             self.set_search("", cx);
             self.set_category(id, cx);
@@ -714,7 +1149,7 @@ impl StitchPalette {
 
     /// The rail switches once the pointer rests on an entry (rail layout only).
     fn hover_rail(&mut self, over: Option<String>, cx: &mut Context<Self>) {
-        if self.state.layout != "rail" || !self.state.search.trim().is_empty() {
+        if over.is_some() && (self.state.layout != "rail" || !self.state.search.trim().is_empty()) {
             return;
         }
         if over == self.pending {
@@ -725,7 +1160,12 @@ impl StitchPalette {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(HOVER_INTENT).await;
                 let _ = this.update(cx, |this, cx| {
-                    if this.pending.as_deref() == Some(id.as_str()) && this.state.layout == "rail" {
+                    if this.pending.as_deref() == Some(id.as_str())
+                        && this.state.layout == "rail"
+                        && this.state.search.trim().is_empty()
+                        && !this.state.dragging
+                        && this.state.trash == Trash::Off
+                    {
                         this.set_category(&id, cx);
                     }
                 });
@@ -734,7 +1174,7 @@ impl StitchPalette {
     }
 
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
-        if self.entry_menu.is_some() {
+        if self.entry_menu.is_some() || self.state.trash != Trash::Off {
             return;
         }
         match *p {
@@ -760,6 +1200,7 @@ impl StitchPalette {
         }
         if matches!(p, Pointer::Down { .. }) {
             self.finish_entry_field(cx);
+            self.hover_rail(None, cx);
         }
         let window_at =
             |at: (f64, f64), o: Point<Pixels>| (at.0 + f64::from(o.x), at.1 + f64::from(o.y));
@@ -786,14 +1227,23 @@ impl StitchPalette {
             }
             Pointer::Move { at, inside } => {
                 if let Some(pr) = &mut self.pressed {
-                    if pr.dragging {
+                    if pr.escape.is_some() {
                         cx.emit(PaletteEvent::DragMoved(window_at(at, origin)));
                         return;
                     }
                     if let Target::Entry { spec, node, .. } = &pr.target
                         && (at.0 - pr.at.0).hypot(at.1 - pr.at.1) >= DRAG_THRESHOLD
                     {
-                        pr.dragging = true;
+                        let owner = window.window_handle().window_id();
+                        let palette = cx.weak_entity();
+                        pr.escape = Some(cx.intercept_keystrokes(move |event, window, cx| {
+                            if event.keystroke.key == "escape"
+                                && window.window_handle().window_id() == owner
+                            {
+                                let _ = palette.update(cx, |p, cx| p.cancel_drag(cx));
+                                cx.stop_propagation();
+                            }
+                        }));
                         let ev = PaletteEvent::DragStarted {
                             spec: spec.clone(),
                             node: node.clone(),
@@ -801,6 +1251,8 @@ impl StitchPalette {
                             offset: (pr.at.0 - pr.corner.0, pr.at.1 - pr.corner.1),
                         };
                         self.state.dragging = true;
+                        self.state.hover = None;
+                        self.hover_rail(None, cx);
                         cx.emit(ev);
                         cx.emit(PaletteEvent::DragMoved(window_at(at, origin)));
                         cx.notify();
@@ -809,17 +1261,20 @@ impl StitchPalette {
                 }
                 let hover = inside.then_some(at);
                 if hover != self.state.hover {
+                    // Use the geometry actually painted for this pointer frame.
+                    let Some(catalog) = &self.catalog else { return };
+                    let target = |at| catalog.hit(&self.state, at);
+                    let old = self.state.hover.and_then(target);
+                    let new = hover.and_then(target);
                     self.state.hover = hover;
-                    let panel = self.panel();
-                    let rail =
-                        hover
-                            .and_then(|(x, y)| panel.hit(x, y))
-                            .and_then(|h| match &h.target {
-                                Target::Rail(id) => Some(id.clone()),
-                                _ => None,
-                            });
-                    self.hover_rail(rail, cx);
-                    cx.notify();
+                    if old != new {
+                        let rail = new.and_then(|i| match &catalog.panel.hits[i].target {
+                            Target::Rail(id) => Some(id.clone()),
+                            _ => None,
+                        });
+                        self.hover_rail(rail, cx);
+                        cx.notify();
+                    }
                 }
             }
             Pointer::Down {
@@ -828,11 +1283,14 @@ impl StitchPalette {
                 count,
                 button: MouseButton::Left,
             } => {
-                let panel = self.panel();
-                let Some(hit) = panel.hit(at.0, at.1) else {
+                self.scroll.stop();
+                let catalog = self.catalog();
+                let Some(i) = catalog.hit(&self.state, at) else {
                     return;
                 };
-                if self.press_entry_control(hit, at, count, window, cx) {
+                let mut hit = catalog.panel.hits[i].clone();
+                hit.y -= catalog.offset(i, &self.state);
+                if self.press_entry_control(&hit, at, count, window, cx) {
                     return;
                 }
                 if count == 2
@@ -843,9 +1301,9 @@ impl StitchPalette {
                 }
                 self.pressed = Some(Pressed {
                     at,
-                    target: hit.target.clone(),
+                    target: hit.target,
                     corner: (hit.x, hit.y),
-                    dragging: false,
+                    escape: None,
                 });
             }
             Pointer::Up {
@@ -856,18 +1314,20 @@ impl StitchPalette {
                 let Some(pr) = self.pressed.take() else {
                     return;
                 };
-                if pr.dragging {
+                if pr.escape.is_some() {
                     self.state.dragging = false;
                     cx.emit(PaletteEvent::DragEnded(window_at(at, origin)));
                     cx.notify();
                     return;
                 }
-                let panel = self.panel();
-                let same = inside
-                    && panel
-                        .hit(at.0, at.1)
-                        .is_some_and(|h| same_target(&h.target, &pr.target));
-                if same {
+                if !inside || matches!(pr.target, Target::Entry { .. }) {
+                    return;
+                }
+                let catalog = self.catalog();
+                if catalog
+                    .hit(&self.state, at)
+                    .is_some_and(|i| same_target(&catalog.panel.hits[i].target, &pr.target))
+                {
                     self.tapped(pr.target, window, cx);
                 }
             }
@@ -876,21 +1336,33 @@ impl StitchPalette {
     }
 
     fn clear_pointer(&mut self, p: &Pointer, _: &mut Window, cx: &mut Context<Self>) {
-        if let Pointer::Up {
-            inside: true,
-            button: MouseButton::Left,
-            ..
-        } = p
-            && !self.state.search.trim().is_empty()
-        {
-            self.set_search("", cx);
+        match *p {
+            Pointer::Down {
+                inside,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.clear_pressed = inside && !self.state.search.trim().is_empty();
+            }
+            Pointer::Up {
+                inside,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if std::mem::take(&mut self.clear_pressed) && inside {
+                    self.set_search("", cx);
+                }
+            }
+            _ => {}
         }
     }
 
     /// Cancels a drag in progress (Escape, a lost grab).
     pub fn cancel_drag(&mut self, cx: &mut Context<Self>) {
         self.key_press = None;
-        if self.pressed.take().is_some_and(|p| p.dragging) {
+        self.right_press = None;
+        self.clear_pressed = false;
+        if self.pressed.take().is_some_and(|p| p.escape.is_some()) {
             self.state.dragging = false;
             cx.emit(PaletteEvent::DragCanceled);
             cx.notify();
@@ -898,6 +1370,9 @@ impl StitchPalette {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        if self.state.dragging || self.state.trash != Trash::Off {
+            return;
+        }
         self.finish_entry_field(cx);
         let (angle, pixel, touchpad) = match ev.delta {
             ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
@@ -908,23 +1383,32 @@ impl StitchPalette {
             f64::from(ev.position.x - o.x),
             f64::from(ev.position.y - o.y),
         );
-        let panel = self.panel();
+        let catalog = self.catalog();
+        let panel = &catalog.panel;
         let step = self.scroll.wheel_step(angle, pixel, touchpad, 6.0);
         if x < panel.rail_width && matches!(self.state.layout.as_str(), "rail" | "flyout") {
             let most = (panel.rail_height - self.state.height).max(0.0);
-            self.state.rail_scroll = (self.state.rail_scroll - step).clamp(0.0, most);
-        } else if panel
-            .hits
-            .iter()
-            .any(|h| matches!(h.target, Target::List) && h.contains(x, y))
+            let next = (self.state.rail_scroll - step).clamp(0.0, most);
+            if next == self.state.rail_scroll {
+                return;
+            }
+            self.hover_rail(None, cx);
+            self.state.rail_scroll = next;
+        } else if catalog
+            .list_hit
+            .is_some_and(|i| panel.hits[i].contains(x, y))
         {
             self.view.content_height = panel.list_height;
             self.view.height = panel.list_viewport;
             self.view.content_y = self.state.scroll;
             self.scroll.scroll_by(&mut self.view, 0.0, step, !touchpad);
+            if !self.scroll.running() && self.state.scroll == self.view.content_y {
+                return;
+            }
             self.state.scroll = self.view.content_y;
+        } else {
+            return;
         }
-        self.last_frame = None;
         cx.notify();
     }
 
@@ -972,7 +1456,8 @@ fn same_target(a: &Target, b: &Target) -> bool {
 impl StitchPalette {
     /// Nodes for what the panel paints: categories, buttons and entries.
     /// A reader's click on an entry adds it, as a double click does.
-    fn spots(&self, panel: &Panel, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+    fn spots(&self, catalog: &Rc<Catalog>, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let panel = &catalog.panel;
         let entries = panel
             .hits
             .iter()
@@ -987,11 +1472,11 @@ impl StitchPalette {
             n.level = Some(h.level);
             n.apply(crate::access::spot(
                 ("palette-heading", i),
-                (h.x, h.y, h.w, h.h),
+                (h.x, h.y - self.state.scroll, h.w, h.h),
             ))
         };
         for (i, hit) in panel.hits.iter().enumerate() {
-            let rect = (hit.x, hit.y, hit.w, hit.h);
+            let rect = (hit.x, hit.y - catalog.offset(i, &self.state), hit.w, hit.h);
             let in_list = matches!(
                 hit.target,
                 Target::Entry { .. }
@@ -1003,23 +1488,23 @@ impl StitchPalette {
             while in_list && let Some((j, h)) = headings.next_if(|(_, h)| h.y <= hit.y + 0.5) {
                 out.push(heading(j, h));
             }
-            let (text, _, ticked) = crate::access::painted_in(&panel.items, rect);
+            let text = || crate::access::painted_in(&panel.items, (hit.x, hit.y, hit.w, hit.h)).0;
             let current = |id: &str| self.state.category == id;
             let mut node = match &hit.target {
                 Target::Rail(id) | Target::Chip(id) | Target::Tile(id) => {
-                    let mut n = AccessNode::new(Role::Tab, text);
+                    let mut n = AccessNode::new(Role::Tab, text());
                     n.selected = Some(current(id));
                     n
                 }
                 Target::Header(id) => {
-                    let mut n = AccessNode::new(Role::Button, text);
+                    let mut n = AccessNode::new(Role::Button, text());
                     n.expanded = Some(current(id));
                     n
                 }
                 Target::Back => AccessNode::new(Role::Button, "Back"),
                 Target::ClearSearch => AccessNode::new(Role::Button, "Clear search"),
                 Target::Action(_) | Target::MakeBlock | Target::Browse => {
-                    AccessNode::new(Role::Button, text)
+                    AccessNode::new(Role::Button, text())
                 }
                 Target::Entry { node, .. } => {
                     entry += 1;
@@ -1028,10 +1513,13 @@ impl StitchPalette {
                     n
                 }
                 Target::Collection {
-                    name, check: true, ..
+                    name,
+                    check: true,
+                    checked,
+                    ..
                 } => {
                     let mut n = AccessNode::new(Role::CheckBox, name.clone());
-                    n.toggled = Some(ticked);
+                    n.toggled = Some(*checked);
                     n
                 }
                 Target::Collection { name, .. } => AccessNode::new(Role::Label, name.clone()),
@@ -1041,12 +1529,12 @@ impl StitchPalette {
                 continue;
             }
             node.description = None;
-            let target = hit.target.clone();
+            let catalog = catalog.clone();
             let this = cx.entity().downgrade();
             let el = node
                 .apply(crate::access::spot(("palette", i), rect))
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    let _ = this.update(cx, |p, cx| match &target {
+                    let _ = this.update(cx, |p, cx| match &catalog.panel.hits[i].target {
                         Target::Entry { spec, .. } => {
                             cx.emit(PaletteEvent::Activated(spec.clone()))
                         }
@@ -1065,8 +1553,27 @@ impl Render for StitchPalette {
         if self.tick() {
             window.request_animation_frame();
         }
-        let mut panel = self.panel();
-        let spots = self.spots(&panel, cx);
+        let catalog = self.catalog();
+        let panel = &catalog.panel;
+        if catalog.list_hit.is_some() {
+            let max = (panel.list_height - panel.list_viewport).max(0.0);
+            if self.state.scroll > max || self.scroll.running() && self.scroll.target_y > max {
+                self.scroll.stop();
+                self.state.scroll = self.state.scroll.min(max);
+                self.view.content_y = self.state.scroll;
+            }
+        }
+        if catalog.rail.is_some() {
+            self.state.rail_scroll = self
+                .state
+                .rail_scroll
+                .min((panel.rail_height - self.state.height).max(0.0));
+        }
+        let spots = if window.is_a11y_active() {
+            self.spots(&catalog, cx)
+        } else {
+            Vec::new()
+        };
         let search_rect = panel.search_rect;
         let searching = !panel.search_items.is_empty();
         // Under the trash target the panel paints the field itself.
@@ -1077,21 +1584,15 @@ impl Render for StitchPalette {
             .end
             .checked_sub(1)
             .and_then(|i| panel.items.get(i).cloned());
-        let items: Vec<_> = panel
-            .items
-            .drain(..)
-            .enumerate()
-            .filter(|(i, _)| !(searching && overlay && panel.search_items.contains(i)))
-            .map(|(_, it)| it)
-            .collect();
-        let dashed = panel.dashed.clone();
+        let mut items = catalog.items(&self.state, &self.kit.painter());
+        let dashed = self.trash_overlay(&mut items);
         let hover_target = self
             .state
             .hover
-            .and_then(|(x, y)| panel.hit(x, y))
-            .map(|h| h.target.clone());
-        let cursor = match (&self.pressed, &hover_target) {
-            (Some(p), _) if p.dragging => CursorStyle::ClosedHand,
+            .and_then(|at| catalog.hit(&self.state, at))
+            .map(|i| &panel.hits[i].target);
+        let cursor = match (&self.pressed, hover_target) {
+            (Some(p), _) if p.escape.is_some() => CursorStyle::ClosedHand,
             (_, Some(Target::Entry { .. })) => CursorStyle::OpenHand,
             (
                 _,
