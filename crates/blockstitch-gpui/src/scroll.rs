@@ -1,5 +1,6 @@
 //! Convert GPUI input once before choosing a scroll or zoom animation.
 
+use blockstitch_view::scroll::{SmoothScroll, View, Zoom};
 use gpui::{Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource, px};
 
 /// Qt's Flickable step per line. A standard Linux wheel notch reports three lines.
@@ -29,11 +30,27 @@ pub(crate) fn glide(event: &ScrollEvent, compositor: &str) -> bool {
     compositor != "X11" || (d.x % 3.0 == 0. && d.y % 3.0 == 0.)
 }
 
+/// Accumulate repeated wheel notches, but reverse from the displayed position.
+/// Use the target rather than velocity so this also works before the first frame.
+pub(crate) fn pan(scroll: &mut SmoothScroll, view: &mut View, x: f64, y: f64, animate: bool) {
+    if !animate {
+        scroll.stop();
+    } else {
+        if x * (scroll.target_x - view.content_x) > 0. {
+            scroll.gx = None;
+        }
+        if y * (scroll.target_y - view.content_y) > 0. {
+            scroll.gy = None;
+        }
+    }
+    scroll.scroll_by(view, x, y, animate);
+}
+
 /// Pan or zoom with GPUI units. The read-only fixture and editor must agree.
 pub fn scroll_canvas(
-    scroll: &mut blockstitch_view::scroll::SmoothScroll,
-    zoom: &mut blockstitch_view::scroll::Zoom,
-    view: &mut blockstitch_view::scroll::View,
+    scroll: &mut SmoothScroll,
+    zoom: &mut Zoom,
+    view: &mut View,
     event: &ScrollEvent,
     at: (f64, f64),
     compositor: &str,
@@ -58,6 +75,9 @@ pub fn scroll_canvas(
         } else {
             f64::from(LINE_HEIGHT) * 3.
         };
+        if !animate || y * (zoom.target() - zoom.zoom) < 0. {
+            zoom.glide = None;
+        }
         let target = zoom.target() * 1.12f64.powf(y / step);
         zoom.zoom_at(view, scroll, at, target, animate, None);
     } else {
@@ -65,10 +85,7 @@ pub fn scroll_canvas(
             (x, y) = (y, 0.);
         }
         zoom.glide = None;
-        if event.delta.precise() {
-            scroll.stop();
-        }
-        scroll.scroll_by(view, x, y, animate);
+        pan(scroll, view, x, y, animate);
     }
     true
 }

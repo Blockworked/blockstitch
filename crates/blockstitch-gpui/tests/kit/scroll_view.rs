@@ -378,3 +378,49 @@ fn nested_scroll_view_consumes_a_precise_diagonal_once(cx: &mut TestAppContext) 
         assert_eq!(host.child.read(app).offsets(), (4.25, 6.5));
     });
 }
+
+#[test]
+fn a_reverse_notch_cancels_queued_motion_even_at_the_edge() {
+    use blockstitch_gpui::scroll::scroll_canvas;
+    use blockstitch_view::scroll::{SmoothScroll, View, Zoom};
+
+    let mut scroll = SmoothScroll::default();
+    let mut view = View {
+        content_width: 2000.,
+        content_height: 2000.,
+        width: 800.,
+        height: 600.,
+        ..View::default()
+    };
+    let mut zoom = Zoom::default();
+    let mut wheel = |scroll: &mut SmoothScroll, view: &mut View, lines| {
+        let event = ScrollEvent {
+            delta: ScrollDelta::Lines(point(0., lines)),
+            ..Default::default()
+        };
+        scroll_canvas(scroll, &mut zoom, view, &event, (0., 0.), "X11");
+    };
+    for _ in 0..3 {
+        wheel(&mut scroll, &mut view, -3.);
+    }
+    assert_eq!(scroll.target_y, 216.);
+    wheel(&mut scroll, &mut view, 3.);
+    assert!(!scroll.running());
+    scroll.tick(&mut view, 0.3);
+    assert_eq!(view.content_y, 0.);
+
+    view.content_y = 500.;
+    for _ in 0..3 {
+        wheel(&mut scroll, &mut view, -3.);
+    }
+    scroll.tick(&mut view, 0.02);
+    let start = view.content_y;
+    wheel(&mut scroll, &mut view, 3.);
+    assert_eq!(scroll.target_y, start - 72.);
+    scroll.tick(&mut view, 0.02);
+    assert!(view.content_y < start);
+    let current = view.content_y;
+    wheel(&mut scroll, &mut view, 0.125);
+    assert_eq!(view.content_y, current - 3.);
+    assert!(!scroll.running());
+}

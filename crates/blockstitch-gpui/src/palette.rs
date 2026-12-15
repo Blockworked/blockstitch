@@ -35,7 +35,7 @@ use crate::access::AccessNode;
 use crate::component::Button;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
-use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
+use crate::scroll::{LINE_HEIGHT, glide, pan, scroll_pixels};
 
 /// Pixels the pointer moves before a press becomes a drag (`BlockDragArea`).
 const DRAG_THRESHOLD: f64 = 5.0;
@@ -1816,11 +1816,9 @@ impl StitchPalette {
             self.view.height = catalog.list_viewport(&self.state);
             self.view.content_y = self.state.scroll;
             let animate = glide(ev, cx.compositor_name());
-            if ev.delta.precise() {
-                self.scroll.stop();
-            }
-            self.scroll.scroll_by(&mut self.view, 0.0, step, animate);
-            if !self.scroll.running() && self.state.scroll == self.view.content_y {
+            let was_running = self.scroll.running();
+            pan(&mut self.scroll, &mut self.view, 0.0, step, animate);
+            if !was_running && !self.scroll.running() && self.state.scroll == self.view.content_y {
                 return;
             }
             self.state.scroll = self.view.content_y;

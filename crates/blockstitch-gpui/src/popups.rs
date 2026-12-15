@@ -18,7 +18,7 @@ use gpui::{
 use crate::access::{AccessNode, spot};
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::paint_list;
-use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
+use crate::scroll::{LINE_HEIGHT, glide, pan, scroll_pixels};
 
 /// What the pointer did, in a surface's own coordinates.
 #[derive(Debug, Clone, Copy)]
@@ -864,10 +864,7 @@ impl StitchScroll {
             || (dy != 0.0 && self.view.content_height > self.view.height)
         {
             let animate = glide(ev, cx.compositor_name());
-            if ev.delta.precise() {
-                self.scroll.stop();
-            }
-            self.scroll.scroll_by(&mut self.view, dx, dy, animate);
+            pan(&mut self.scroll, &mut self.view, dx, dy, animate);
             self.active = Some(Instant::now());
             cx.stop_propagation();
             cx.notify();
