@@ -467,8 +467,7 @@ fn paint_image(
         .unwrap_or((w, h));
     let dot = scene::svg_fill(&svg).unwrap_or_else(|| "#ffffff".into());
     let key: SharedString = format!("tile:{}", svg.len()).into();
-    let viewport = window.viewport_size();
-    let (vw, vh) = (f64::from(viewport.width), f64::from(viewport.height));
+    let viewport = window.content_mask().bounds;
     let (cols, rows) = if fill_mode == 3 {
         (
             (w * scale / tile.0).ceil() as i64,
@@ -477,11 +476,15 @@ fn paint_image(
     } else {
         (1, 1)
     };
-    // Only the tiles that can be seen.
-    let c0 = ((-ox - x) / tile.0).floor().max(0.0) as i64;
-    let r0 = ((-oy - y) / tile.1).floor().max(0.0) as i64;
-    let c1 = (((vw - ox - x) / tile.0).ceil() as i64).min(cols);
-    let r1 = (((vh - oy - y) / tile.1).ceil() as i64).min(rows);
+    // Skip tiles hidden by the surrounding editor, even inside the window.
+    let c0 = ((f64::from(viewport.left()) - ox - x) / tile.0)
+        .floor()
+        .max(0.0) as i64;
+    let r0 = ((f64::from(viewport.top()) - oy - y) / tile.1)
+        .floor()
+        .max(0.0) as i64;
+    let c1 = (((f64::from(viewport.right()) - ox - x) / tile.0).ceil() as i64).min(cols);
+    let r1 = (((f64::from(viewport.bottom()) - oy - y) / tile.1).ceil() as i64).min(rows);
     for r in r0..r1 {
         for c in c0..c1 {
             let bounds = Bounds::new(

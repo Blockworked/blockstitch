@@ -3409,8 +3409,11 @@ impl Render for StitchCanvas {
             .bg(crate::color(background, 1.0))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
             .child(
+                // The world extends past the viewport. Clip its grid and blocks
+                // here, leaving the editor's drag overlay and menus independent.
                 div()
                     .size_full()
+                    .overflow_hidden()
                     .child(surface(
                         self.items(),
                         cx.entity(),
