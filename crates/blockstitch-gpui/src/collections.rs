@@ -5,19 +5,19 @@
 use std::rc::Rc;
 
 use blockstitch_view::collections::{
-    Card, CardDrag, CollectionEdit, DictData, Entry, ListData, Look, Part, WHEEL_NOTCH,
-    item_from_text,
+    Card, CardDrag, CollectionEdit, DictData, Entry, ListData, Look, Part, item_from_text,
 };
 use blockstitch_view::controls::{Control, Field};
 use blockstitch_view::scene::transform;
 use gpui::{
-    Context, Entity, EventEmitter, Focusable, MouseButton, Render, ScrollDelta, ScrollEvent,
-    Subscription, Window, div, prelude::*, px,
+    Context, Entity, EventEmitter, Focusable, MouseButton, Render, ScrollEvent, Subscription,
+    Window, div, prelude::*, px,
 };
 use serde_json::Value;
 
 use crate::controls::{ControlEvent, EditAction, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
+use crate::scroll::{LINE_HEIGHT, scroll_pixels};
 
 /// What a card edits.
 #[derive(Debug, Clone, PartialEq)]
@@ -416,10 +416,10 @@ impl CollectionCard {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
-        let dy = match ev.delta {
-            ScrollDelta::Lines(l) => -f64::from(l.y) * WHEEL_NOTCH,
-            ScrollDelta::Pixels(p) => -f64::from(p.y),
-        };
+        let dy = -f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+        if dy == 0. {
+            return;
+        }
         let old = self.scroll;
         self.scroll += dy;
         self.lay_out();

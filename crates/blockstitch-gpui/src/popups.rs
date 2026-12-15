@@ -11,13 +11,14 @@ use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
     AccessibleAction, AnyView, App, Context, CursorStyle, DispatchPhase, Entity, EventEmitter,
     FocusHandle, Focusable, HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Role, ScrollDelta, ScrollEvent,
-    Subscription, Window, anchored, canvas, deferred, div, point, prelude::*, px,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Role, ScrollEvent, Subscription, Window,
+    anchored, canvas, deferred, div, point, prelude::*, px,
 };
 
 use crate::access::{AccessNode, spot};
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::paint_list;
+use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
 
 /// What the pointer did, in a surface's own coordinates.
 #[derive(Debug, Clone, Copy)]
@@ -857,26 +858,17 @@ impl StitchScroll {
     }
 
     fn wheel(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
-        let (angle, pixel, touchpad) = match ev.delta {
-            ScrollDelta::Lines(d) => (
-                (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
-                (0.0, 0.0),
-                false,
-            ),
-            ScrollDelta::Pixels(d) => (
-                (f64::from(d.x) * 12.0, f64::from(d.y) * 12.0),
-                (f64::from(d.x), f64::from(d.y)),
-                true,
-            ),
-        };
-        let dx = self.scroll.wheel_step(angle.0, pixel.0, touchpad, 3.0);
-        let dy = self.scroll.wheel_step(angle.1, pixel.1, touchpad, 3.0);
+        let d = scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name());
+        let (dx, dy) = (f64::from(d.x), f64::from(d.y));
         if (dx != 0.0 && self.view.content_width > self.view.width)
             || (dy != 0.0 && self.view.content_height > self.view.height)
         {
-            self.scroll.scroll_by(&mut self.view, dx, dy, !touchpad);
+            let animate = glide(ev, cx.compositor_name());
+            if ev.delta.precise() {
+                self.scroll.stop();
+            }
+            self.scroll.scroll_by(&mut self.view, dx, dy, animate);
             self.active = Some(Instant::now());
-            self.last_frame = None;
             cx.stop_propagation();
             cx.notify();
         }

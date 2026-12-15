@@ -28,7 +28,7 @@ use blockstitch_view::paint::{grid, theme, zoom_button_at, zoom_buttons};
 use blockstitch_view::palette_drag::{Entry, PaletteDrag, PaletteEdit};
 use blockstitch_view::rows::Registry;
 use blockstitch_view::scene::{Item, transform};
-use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
+use blockstitch_view::scroll::{SmoothScroll, View, Zoom};
 use blockstitch_view::snap::{Step, StrandRef};
 /// A canvas piece that shows a hover tooltip.
 pub use blockstitch_view::tips::TipTarget as CanvasTip;
@@ -36,8 +36,8 @@ use blockstitch_view::value_drag::{self, Expand, LeafAt, SlotRect, ValueDrag, Va
 use gpui::{
     App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    Pixels, Point, Render, ScrollDelta, ScrollEvent, Subscription, Task, UTF16Selection, Window,
-    canvas, div, point, prelude::*, px, size,
+    Pixels, Point, Render, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas, div,
+    point, prelude::*, px, size,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -372,6 +372,7 @@ pub struct StitchCanvas {
     view: View,
     scroll: SmoothScroll,
     zoom: Zoom,
+    pinch_scale: f64,
     last_frame: Option<Instant>,
     hovered: Option<blockstitch_view::drag::Hover>,
     held: Option<Held>,
@@ -524,6 +525,7 @@ impl StitchCanvas {
             },
             scroll: SmoothScroll::default(),
             zoom: Zoom::default(),
+            pinch_scale: 1.,
             last_frame: None,
             hovered: None,
             held: None,
@@ -3187,28 +3189,50 @@ impl StitchCanvas {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
+        let at = self.to_view(ev.position);
+        if !crate::scroll::scroll_canvas(
+            &mut self.scroll,
+            &mut self.zoom,
+            &mut self.view,
+            ev,
+            at,
+            cx.compositor_name(),
+        ) {
+            return;
+        }
+        cx.stop_propagation();
         self.hover_tip(None, cx);
-        let (angle, pixel, touchpad) = match ev.delta {
-            ScrollDelta::Lines(d) => (
-                (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
-                (0.0, 0.0),
-                false,
-            ),
-            ScrollDelta::Pixels(d) => {
-                let (x, y) = (f64::from(d.x), f64::from(d.y));
-                ((x * 12.0, y * 12.0), (x, y), true)
-            }
-        };
-        let wheel = Wheel {
-            angle,
-            pixel,
-            touchpad,
-            ctrl: ev.modifiers.control,
-            at: self.to_view(ev.position),
-        };
-        canvas_wheel(&mut self.scroll, &mut self.zoom, &mut self.view, &wheel);
         self.retarget_drag(cx);
-        self.last_frame = None;
+        cx.notify();
+    }
+
+    fn on_pinch(&mut self, ev: &gpui::PinchEvent, cx: &mut Context<Self>) {
+        use gpui::TouchPhase;
+        if ev.phase != TouchPhase::Moved {
+            self.pinch_scale = 1.;
+        }
+        if ev.phase == TouchPhase::Cancelled || ev.delta == 0. || !ev.delta.is_finite() {
+            return;
+        }
+        let delta = f64::from(ev.delta);
+        let factor = if cx.compositor_name() == "Wayland" {
+            // Wayland sends differences of absolute scales. Applying 1+d on
+            // every frame would compound the gesture and drift on reversal.
+            let previous = self.pinch_scale;
+            self.pinch_scale = (previous + delta).max(0.001);
+            self.pinch_scale / previous
+        } else {
+            1. + delta
+        };
+        let at = self.to_view(ev.position);
+        let target = self.zoom.zoom * factor;
+        self.zoom.glide = None;
+        self.scroll.stop();
+        self.zoom
+            .zoom_at(&mut self.view, &mut self.scroll, at, target, false, None);
+        self.hover_tip(None, cx);
+        self.retarget_drag(cx);
+        cx.stop_propagation();
         cx.notify();
     }
 
@@ -3509,6 +3533,7 @@ impl Render for StitchCanvas {
             .bg(crate::color(background, 1.0))
             .on_mouse_exit(cx.listener(|this, _, _, cx| this.hover_tip(None, cx)))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
+            .on_pinch(cx.listener(|this, ev, _, cx| this.on_pinch(ev, cx)))
             .child(
                 // The world extends past the viewport. Clip its grid and blocks
                 // here, leaving the editor's drag overlay and menus independent.

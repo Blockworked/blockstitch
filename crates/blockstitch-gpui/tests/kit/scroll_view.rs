@@ -42,7 +42,7 @@ fn scroll_view_keeps_both_qt_wheel_axes(cx: &mut TestAppContext) {
     for ((dx, dy), expected) in trace.wheel.into_iter().zip(trace.states) {
         cx.simulate_event(ScrollEvent {
             position: at,
-            delta: ScrollDelta::Lines(point(dx / 120.0, dy / 120.0)),
+            delta: ScrollDelta::Lines(point(dx / 40.0, dy / 40.0)),
             modifiers: Modifiers::none(),
             touch_phase: TouchPhase::Moved,
             source: ScrollSource::Pointer,
@@ -166,7 +166,7 @@ fn page_replays_qt_scrolling_wrapping_and_focus_reveal(cx: &mut TestAppContext) 
     cx.simulate_mouse_move(at, None, Modifiers::none());
     cx.simulate_event(ScrollEvent {
         position: at,
-        delta: ScrollDelta::Lines(point(0.0, -1.0)),
+        delta: ScrollDelta::Lines(point(0.0, -3.0)),
         modifiers: Modifiers::none(),
         touch_phase: TouchPhase::Moved,
         source: ScrollSource::Pointer,
@@ -225,4 +225,156 @@ fn gpui_wheel_lines_and_native_pointer_pixels_are_converted_once() {
     }
     ev.source = ScrollSource::Touch;
     assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, "Wayland"), native);
+}
+
+#[test]
+fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
+    use blockstitch_gpui::scroll::scroll_canvas;
+    use blockstitch_view::scroll::{SmoothScroll, View, Zoom};
+
+    let mut scroll = SmoothScroll::default();
+    let mut zoom = Zoom::default();
+    let mut view = View {
+        content_x: 300.,
+        content_y: 400.,
+        content_width: 2000.,
+        content_height: 2000.,
+        width: 800.,
+        height: 600.,
+        ..View::default()
+    };
+    let at = (130., 75.);
+    let mut event = ScrollEvent {
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..Default::default()
+    };
+    for _ in 0..2 {
+        assert!(scroll_canvas(
+            &mut scroll,
+            &mut zoom,
+            &mut view,
+            &event,
+            at,
+            "Wayland"
+        ));
+        scroll.tick(&mut view, 0.01);
+        assert!(scroll.gliding());
+    }
+    assert_eq!(scroll.target_y, 544.);
+    scroll.tick(&mut view, 0.3);
+    assert_eq!(view.content_y, 544.);
+    event.delta = ScrollDelta::Pixels(point(px(0.75), px(1.5)));
+    for _ in 0..32 {
+        assert!(scroll_canvas(
+            &mut scroll,
+            &mut zoom,
+            &mut view,
+            &event,
+            at,
+            "Wayland"
+        ));
+    }
+    assert_eq!((view.content_x, view.content_y), (292., 528.));
+    event.delta = ScrollDelta::Lines(point(-0.25, 0.125));
+    assert!(scroll_canvas(
+        &mut scroll,
+        &mut zoom,
+        &mut view,
+        &event,
+        at,
+        "X11"
+    ));
+    assert_eq!((view.content_x, view.content_y), (298., 525.));
+    assert!(!scroll.running());
+    event.modifiers.shift = true;
+    event.delta = ScrollDelta::Lines(point(-3., 0.));
+    assert!(scroll_canvas(
+        &mut scroll,
+        &mut zoom,
+        &mut view,
+        &event,
+        at,
+        "X11"
+    ));
+    scroll.tick(&mut view, 0.3);
+    assert_eq!((view.content_x, view.content_y), (370., 525.));
+
+    event.modifiers = Modifiers {
+        control: true,
+        ..Modifiers::none()
+    };
+    event.delta = ScrollDelta::Pixels(point(px(0.), px(60.)));
+    assert!(scroll_canvas(
+        &mut scroll,
+        &mut zoom,
+        &mut view,
+        &event,
+        at,
+        "Wayland"
+    ));
+    assert!((zoom.zoom - 1.12).abs() < 1e-6);
+    assert!(((view.content_x + at.0) / zoom.zoom - 500.).abs() < 1e-6);
+    assert!(((view.content_y + at.1) / zoom.zoom - 600.).abs() < 1e-6);
+    event.delta = ScrollDelta::Lines(point(0., -3.));
+    scroll_canvas(&mut scroll, &mut zoom, &mut view, &event, at, "X11");
+    event.modifiers = Modifiers::none();
+    event.delta = ScrollDelta::Pixels(point(px(0.), px(0.)));
+    assert!(!scroll_canvas(
+        &mut scroll,
+        &mut zoom,
+        &mut view,
+        &event,
+        at,
+        "X11"
+    ));
+    zoom.tick(&mut view, 1000.);
+    assert!(
+        (zoom.zoom - 1.).abs() < 1e-6,
+        "an empty phase must not cancel zoom"
+    );
+}
+
+#[gpui::test]
+fn nested_scroll_view_consumes_a_precise_diagonal_once(cx: &mut TestAppContext) {
+    use gpui::prelude::*;
+    struct Host {
+        child: gpui::Entity<StitchScroll>,
+        bubbled: bool,
+    }
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .on_scroll(cx.listener(|this, _, _, _| this.bubbled = true))
+                .child(self.child.clone())
+        }
+    }
+    let (host, cx) = cx.add_window_view(|_, cx| {
+        let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+        let content = cx.new(|_| Content);
+        let child = cx.new(|cx| {
+            let mut view = StitchScroll::new(kit, content.into(), (200., 150.), 600.);
+            view.set_content_width(900., cx);
+            view
+        });
+        Host {
+            child,
+            bubbled: false,
+        }
+    });
+    cx.simulate_resize(size(px(400.), px(300.)));
+    cx.run_until_parked();
+    let position = point(px(60.), px(60.));
+    cx.simulate_mouse_move(position, None, Modifiers::none());
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(-4.25), px(-6.5))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let host = host.read(app);
+        assert!(!host.bubbled);
+        assert_eq!(host.child.read(app).offsets(), (4.25, 6.5));
+    });
 }

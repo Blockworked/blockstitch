@@ -20,9 +20,7 @@ use serde_json::json;
 
 use crate::controls::{Bare, ControlEvent, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
-
-/// A Flickable's wheel step, a notch.
-const WHEEL: f64 = 72.0;
+use crate::scroll::{LINE_HEIGHT, scroll_pixels};
 
 /// What the editor tells its host: what the model sent.
 #[derive(Debug, Clone)]
@@ -453,13 +451,14 @@ impl StitchDefinition {
         if !self.stack.is_empty() {
             return;
         }
-        let delta = ev.delta.pixel_delta(px(WHEEL as f32));
+        let delta = scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name());
         let (dx, dy) = (f64::from(delta.x), f64::from(delta.y));
         let local = ev.position - self.origin.get();
         let (x, y) = (f64::from(local.x), f64::from(local.y));
         let panel = self.panel();
         let p = panel.preview;
         if x >= p.0 && y >= p.1 && x < p.0 + p.2 && y < p.1 + p.3 {
+            cx.stop_propagation();
             let (sx, sy) = panel.scroll;
             let (cw, ch) = panel.content;
             self.look.scroll = Some((
@@ -734,7 +733,8 @@ impl Render for StitchDefinition {
                     l = l.child(place(x, y, w, h).on_scroll(cx.listener(
                         move |this, ev: &ScrollEvent, _, cx| {
                             cx.stop_propagation();
-                            let dy = f64::from(ev.delta.pixel_delta(px(WHEEL as f32)).y);
+                            let dy =
+                                f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
                             let look = &mut this.popup_look;
                             let scroll = (look.scroll - dy).clamp(0., max);
                             if scroll != look.scroll {

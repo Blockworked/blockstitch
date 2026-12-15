@@ -18,9 +18,9 @@ use blockstitch_view::layout::Context as Layout;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::{FontMetrics, Painter, grid, theme, zoom_buttons};
 use blockstitch_view::rows::{Operator, Registry, Row};
-use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
+use blockstitch_view::scroll::{SmoothScroll, View, Zoom};
 use gpui::{
-    App, Bounds, Context, Render, ScrollDelta, ScrollEvent, TitlebarOptions, Window, WindowBounds,
+    App, Bounds, Context, Render, ScrollEvent, TitlebarOptions, Window, WindowBounds,
     WindowOptions, canvas, div, prelude::*, px, size,
 };
 use serde::Deserialize;
@@ -233,30 +233,21 @@ impl Canvas {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, origin: (f64, f64), cx: &mut Context<Self>) {
-        let (angle, pixel, touchpad) = match ev.delta {
-            ScrollDelta::Lines(d) => (
-                (f64::from(d.x) * 120.0, f64::from(d.y) * 120.0),
-                (0.0, 0.0),
-                false,
-            ),
-            ScrollDelta::Pixels(d) => {
-                let (x, y) = (f64::from(d.x), f64::from(d.y));
-                ((x * 12.0, y * 12.0), (x, y), true)
-            }
-        };
         let at = (
             f64::from(ev.position.x) - origin.0,
             f64::from(ev.position.y) - origin.1,
         );
-        let wheel = Wheel {
-            angle,
-            pixel,
-            touchpad,
-            ctrl: ev.modifiers.control,
+        if !blockstitch_gpui::scroll::scroll_canvas(
+            &mut self.scroll,
+            &mut self.zoom,
+            &mut self.view,
+            ev,
             at,
-        };
-        canvas_wheel(&mut self.scroll, &mut self.zoom, &mut self.view, &wheel);
-        self.last_frame = None;
+            cx.compositor_name(),
+        ) {
+            return;
+        }
+        cx.stop_propagation();
         cx.notify();
     }
 

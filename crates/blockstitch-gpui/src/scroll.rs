@@ -19,3 +19,56 @@ pub fn scroll_pixels(event: &ScrollEvent, line_height: f32, compositor: &str) ->
         delta => delta.pixel_delta(px(line_height)),
     }
 }
+
+/// The X11 platform delivers touchpads as fractional wheel lines too.
+/// Leave those and pixel gestures under direct control of the device.
+pub(crate) fn glide(event: &ScrollEvent, compositor: &str) -> bool {
+    let ScrollDelta::Lines(d) = event.delta else {
+        return false;
+    };
+    compositor != "X11" || (d.x % 3.0 == 0. && d.y % 3.0 == 0.)
+}
+
+/// Pan or zoom with GPUI units. The read-only fixture and editor must agree.
+pub fn scroll_canvas(
+    scroll: &mut blockstitch_view::scroll::SmoothScroll,
+    zoom: &mut blockstitch_view::scroll::Zoom,
+    view: &mut blockstitch_view::scroll::View,
+    event: &ScrollEvent,
+    at: (f64, f64),
+    compositor: &str,
+) -> bool {
+    let delta = scroll_pixels(event, LINE_HEIGHT, compositor);
+    let (mut x, mut y) = (f64::from(delta.x), f64::from(delta.y));
+    if x == 0. && y == 0. {
+        return false;
+    }
+    let animate = glide(event, compositor);
+    if event.modifiers.control {
+        // GPUI already moves Shift+wheel to x on Linux and Windows.
+        if event.modifiers.shift && y == 0. {
+            y = x;
+        }
+        if y == 0. {
+            return false;
+        }
+        // BlockCanvas.qml zooms 12% per notch or per 20 pixels of finger travel.
+        let step = if event.delta.precise() {
+            20.
+        } else {
+            f64::from(LINE_HEIGHT) * 3.
+        };
+        let target = zoom.target() * 1.12f64.powf(y / step);
+        zoom.zoom_at(view, scroll, at, target, animate, None);
+    } else {
+        if event.modifiers.shift && x == 0. {
+            (x, y) = (y, 0.);
+        }
+        zoom.glide = None;
+        if event.delta.precise() {
+            scroll.stop();
+        }
+        scroll.scroll_by(view, x, y, animate);
+    }
+    true
+}

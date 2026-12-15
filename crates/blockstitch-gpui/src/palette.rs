@@ -25,8 +25,8 @@ use blockstitch_view::tokens::BLOCK_TEXT;
 use blockstitch_view::value_drag::{self, InstructionAt, Location, RowControl, pick_row_control};
 use gpui::{
     AccessibleAction, Bounds, Context, CursorStyle, Div, Entity, EventEmitter, Focusable,
-    MouseButton, Pixels, Point, Render, Role, ScrollDelta, ScrollEvent, Stateful, Subscription,
-    Task, Window, canvas, div, point, prelude::*, px, quad, size,
+    MouseButton, Pixels, Point, Render, Role, ScrollEvent, Stateful, Subscription, Task, Window,
+    canvas, div, point, prelude::*, px, quad, size,
 };
 use serde_json::Value;
 
@@ -35,6 +35,7 @@ use crate::access::AccessNode;
 use crate::component::Button;
 use crate::controls::{ControlEvent, Kit, StitchControl};
 use crate::popups::{MenuEvent, Pointer, StitchMenu, surface};
+use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
 
 /// Pixels the pointer moves before a press becomes a drag (`BlockDragArea`).
 const DRAG_THRESHOLD: f64 = 5.0;
@@ -1786,13 +1787,10 @@ impl StitchPalette {
         if self.state.dragging || self.state.trash != Trash::Off {
             return;
         }
-        self.hover_option(None, cx);
-        self.option_press = None;
-        self.finish_entry_field(cx);
-        let (angle, pixel, touchpad) = match ev.delta {
-            ScrollDelta::Lines(d) => (f64::from(d.y) * 120.0, 0.0, false),
-            ScrollDelta::Pixels(d) => (f64::from(d.y) * 12.0, f64::from(d.y), true),
-        };
+        let step = f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+        if step == 0. {
+            return;
+        }
         let o = self.window_origin.get();
         let (x, y) = (
             f64::from(ev.position.x - o.x),
@@ -1804,7 +1802,7 @@ impl StitchPalette {
             .cloned()
             .unwrap_or_else(|| self.catalog());
         let panel = &catalog.panel;
-        let step = self.scroll.wheel_step(angle, pixel, touchpad, 6.0);
+
         if x < panel.rail_width && matches!(self.state.layout.as_str(), "rail" | "flyout") {
             let most = (panel.rail_height - self.state.height).max(0.0);
             let next = (self.state.rail_scroll - step).clamp(0.0, most);
@@ -1817,7 +1815,11 @@ impl StitchPalette {
             self.view.content_height = panel.list_height;
             self.view.height = catalog.list_viewport(&self.state);
             self.view.content_y = self.state.scroll;
-            self.scroll.scroll_by(&mut self.view, 0.0, step, !touchpad);
+            let animate = glide(ev, cx.compositor_name());
+            if ev.delta.precise() {
+                self.scroll.stop();
+            }
+            self.scroll.scroll_by(&mut self.view, 0.0, step, animate);
             if !self.scroll.running() && self.state.scroll == self.view.content_y {
                 return;
             }
@@ -1825,6 +1827,10 @@ impl StitchPalette {
         } else {
             return;
         }
+        cx.stop_propagation();
+        self.hover_option(None, cx);
+        self.option_press = None;
+        self.finish_entry_field(cx);
         // The press no longer points at the row that received it.
         self.cancel_drag(cx);
         cx.notify();

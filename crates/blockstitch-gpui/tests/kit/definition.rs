@@ -298,10 +298,10 @@ fn nested_icon_picker_scrolls_and_selects_the_visible_tile(cx: &mut TestAppConte
     let tile = point(px(350. + 132. + 27.), px(90. + 106. + 26.));
     for (position, delta, expected) in [
         (tile, ScrollDelta::Pixels(point(px(0.), px(-52.))), 9),
-        (tile, ScrollDelta::Lines(point(0., -1.)), 9),
+        (tile, ScrollDelta::Lines(point(0., -3.)), 9),
         (
             point(tile.x, tile.y - px(55.)),
-            ScrollDelta::Lines(point(0., -1.)),
+            ScrollDelta::Lines(point(0., -3.)),
             0,
         ),
     ] {

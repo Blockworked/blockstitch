@@ -2921,7 +2921,7 @@ fn embedded_canvas_zooms_at_pointer_and_pans_under_a_drag(cx: &mut TestAppContex
     };
     let wheel = |position, control| ScrollEvent {
         position,
-        delta: ScrollDelta::Lines(point(0.0, 1.0)),
+        delta: ScrollDelta::Lines(point(0.0, 3.0)),
         modifiers: Modifiers {
             control,
             ..Modifiers::none()
@@ -2940,6 +2940,16 @@ fn embedded_canvas_zooms_at_pointer_and_pans_under_a_drag(cx: &mut TestAppContex
         (x + 10.0 * k - 50.0).abs() < 1e-6 && (y + 10.0 * k - 50.0).abs() < 1e-6,
         "{x} {y}"
     );
+    cx.simulate_event(gpui::PinchEvent {
+        position: from,
+        phase: TouchPhase::Moved,
+        delta: 0.25,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let (x, y, k) = position(cx);
+    assert!((k - 1.4).abs() < 1e-6);
+    assert!((x + 10.0 * k - 50.0).abs() < 1e-6 && (y + 10.0 * k - 50.0).abs() < 1e-6);
     let to = point(px(680.0), px(325.0));
     cx.simulate_mouse_down(from, MouseButton::Left, none);
     cx.simulate_mouse_move(to, Some(MouseButton::Left), none);

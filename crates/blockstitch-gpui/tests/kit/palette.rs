@@ -830,7 +830,7 @@ fn hover_lights_only_the_visible_entry_under_the_pointer(cx: &mut TestAppContext
     check(cx, Some((0, 1.3)));
     cx.simulate_event(ScrollEvent {
         position: at,
-        delta: ScrollDelta::Pixels(point(px(0.0), px(-5.0))),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-67.5))),
         modifiers: none,
         touch_phase: TouchPhase::Moved,
         source: ScrollSource::Pointer,
@@ -926,7 +926,7 @@ fn large_catalog_reuses_layout_through_hover_scroll_search_and_drag(cx: &mut Tes
         });
     }
     let scroll = cx.update(|_, app| view.read(app).state.scroll);
-    assert!(scroll > 3000.0);
+    assert_eq!(scroll, 32.0 * 8.0, "pixel streams must not accelerate");
     assert_eq!(calls.get(), 0, "pointer and scroll must reuse the catalog");
     let seen = Rc::new(RefCell::new(vec![]));
     let events = seen.clone();

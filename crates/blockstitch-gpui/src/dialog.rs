@@ -15,16 +15,14 @@ use blockstitch_view::rows::Registry;
 use blockstitch_view::tokens::BLOCK_TEXT;
 use gpui::{
     AccessibleAction, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-    MouseButton, Render, Role, ScrollDelta, ScrollEvent, Subscription, Window, div, prelude::*, px,
+    MouseButton, Render, Role, ScrollEvent, Subscription, Window, div, prelude::*, px,
 };
 use serde_json::Value;
 
 use crate::access::AccessNode;
 use crate::controls::{Bare, ControlEvent, EditAction, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
-
-/// A Flickable's wheel step, a notch.
-const WHEEL: f64 = 72.0;
+use crate::scroll::{LINE_HEIGHT, scroll_pixels};
 
 #[derive(Debug, Clone)]
 pub enum DialogEvent {
@@ -234,16 +232,17 @@ impl StitchDialog {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, window: &Window, cx: &mut Context<Self>) {
-        let dy = match ev.delta {
-            ScrollDelta::Lines(d) => f64::from(d.y) * WHEEL,
-            ScrollDelta::Pixels(d) => f64::from(d.y),
-        };
+        let dy = f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+        if dy == 0. {
+            return;
+        }
         let panel = self.paint(window, cx);
         let (x, y) = (f64::from(ev.position.x), f64::from(ev.position.y));
         if panel
             .scroll_view
             .is_some_and(|v| x >= v.0 && y >= v.1 && x < v.0 + v.2 && y < v.1 + v.3)
         {
+            cx.stop_propagation();
             self.scroll = (self.scroll - dy).clamp(0.0, panel.max_scroll());
             cx.notify();
         }

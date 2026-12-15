@@ -153,7 +153,7 @@ fn every_card_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                     cx.simulate_mouse_move(p, None, none);
                     cx.simulate_event(ScrollEvent {
                         position: p,
-                        delta: ScrollDelta::Lines(point(0.0, (num(&s[3]) / 120.0) as f32)),
+                        delta: ScrollDelta::Lines(point(0.0, (num(&s[3]) / 40.0) as f32)),
                         modifiers: none,
                         touch_phase: TouchPhase::Moved,
                         source: Default::default(),
