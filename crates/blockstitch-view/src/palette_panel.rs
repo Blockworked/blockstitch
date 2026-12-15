@@ -1192,7 +1192,14 @@ impl Paint<'_, '_> {
             });
             self.value_entry(x, y, &value, boolean, spec, None)
         } else {
-            let ins = custom_instruction(def);
+            let ins = self
+                .v
+                .palette
+                .config
+                .custom_prefabs
+                .get(str_of(def, "id"))
+                .cloned()
+                .unwrap_or_else(|| custom_instruction(def));
             let color = def
                 .get("color")
                 .and_then(Value::as_str)

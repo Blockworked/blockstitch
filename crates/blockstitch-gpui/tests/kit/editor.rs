@@ -521,3 +521,121 @@ fn an_entry_dragged_onto_the_canvas_drops_there(cx: &mut TestAppContext) {
     assert_eq!(activated["type"], instruction["type"]);
     assert_ne!(activated["id"], instruction["id"]);
 }
+
+#[gpui::test]
+fn palette_options_reach_across_the_divider_without_editing_the_canvas(cx: &mut TestAppContext) {
+    use std::time::Duration;
+    let definition = |id: &str| {
+        serde_json::json!({
+            "id":id, "shape":"Normal", "pieces":[
+                {"kind":"Label","id":"l","text":"An option at the far end of this long block"},
+                {"kind":"Input","id":"opt","name":"which match","value_type":"Bool",
+                 "component":true,"default_value":{"kind":"Bool","value":false}}
+            ]
+        })
+    };
+    let registry = Rc::new(Registry::default());
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+        let palette = cx.new(|cx| {
+            let mut palette = StitchPalette::new(
+                kit.clone(),
+                registry.clone(),
+                Config {
+                    block_definitions: vec![definition("first"), definition("second")],
+                    ..Default::default()
+                },
+                window,
+                cx,
+            );
+            palette.state.category = "custom".into();
+            palette.state.width = 190.;
+            palette.state.height = 520.;
+            palette
+        });
+        let canvas = cx.new(|cx| {
+            StitchCanvas::new(
+                kit.clone(),
+                registry,
+                Document::default(),
+                (710., 520.),
+                (0., 0.),
+                cx,
+            )
+        });
+        StitchEditor::new(kit, palette, canvas, cx)
+    });
+    cx.simulate_resize(size(px(900.), px(520.)));
+    cx.run_until_parked();
+    let palette = cx.update(|_, app| editor.read(app).palette.clone());
+    let entry = |cx: &mut gpui::VisualTestContext, id: &str| {
+        cx.update(|_, app| {
+            palette.read(app).panel().hits.into_iter().find(|hit| {
+            matches!(&hit.target,Target::Entry {spec,..} if spec["instruction"]["block_id"] == id)
+        }).unwrap()
+        })
+    };
+    for add in [true, false] {
+        let hit = entry(cx, "first");
+        let Target::Entry { node, .. } = &hit.target else {
+            unreachable!()
+        };
+        let mut button = None;
+        node.walk(hit.x, hit.y, &mut |n, x, y| {
+            if matches!(
+                (&n.kind, add),
+                (Kind::AddComponent(_), true) | (Kind::RemoveComponent(_), false)
+            ) {
+                button = Some(point(px((x + n.w / 2.) as f32), px((y + n.h / 2.) as f32)));
+            }
+        });
+        let button = button.unwrap();
+        assert!(button.x > px(190.));
+        let none = Modifiers::none();
+        cx.simulate_mouse_move(point(px(hit.x as f32 + 8.), button.y), None, none);
+        cx.run_until_parked();
+        for x in [px(188.), px(208.), button.x] {
+            cx.simulate_mouse_move(point(x, button.y), None, none);
+            cx.run_until_parked();
+        }
+        cx.executor().advance_clock(Duration::from_millis(410));
+        cx.run_until_parked();
+        let expected = if add {
+            "Add an option"
+        } else {
+            "Remove which match"
+        };
+        assert_eq!(
+            cx.update(|_, app| palette.read(app).shown_tooltip().map(str::to_owned))
+                .as_deref(),
+            Some(expected)
+        );
+        cx.simulate_click(button, none);
+        cx.run_until_parked();
+        if add {
+            assert!(cx.update(|_, app| palette.read(app).open_menu().is_some()));
+            cx.simulate_keystrokes("down enter");
+            cx.run_until_parked();
+        }
+        let Target::Entry { spec, .. } = entry(cx, "first").target else {
+            unreachable!()
+        };
+        assert_eq!(
+            spec["instruction"]["args"][0]["op"],
+            if add { "True" } else { "False" }
+        );
+        let Target::Entry { spec, .. } = entry(cx, "second").target else {
+            unreachable!()
+        };
+        assert_eq!(spec["instruction"]["args"][0]["op"], "False");
+        assert!(cx.update(|_, app| {
+            editor
+                .read(app)
+                .canvas
+                .read(app)
+                .document()
+                .strands
+                .is_empty()
+        }));
+    }
+}

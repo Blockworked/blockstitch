@@ -123,6 +123,8 @@ pub struct Config {
     pub block_definitions: Vec<Value>,
     /// The host's prefabs by type (`BlockRegistry.registerPrefabs`).
     pub prefabs: HashMap<String, Value>,
+    /// Custom call drafts keyed by definition id, independent of the shared call type.
+    pub custom_prefabs: HashMap<String, Value>,
     /// Edited operator prefabs, keyed by the palette entry's name.
     pub operator_prefabs: HashMap<String, Value>,
     /// The category the accordion opens on.

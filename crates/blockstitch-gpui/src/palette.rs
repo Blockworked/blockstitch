@@ -95,7 +95,6 @@ struct EntryField {
 #[derive(Clone)]
 enum DraftField {
     Instruction {
-        kind: String,
         at: InstructionAt,
         key: String,
         index: Option<blockstitch_view::rows::PieceIndex>,
@@ -134,6 +133,7 @@ fn same_catalog(a: &Config, b: &Config) -> bool {
                 && a.action_text == b.action_text
                 && a.items == b.items
         })
+        && a.custom_prefabs == b.custom_prefabs
         && a.prefabs == b.prefabs
         && a.operator_prefabs == b.operator_prefabs
 }
@@ -412,9 +412,9 @@ impl Catalog {
     }
 }
 
-/// A paint-only continuation of the highlighted entry. A short dwell keeps
-/// previews from flashing across the canvas on the way to another row.
+/// The clipped entry and its option buttons, revealed on the first hover frame.
 pub(crate) struct Preview {
+    source: std::rc::Weak<Catalog>,
     row: usize,
     buttons: Vec<Button>,
     scale: Cell<f64>,
@@ -537,7 +537,6 @@ pub struct StitchPalette {
     tip: crate::tooltip::Tip,
     tooltip_provider: Option<crate::canvas::TooltipProvider>,
     pub(crate) preview: Option<Rc<Preview>>,
-    preview_wait: Option<(usize, f64, std::rc::Weak<Catalog>, Task<()>)>,
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     pub config: Config,
@@ -546,6 +545,7 @@ pub struct StitchPalette {
     unfiltered: Option<Rc<Catalog>>,
     _activation: Subscription,
     drafts: HashMap<String, Value>,
+    custom_drafts: HashMap<String, Value>,
     operator_drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
     entry_field: Option<EntryField>,
@@ -598,7 +598,6 @@ impl StitchPalette {
             option_press: None,
             tip: Default::default(),
             tooltip_provider: None,
-            preview_wait: None,
             catalog: None,
             unfiltered: None,
             _activation: cx.observe_window_activation(window, |this, window, cx| {
@@ -608,6 +607,7 @@ impl StitchPalette {
                 }
             }),
             drafts: HashMap::new(),
+            custom_drafts: HashMap::new(),
             operator_drafts: HashMap::new(),
             entry_menu: None,
             entry_field: None,
@@ -682,7 +682,8 @@ impl StitchPalette {
     fn search_changed(&mut self, text: &str, cx: &mut Context<Self>) {
         self.finish_entry_field(cx);
         if self.state.search != text {
-            self.clear_hover(cx);
+            self.hover_option(None, cx);
+            self.hover_rail(None, cx);
             self.reset_scroll();
             self.state.search = text.into();
             cx.notify();
@@ -765,6 +766,18 @@ impl StitchPalette {
             .is_some_and(|config| same_catalog(config, &self.config))
         {
             self.invalidate_catalog();
+            if let Some(previous) = &self.snapshot {
+                self.custom_drafts.retain(|id, _| {
+                    let matches = |def: &&Value| def["id"].as_str() == Some(id.as_str());
+                    self.config
+                        .block_definitions
+                        .iter()
+                        .find(matches)
+                        .is_some_and(|current| {
+                            previous.block_definitions.iter().find(matches) == Some(current)
+                        })
+                });
+            }
             self.snapshot = Some(self.config.clone());
         }
         if let Some(catalog) = &self.catalog
@@ -806,6 +819,12 @@ impl StitchPalette {
         let mut config = Cow::Borrowed(&self.config);
         if !self.drafts.is_empty() {
             config.to_mut().prefabs.extend(self.drafts.clone());
+        }
+        if !self.custom_drafts.is_empty() {
+            config
+                .to_mut()
+                .custom_prefabs
+                .extend(self.custom_drafts.clone());
         }
         if !self.operator_drafts.is_empty() {
             config
@@ -964,10 +983,6 @@ impl StitchPalette {
         else {
             return false;
         };
-        // Custom entries have separate definitions and prefabs.
-        if spec["kind"] == "custom" {
-            return false;
-        }
         let instruction = spec.get("instruction");
         if instruction.is_none() && operator.is_none() {
             return false;
@@ -1025,9 +1040,6 @@ impl StitchPalette {
         let Some(control) = pick_row_control(&layout, &board, x, y) else {
             return false;
         };
-        let kind = instruction
-            .and_then(|value| value["type"].as_str())
-            .unwrap_or_default();
         if let RowControl::KeyCapture(location) = control.target {
             self.key_press = Some(RowPress::new(at, location));
             return true;
@@ -1049,7 +1061,6 @@ impl StitchPalette {
                 at,
                 count,
                 DraftField::Instruction {
-                    kind: kind.to_owned(),
                     at: address,
                     key,
                     index,
@@ -1064,7 +1075,7 @@ impl StitchPalette {
         if let RowControl::RemoveComponent { mut at, component } = control.target {
             component.set(&mut at.instruction, false);
             self.invalidate_catalog();
-            self.drafts.insert(kind.to_owned(), at.instruction);
+            self.save_draft(at.instruction);
             cx.notify();
             return true;
         }
@@ -1101,7 +1112,6 @@ impl StitchPalette {
         self.clear_hover(cx);
         let kit = self.kit.clone();
         let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
-        let kind = kind.to_owned();
         let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| {
             match event {
                 MenuEvent::Triggered(selected) => {
@@ -1128,7 +1138,7 @@ impl StitchPalette {
                         _ => return,
                     };
                     this.invalidate_catalog();
-                    this.drafts.insert(kind.clone(), changed.instruction);
+                    this.save_draft(changed.instruction);
                 }
                 MenuEvent::Closed => this.entry_menu = None,
             }
@@ -1194,17 +1204,25 @@ impl StitchPalette {
         cx.notify();
     }
 
+    fn save_draft(&mut self, instruction: Value) {
+        let Some(kind) = instruction["type"].as_str() else {
+            return;
+        };
+        if matches!(kind, "CallBlock" | "BranchCallBlock")
+            && let Some(id) = instruction["block_id"].as_str()
+        {
+            self.custom_drafts.insert(id.into(), instruction);
+        } else {
+            self.drafts.insert(kind.into(), instruction);
+        }
+    }
+
     fn apply_draft(&mut self, target: DraftField, text: &str) {
         self.invalidate_catalog();
         match target {
-            DraftField::Instruction {
-                kind,
-                mut at,
-                key,
-                index,
-            } => {
+            DraftField::Instruction { mut at, key, index } => {
                 at.set_text(&key, index.as_ref(), text.to_owned());
-                self.drafts.insert(kind, at.instruction);
+                self.save_draft(at.instruction);
             }
             DraftField::InstructionValue {
                 instruction,
@@ -1221,9 +1239,7 @@ impl StitchPalette {
                     text,
                 ) {
                     let instruction = strand[0]["instructions"][0].take();
-                    if let Some(kind) = instruction["type"].as_str() {
-                        self.drafts.insert(kind.into(), instruction);
-                    }
+                    self.save_draft(instruction);
                 }
             }
             DraftField::Operator {
@@ -1327,7 +1343,7 @@ impl StitchPalette {
         let Target::Entry { node, spec, .. } = &hit.target else {
             return None;
         };
-        if spec["kind"] == "custom" || spec.get("instruction").is_none() {
+        if spec.get("instruction").is_none() {
             return None;
         }
         let y = hit.y - self.state.scroll;
@@ -1381,38 +1397,19 @@ impl StitchPalette {
             .then_some(i)
     }
 
-    fn update_preview(&mut self, catalog: &Rc<Catalog>, cx: &mut Context<Self>) {
+    fn update_preview(&mut self, catalog: &Rc<Catalog>) {
         let Some(i) = self.preview_target(catalog) else {
             self.preview = None;
-            self.preview_wait = None;
             return;
         };
-        if self
-            .preview_wait
-            .as_ref()
-            .is_some_and(|(row, scroll, source, _)| {
-                *row == i && *scroll == self.state.scroll && source.ptr_eq(&Rc::downgrade(catalog))
-            })
-        {
-            return;
-        }
-        self.preview = None;
-        let task = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(HOVER_INTENT).await;
-            let _ = this.update(cx, |this, cx| {
-                this.show_preview(i);
-                cx.notify();
-            });
-        });
-        self.preview_wait = Some((i, self.state.scroll, Rc::downgrade(catalog), task));
-    }
-
-    fn show_preview(&mut self, i: usize) {
-        let Some(catalog) = &self.catalog else { return };
-        if self.preview_target(catalog) != Some(i) {
-            return;
-        }
         let hit = &catalog.panel.hits[i];
+        if self.preview.as_ref().is_some_and(|p| {
+            p.row == i
+                && p.y == hit.y - self.state.scroll
+                && p.source.ptr_eq(&Rc::downgrade(catalog))
+        }) {
+            return;
+        }
         let Target::Entry { node, .. } = &hit.target else {
             return;
         };
@@ -1444,7 +1441,6 @@ impl StitchPalette {
         }
         let mut buttons = Vec::new();
         if let Target::Entry { spec, .. } = &hit.target
-            && spec["kind"] != "custom"
             && spec.get("instruction").is_some()
         {
             node.walk(0., 0., &mut |n, x, y| {
@@ -1452,6 +1448,7 @@ impl StitchPalette {
             });
         }
         self.preview = Some(Rc::new(Preview {
+            source: Rc::downgrade(catalog),
             row: i,
             buttons,
             scale: Cell::new(1.),
@@ -1945,13 +1942,13 @@ impl Render for StitchPalette {
         }
         if self.component.is_some()
             && self
-                .preview_wait
+                .preview
                 .as_ref()
-                .is_some_and(|(_, _, source, _)| !source.ptr_eq(&Rc::downgrade(&catalog)))
+                .is_some_and(|p| !p.source.ptr_eq(&Rc::downgrade(&catalog)))
         {
             self.hover_option(None, cx);
         }
-        self.update_preview(&catalog, cx);
+        self.update_preview(&catalog);
         let spots = if window.is_a11y_active() {
             self.spots(&catalog, cx)
         } else {
@@ -2158,7 +2155,7 @@ mod tests {
     use serde_json::json;
 
     #[gpui::test]
-    fn only_a_resting_pointer_on_a_clipped_row_reveals_its_end(cx: &mut TestAppContext) {
+    fn clipped_rows_reveal_their_end_on_the_first_hover_frame(cx: &mut TestAppContext) {
         let mut registry = Registry::default();
         registry.register_rows(serde_json::from_value(json!({
             "Long": {"head":[{"kind":"label","text":"A longer block than the narrow sidebar can show"}]}
@@ -2194,9 +2191,6 @@ mod tests {
         let none = Modifiers::none();
         cx.simulate_mouse_move(at, None, none);
         cx.run_until_parked();
-        assert!(cx.update(|_, app| view.read(app).preview.is_none()));
-        cx.executor().advance_clock(HOVER_INTENT);
-        cx.run_until_parked();
         assert!(cx.update(|_, app| {
             view.read(app)
                 .preview
@@ -2212,8 +2206,6 @@ mod tests {
         });
         cx.run_until_parked();
         cx.simulate_mouse_move(at, None, none);
-        cx.run_until_parked();
-        cx.executor().advance_clock(HOVER_INTENT);
         cx.run_until_parked();
         assert!(cx.update(|_, app| view.read(app).preview.is_none()));
     }
