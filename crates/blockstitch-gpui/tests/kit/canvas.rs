@@ -2598,3 +2598,310 @@ fn zoom_buttons_follow_qt_center_and_reset(cx: &mut TestAppContext) {
         });
     }
 }
+
+#[gpui::test]
+fn large_drag_paints_only_visible_stacks_and_the_lifted_tail(cx: &mut TestAppContext) {
+    use blockstitch_gpui::popups::Pointer;
+    use serde_json::json;
+    let doc = Document {
+        strands: (0..200)
+            .map(|i| {
+                json!({
+                    "id": format!("s{i}"), "x": 40, "y": 40 + i * 110,
+                    "instructions": [{
+                        "id": format!("b{i}"), "type": "Wait",
+                        "duration": {"kind": "Number", "value": 100}
+                    }]
+                })
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            doc,
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.update(|window, app| {
+        view.update(app, |canvas, cx| {
+            let from = (50.0, 50.0);
+            assert!(canvas.pick_block(from).is_some());
+            canvas.pointer(
+                &Pointer::Down {
+                    at: from,
+                    inside: true,
+                    button: MouseButton::Left,
+                    count: 1,
+                },
+                window,
+                cx,
+            );
+            let mut move_to = |canvas: &mut StitchCanvas, x| {
+                canvas.pointer(
+                    &Pointer::Move {
+                        at: (x, 200.0),
+                        inside: true,
+                    },
+                    window,
+                    cx,
+                )
+            };
+            move_to(canvas, 300.0);
+            let start = std::time::Instant::now();
+            for i in 0..100 {
+                move_to(canvas, 300.0 + i as f64);
+            }
+            eprintln!("100 moves {:?}", start.elapsed());
+            let start = std::time::Instant::now();
+            for i in 0..100 {
+                move_to(canvas, 300.0 + i as f64);
+                std::hint::black_box(canvas.items());
+            }
+            eprintln!("100 moves with items {:?}", start.elapsed());
+            let visible: Vec<_> = canvas
+                .items()
+                .into_iter()
+                .filter_map(|item| match item {
+                    blockstitch_view::scene::Item::Path {
+                        x,
+                        y,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                visible,
+                [
+                    (40.0, 150.0),
+                    (40.0, 260.0),
+                    (40.0, 370.0),
+                    (40.0, 480.0),
+                    (389.0, 190.0)
+                ]
+            );
+        })
+    });
+}
+
+fn drag_canvas(cx: &mut gpui::Context<StitchCanvas>) -> StitchCanvas {
+    let trace: Value = serde_json::from_str(include_str!(
+        "../../../../tests/parity/fixtures/palette-drag/trash.json"
+    ))
+    .unwrap();
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([(
+        "Wait".into(),
+        serde_json::from_value(trace["row"].clone()).unwrap(),
+    )]));
+    let doc = Document {
+        strands: vec![trace["strand"].clone()],
+        floating: vec![serde_json::from_value(trace["floating"].clone()).unwrap()],
+        ..Default::default()
+    };
+    let mut canvas = StitchCanvas::new(
+        Rc::new(Kit::new(cx, false, None, vec![])),
+        Rc::new(registry),
+        doc,
+        (900.0, 560.0),
+        (0.0, 0.0),
+        cx,
+    );
+    canvas.set_duration_scale(0.0);
+    canvas
+}
+
+#[gpui::test]
+fn escape_and_blur_restore_dragged_blocks_and_values(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    let (view, cx) = cx.add_window_view(|_, cx| drag_canvas(cx));
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+    let events = Rc::new(RefCell::new(vec![]));
+    let value = cx.update(|_, app| {
+        let log = events.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            log.borrow_mut().push(event.clone())
+        })
+        .detach();
+        let (x, y, w, _) = view
+            .read(app)
+            .node_rect(|k| matches!(k, Kind::Floating { .. }))
+            .unwrap();
+        point(px((x + w / 2.0) as f32), px((y + 1.0) as f32))
+    });
+    let scene = |cx: &mut gpui::VisualTestContext| cx.update(|_, app| view.read(app).items());
+    let none = Modifiers::none();
+    let to = point(px(510.0), px(210.0));
+    for from in [point(px(50.0), px(50.0)), value] {
+        for blur in [false, true] {
+            cx.simulate_mouse_move(to, None, none);
+            let before = scene(cx);
+            cx.simulate_mouse_down(from, MouseButton::Left, none);
+            cx.simulate_mouse_move(point(px(460.0), px(210.0)), Some(MouseButton::Left), none);
+            let moved = scene(cx);
+            assert_ne!(moved, before);
+            cx.update(|_, app| {
+                view.update(app, |canvas, _| {
+                    canvas.set_document(canvas.document().clone())
+                })
+            });
+            assert_eq!(scene(cx), moved, "a host refresh keeps the lift");
+            cx.simulate_mouse_move(to, Some(MouseButton::Left), none);
+            assert_ne!(scene(cx), moved);
+            if blur {
+                cx.update(|window, app| {
+                    window.blur(app);
+                    window.draw(app).clear(app);
+                });
+            } else {
+                cx.simulate_keystrokes("escape");
+            }
+            cx.run_until_parked();
+            assert!(scene(cx) == before, "gesture from {from:?}, blur={blur}");
+            cx.simulate_mouse_up(to, MouseButton::Left, none);
+            assert!(events.borrow().is_empty(), "{:?}", events.borrow());
+        }
+    }
+}
+
+#[gpui::test]
+fn palette_release_retargets_without_a_last_move(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use blockstitch_view::palette_drag::PaletteEdit;
+    use serde_json::json;
+    let (view, cx) = cx.add_window_view(|_, cx| drag_canvas(cx));
+    let events = Rc::new(RefCell::new(vec![]));
+    cx.update(|_, app| {
+        let log = events.clone();
+        app.subscribe(&view, move |_, ev: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = ev {
+                log.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+        view.update(app, |c, cx| {
+            let (x, y, _, _) = c.node_rect(|k| matches!(k, Kind::Chip { .. })).unwrap();
+            let slot = (x + 2.0, y + 2.0);
+            let free = (600.0, 400.0);
+            let value = json!({"kind": "value", "value": {"kind": "Number", "value": 42}});
+            let block = json!({
+                "kind": "instruction",
+                "instruction": c.document().strands[0]["instructions"][0]
+            });
+            for (spec, from, to) in [
+                (&value, slot, (-1.0, 200.0)),
+                (&value, free, slot),
+                (&value, slot, free),
+                (&block, free, (40.0, 90.0)),
+                (&block, (40.0, 90.0), free),
+            ] {
+                assert!(c.palette_begin(spec, (0.0, 0.0), "new", cx));
+                c.palette_move(from, cx);
+                c.palette_end(to, cx);
+            }
+        });
+    });
+    assert!(
+        matches!(
+            events.borrow().as_slice(),
+            [
+                PaletteEdit::PutValue { .. },
+                PaletteEdit::CreateFloatingValue {
+                    x: 600.0,
+                    y: 400.0,
+                    ..
+                },
+                PaletteEdit::InsertInstruction { .. },
+                PaletteEdit::AddStrand {
+                    x: 600.0,
+                    y: 400.0,
+                    ..
+                },
+            ]
+        ),
+        "{:?}",
+        events.borrow()
+    );
+}
+
+#[gpui::test]
+fn embedded_canvas_zooms_at_pointer_and_pans_under_a_drag(cx: &mut TestAppContext) {
+    use blockstitch_view::scene::Item;
+    use gpui::{
+        Context, Entity, Render, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, Window, div,
+        prelude::*,
+    };
+    struct Host(Entity<StitchCanvas>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .pl(px(180.0))
+                .pt(px(75.0))
+                .child(self.0.clone())
+        }
+    }
+    let (host, cx) = cx.add_window_view(|_, cx| Host(cx.new(drag_canvas)));
+    cx.simulate_resize(size(px(1080.0), px(635.0)));
+    cx.run_until_parked();
+    let view = cx.update(|_, app| host.read(app).0.clone());
+    let position = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, app| {
+            let c = view.read(app);
+            let (x, y) = c
+                .items()
+                .into_iter()
+                .filter_map(|item| match item {
+                    Item::Path {
+                        x,
+                        y,
+                        surface: Some(_),
+                        ..
+                    } => Some((x, y)),
+                    _ => None,
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            (x, y, c.zoom())
+        })
+    };
+    let wheel = |position, control| ScrollEvent {
+        position,
+        delta: ScrollDelta::Lines(point(0.0, 1.0)),
+        modifiers: Modifiers {
+            control,
+            ..Modifiers::none()
+        },
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    };
+    let none = Modifiers::none();
+    let from = point(px(230.0), px(125.0));
+    cx.simulate_mouse_move(from, None, none);
+    cx.simulate_event(wheel(from, true));
+    cx.run_until_parked();
+    let (x, y, k) = position(cx);
+    assert!((k - 1.12).abs() < 1e-6);
+    assert!(
+        (x + 10.0 * k - 50.0).abs() < 1e-6 && (y + 10.0 * k - 50.0).abs() < 1e-6,
+        "{x} {y}"
+    );
+    let to = point(px(680.0), px(325.0));
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(to, Some(MouseButton::Left), none);
+    let (x, y, _) = position(cx);
+    assert!((x + 10.0 * k - 500.0).abs() < 1e-6 && (y + 10.0 * k - 250.0).abs() < 1e-6);
+    cx.simulate_event(wheel(to, false));
+    cx.run_until_parked();
+    assert_eq!(position(cx), (x, y, k));
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    assert_eq!(position(cx), (x, y, k));
+}

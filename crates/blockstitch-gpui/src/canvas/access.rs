@@ -150,7 +150,7 @@ impl StitchCanvas {
     pub fn block_entries(&self) -> Vec<BlockEntry> {
         let mut out = vec![];
         for (i, s) in self.strands.iter().enumerate() {
-            collect(&s.node, (0.0, 0.0), 0, i, &mut out);
+            collect(s, (0.0, 0.0), 0, i, &mut out);
         }
         out
     }
@@ -508,9 +508,9 @@ impl StitchCanvas {
             let Some(first) = blocks.first() else {
                 continue;
             };
-            let floating = matches!(s.node.kind, Kind::Floating { .. });
-            let strand_rect = self.view_rect((s.node.x, s.node.y, s.node.w, s.node.h));
-            let key = match &s.node.kind {
+            let floating = matches!(s.kind, Kind::Floating { .. });
+            let strand_rect = self.view_rect((s.x, s.y, s.w, s.h));
+            let key = match &s.kind {
                 Kind::Strand { id } | Kind::Floating { id } => id.clone(),
                 _ => format!("strand-{i}"),
             };

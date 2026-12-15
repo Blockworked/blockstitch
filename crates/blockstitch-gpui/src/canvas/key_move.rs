@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use blockstitch_core::editor::{EditCommand, InstructionDestination, PathStep};
-use blockstitch_view::drag::{BlockDrag, Board, Edit, Press, list_for};
+use blockstitch_view::drag::{BlockDrag, Edit, Press, list_for};
 use blockstitch_view::snap::{Snap, Step};
 use gpui::Context;
 
@@ -140,12 +140,7 @@ impl StitchCanvas {
             .collect();
         let label = labels.get(&id).cloned().unwrap_or_default();
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let layout = self.layout();
         let drag = board.picked(&layout, &id).and_then(|picked| {
             let press = Press {
@@ -195,7 +190,7 @@ impl StitchCanvas {
             let right = self
                 .strands
                 .iter()
-                .map(|s| s.node.x + s.node.w)
+                .map(|s| s.x + s.w)
                 .fold(WORLD_PAD, f64::max);
             targets.push(Target {
                 snap: None,

@@ -220,6 +220,25 @@ fn a_branch_piece_dragged_out_drops_a_run_branch(cx: &mut TestAppContext) {
     // The "body" piece of h3's preview, as the trace found it at zoom 1.
     let at = |x: f64, y: f64| point(px((x + ox) as f32), px((y + oy) as f32));
     let none = Modifiers::none();
+    // Losing the window cancels the canvas press and the editor's ghost.
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    cx.simulate_mouse_move(at(499.0, 19.0), None, none);
+    cx.simulate_mouse_down(at(499.0, 19.0), MouseButton::Left, none);
+    cx.simulate_mouse_move(at(699.0, 579.0), MouseButton::Left, none);
+    assert!(
+        !cx.update(|_, app| editor.read(app).ghost_items(app))
+            .is_empty()
+    );
+    cx.deactivate_window();
+    assert!(
+        cx.update(|_, app| editor.read(app).ghost_items(app))
+            .is_empty()
+    );
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_mouse_up(at(699.0, 579.0), MouseButton::Left, none);
+    assert!(dropped.borrow().is_empty());
+
     cx.simulate_mouse_move(at(499.0, 19.0), None, none);
     cx.simulate_mouse_down(at(499.0, 19.0), MouseButton::Left, none);
     for i in 1..=8 {

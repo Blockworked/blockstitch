@@ -32,9 +32,7 @@ use blockstitch_view::scroll::{SmoothScroll, View, Wheel, Zoom, canvas_wheel};
 use blockstitch_view::snap::{Step, StrandRef};
 /// A canvas piece that shows a hover tooltip.
 pub use blockstitch_view::tips::TipTarget as CanvasTip;
-use blockstitch_view::value_drag::{
-    self, Expand, LeafAt, SlotRect, ValueDrag, ValueEdit, ValueFrame,
-};
+use blockstitch_view::value_drag::{self, Expand, LeafAt, SlotRect, ValueDrag, ValueEdit};
 use gpui::{
     App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
@@ -45,8 +43,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod access;
+mod drag_paint;
 mod key_move;
 pub use access::BlockEntry;
+use drag_paint::DragPaint;
 pub use key_move::move_command;
 
 use crate::RowPress;
@@ -219,11 +219,6 @@ struct OpenMenu {
     _events: Subscription,
 }
 
-struct Strand {
-    node: Node,
-    items: Vec<Item>,
-}
-
 /// A press waiting to pass the threshold, in view pixels.
 struct Held {
     press: Press,
@@ -354,12 +349,25 @@ struct HeldValue {
     at: (f64, f64),
 }
 
+// Highlighting a target changes its edge only. Slot geometry lasts for the drag.
+struct ValueMove {
+    drag: ValueDrag,
+    slots: Vec<SlotRect>,
+}
+
+struct PaletteMove {
+    drag: PaletteDrag,
+    slots: Vec<SlotRect>,
+}
+
 pub struct StitchCanvas {
     kit: Rc<Kit>,
     registry: Rc<Registry>,
     doc: Document,
     document_generation: u64,
-    strands: Vec<Strand>,
+    // Keep nodes contiguous so hit testing can borrow the whole board.
+    strands: Vec<Node>,
+    strand_items: Vec<Vec<Item>>,
     view: View,
     scroll: SmoothScroll,
     zoom: Zoom,
@@ -373,9 +381,9 @@ pub struct StitchCanvas {
     held_value: Option<HeldValue>,
     row_press: Option<RowPress<PressedRow>>,
     zoom_press: Option<usize>,
-    value_drag: Option<ValueDrag>,
+    value_drag: Option<ValueMove>,
     /// A palette entry dragged over the canvas.
-    palette: Option<PaletteDrag>,
+    palette: Option<PaletteMove>,
     palette_locked: bool,
     palette_factories: PaletteFactories,
     trash_target: Option<gpui::WeakEntity<StitchPalette>>,
@@ -388,7 +396,7 @@ pub struct StitchCanvas {
     /// A press on a card's collapse button, waiting for its release.
     button_press: Option<usize>,
     /// The value drag's frame, painted.
-    value_items: Vec<Item>,
+    value_items: Option<DragPaint>,
     /// The list and dict editor cards over the canvas.
     collections: Vec<Entity<CollectionCard>>,
     _collection_events: Vec<Subscription>,
@@ -420,8 +428,9 @@ pub struct StitchCanvas {
     focus: FocusHandle,
     _blink: Task<()>,
     _blur: Option<Subscription>,
+    _activation: Option<Subscription>,
     /// The drag's look, laid out again whenever its snap changes.
-    frame: Option<(Frame, Vec<Item>)>,
+    frame: Option<DragPaint>,
     frame_easing: bool,
     settled_block: Option<BlockDrag>,
     settled_trash: bool,
@@ -500,6 +509,7 @@ impl StitchCanvas {
             doc: Document::default(),
             document_generation: 0,
             strands: vec![],
+            strand_items: vec![],
             view: View {
                 content_x: WORLD_PAD - origin.0,
                 content_y: WORLD_PAD - origin.1,
@@ -529,7 +539,7 @@ impl StitchCanvas {
             connector_items: vec![],
             comment_drag: None,
             button_press: None,
-            value_items: vec![],
+            value_items: None,
             collections: vec![],
             _collection_events: vec![],
             over_leaf: false,
@@ -553,6 +563,7 @@ impl StitchCanvas {
             focus: cx.focus_handle(),
             _blink: blink,
             _blur: None,
+            _activation: None,
             frame: None,
             frame_easing: false,
             settled_block: None,
@@ -578,6 +589,24 @@ impl StitchCanvas {
     /// The host's document after an edit (or anything else).
     pub fn set_document(&mut self, doc: Document) {
         let same_blocks = self.doc.strands == doc.strands;
+        // Host refreshes can update cards without changing any drag targets.
+        if (self.held.is_some()
+            || self.held_value.is_some()
+            || self.palette.is_some()
+            || self.header_press.is_some())
+            && same_blocks
+            && self.doc.floating == doc.floating
+            && self.doc.variables == doc.variables
+            && self.doc.lists == doc.lists
+            && self.doc.definitions == doc.definitions
+        {
+            let notes_changed = self.doc.comments != doc.comments;
+            self.doc = doc;
+            if notes_changed {
+                self.lay_out_notes();
+            }
+            return;
+        }
         if self.key_move_document(same_blocks) {
             self.doc = doc;
             self.lay_out();
@@ -613,6 +642,27 @@ impl StitchCanvas {
             return;
         }
         self.clear_settle();
+        self.reset_pointer();
+        // The fields are built again, so none keeps the keyboard.
+        self.typing = None;
+        self.lay_out();
+    }
+
+    fn pointer_active(&self) -> bool {
+        self.held.is_some()
+            || self.held_value.is_some()
+            || self.palette.is_some()
+            || self.pan_press.is_some()
+            || self.comment_drag.is_some()
+            || self.button_press.is_some()
+            || self.header_press.is_some()
+            || self.row_press.is_some()
+            || self.mark_press.is_some()
+            || self.zoom_press.is_some()
+            || self.right_press.is_some()
+    }
+
+    fn reset_pointer(&mut self) {
         self.drag = None;
         self.held = None;
         self.pan_press = None;
@@ -622,32 +672,60 @@ impl StitchCanvas {
         self.palette = None;
         self.comment_drag = None;
         self.button_press = None;
-        // The fields are built again, so none keeps the keyboard.
-        self.typing = None;
-        // A new document lands where it is, without easing.
-        self.motion = Motion::new(self.duration_scale);
-        self.lay_out();
+        self.header_press = None;
+        self.mark_press = None;
+        self.zoom_press = None;
+        self.right_press = None;
+    }
+
+    fn cancel_pointer(&mut self, cx: &mut Context<Self>) {
+        if !self.pointer_active() {
+            return;
+        }
+        let header = self.header_press.as_ref().is_some_and(|h| h.dragging);
+        let palette = self.palette.is_some();
+        let notes = self.comment_drag.is_some();
+        let relit = self
+            .palette
+            .as_ref()
+            .is_some_and(|p| p.drag.target_at.is_some());
+        self.reset_pointer();
+        if self.settle_timeout.is_none() {
+            self.clear_settle();
+        }
+        if relit {
+            self.lay_out();
+        } else if notes {
+            self.lay_out_notes();
+        }
+        if header || palette {
+            cx.emit(CanvasEvent::PaletteDragCanceled);
+        }
+        cx.notify();
     }
 
     /// Opens another document and cancels gestures and outstanding drops in this one.
     pub fn switch_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.document_generation += 1;
         self.key_move = None;
+        self.cancel_pointer(cx);
+        self.scroll.stop();
+        self.zoom.glide = None;
         self.drag = None;
-        self.zoom_press = None;
         self.clear_settle();
         self.set_document(doc);
         cx.notify();
     }
 
     fn clear_settle(&mut self) {
+        self.motion = Motion::new(self.duration_scale);
         self.settle_timeout = None;
         self.settled_block = None;
         self.settled_trash = false;
         self.palette_landing = None;
         self.frame = None;
         self.frame_easing = false;
-        self.value_items.clear();
+        self.value_items = None;
     }
 
     fn arm_settle(&mut self, cx: &mut Context<Self>) {
@@ -657,7 +735,6 @@ impl StitchCanvas {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.clear_settle();
-                this.motion = Motion::new(this.duration_scale);
                 cx.notify();
             });
         }));
@@ -691,7 +768,7 @@ impl StitchCanvas {
     fn hover_tip(&mut self, at: Option<(f64, f64)>, cx: &mut Context<Self>) {
         let target = at.and_then(|at| {
             let (x, y) = self.world(at);
-            let nodes: Vec<&Node> = self.strands.iter().map(|s| &s.node).collect();
+            let nodes: Vec<&Node> = self.strands.iter().collect();
             let target = blockstitch_view::tips::tip_at(&nodes, x, y)?;
             let strand = self.run.strand_mark.as_ref().map(|m| m.text.as_str());
             let english = target.default_text(strand);
@@ -748,10 +825,7 @@ impl StitchCanvas {
             }
             node.children.iter().find_map(|c| find(c, x, y, id))
         }
-        let (wx, wy) = self
-            .strands
-            .iter()
-            .find_map(|s| find(&s.node, 0.0, 0.0, id))?;
+        let (wx, wy) = self.strands.iter().find_map(|s| find(s, 0.0, 0.0, id))?;
         let k = self.zoom.zoom;
         Some((wx * k - self.view.content_x, wy * k - self.view.content_y))
     }
@@ -771,10 +845,7 @@ impl StitchCanvas {
             }
             node.children.iter().find_map(|c| find(c, x, y, pred))
         }
-        let (x, y, w, h) = self
-            .strands
-            .iter()
-            .find_map(|s| find(&s.node, 0.0, 0.0, &pred))?;
+        let (x, y, w, h) = self.strands.iter().find_map(|s| find(s, 0.0, 0.0, &pred))?;
         let k = self.zoom.zoom;
         Some((
             x * k - self.view.content_x,
@@ -810,7 +881,7 @@ impl StitchCanvas {
     pub fn reveal_instruction(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         let mut found = None;
         for s in &self.strands {
-            s.node.walk(0.0, 0.0, &mut |n, x, y| {
+            s.walk(0.0, 0.0, &mut |n, x, y| {
                 if found.is_none()
                     && let Kind::Block { id: block, .. } = &n.kind
                     && block == id
@@ -858,12 +929,7 @@ impl StitchCanvas {
                 ..
             } => {
                 let refs = self.refs();
-                let nodes = self.board_nodes();
-                let board = Board {
-                    strands: &refs,
-                    nodes: &nodes,
-                    origin: (WORLD_PAD, WORLD_PAD),
-                };
+                let board = self.board(&refs);
                 let (x, y) = self.world(at);
                 let Some(source) = board.header_source(&self.layout(), x, y) else {
                     return false;
@@ -937,12 +1003,7 @@ impl StitchCanvas {
     /// The action button (no screen) under `at`, view pixels.
     fn action_button(&self, at: (f64, f64)) -> Option<ButtonClick> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         let hit = value_drag::pick_row_control(&self.layout(), &board, x, y)?;
         let value_drag::RowControl::Action { at, action } = hit.target else {
@@ -1013,7 +1074,7 @@ impl StitchCanvas {
             return None;
         }
         let (x, y) = self.world(at);
-        mark_at(self.strands.iter().map(|s| &s.node), x, y)
+        mark_at(self.strands.iter(), x, y)
     }
 
     /// The open right-click menu, if any.
@@ -1027,12 +1088,7 @@ impl StitchCanvas {
             return Target::Nothing;
         }
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         let t = menus::target(&self.layout(), &board, x, y);
         if matches!(t, Target::Floating { .. }) {
@@ -1050,8 +1106,7 @@ impl StitchCanvas {
     fn card_at(&self, at: (f64, f64)) -> Option<(usize, Part)> {
         let (x, y) = self.world(at);
         let hit = comments::hit(&self.cards, x, y)?;
-        let over_floating = self.strands.iter().any(|s| {
-            let n = &s.node;
+        let over_floating = self.strands.iter().any(|n| {
             matches!(n.kind, Kind::Floating { .. })
                 && x >= n.x
                 && y >= n.y
@@ -1208,7 +1263,7 @@ impl StitchCanvas {
     fn lay_out(&mut self) {
         let look = Look {
             lit: self.hovered_chip.clone(),
-            target: self.palette.as_ref().and_then(|p| p.target_at.clone()),
+            target: self.palette.as_ref().and_then(|p| p.drag.target_at.clone()),
             editing: self.typing.as_ref().and_then(|t| match &t.target {
                 Writes::Leaf(l) => Some(Editing {
                     at: l.at.clone(),
@@ -1239,19 +1294,13 @@ impl StitchCanvas {
                 continue;
             };
             far = (far.0.max(node.x + node.w), far.1.max(node.y + node.h));
-            strands.push(Strand {
-                node,
-                items: vec![],
-            });
+            strands.push(node);
         }
         // Floating values ride along as strands of their own, after the rest.
         for f in &self.doc.floating {
             if let Ok(node) = comments::floating(&layout, f, (WORLD_PAD, WORLD_PAD)) {
                 far = (far.0.max(node.x + node.w), far.1.max(node.y + node.h));
-                strands.push(Strand {
-                    node,
-                    items: vec![],
-                });
+                strands.push(node);
             }
         }
         let world = (far.0 + WORLD_PAD, far.1 + WORLD_PAD);
@@ -1264,7 +1313,7 @@ impl StitchCanvas {
             t.rect = None;
             t.expand = false;
             for s in &strands {
-                s.node.walk(0.0, 0.0, &mut |n, x, y| {
+                s.walk(0.0, 0.0, &mut |n, x, y| {
                     if let Kind::Leaf { focused: true, .. }
                     | Kind::BoxLeaf { focused: true, .. }
                     | Kind::TextField { focused: true, .. } = n.kind
@@ -1317,13 +1366,10 @@ impl StitchCanvas {
                 )
             })
             .collect();
-        let nodes: Vec<Node> = self
+        let count = self
             .strands
-            .iter()
-            .filter(|s| matches!(s.node.kind, Kind::Strand { .. }))
-            .map(|s| s.node.clone())
-            .collect();
-        let connectors = comments::connectors(&painter, &cards, &nodes);
+            .partition_point(|n| matches!(n.kind, Kind::Strand { .. }));
+        let connectors = comments::connectors(&painter, &cards, &self.strands[..count]);
         let mut items = vec![];
         for (card, c) in &cards {
             if writing.as_ref().is_some_and(|(id, _)| *id == c.id) {
@@ -1354,26 +1400,30 @@ impl StitchCanvas {
             registry: Some(&self.registry),
             ..kit.painter()
         };
-        let hovered = self.hovered.clone();
-        for s in &mut self.strands {
-            self.run.apply(&mut s.node);
-            let mut node = s.node.clone();
-            if let Some(h) = &hovered {
-                light(&mut node, h);
+        self.strand_items.resize_with(self.strands.len(), Vec::new);
+        for (node, items) in self.strands.iter_mut().zip(&mut self.strand_items) {
+            self.run.apply(node);
+            let mut shown = Cow::Borrowed(&*node);
+            if let Some(h) = &self.hovered {
+                light(shown.to_mut(), h);
             }
-            s.items.clear();
-            painter.paint(&node, 0.0, 0.0, &mut s.items);
+            items.clear();
+            painter.paint(&shown, 0.0, 0.0, items);
             // The field being typed into draws its own text, caret and selection.
             if let Some((x, y, _, _)) = self.typing.as_ref().and_then(|t| t.rect) {
-                s.items.retain(|i| {
+                items.retain(|i| {
                     !matches!(i, Item::Text(t) if t.x == x && t.y == y && t.left_padding == LEAF_PAD)
                 });
             }
         }
     }
 
-    fn board_nodes(&self) -> Vec<Node> {
-        self.strands.iter().map(|s| s.node.clone()).collect()
+    fn board<'a>(&'a self, strands: &'a [StrandRef<'a>]) -> Board<'a> {
+        Board {
+            strands,
+            nodes: &self.strands,
+            origin: (WORLD_PAD, WORLD_PAD),
+        }
     }
 
     /// View pixels to world pixels.
@@ -1385,12 +1435,7 @@ impl StitchCanvas {
     /// The block a press at `at` (view pixels) would pick up.
     pub fn pick_block(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Picked> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         board.pick(&self.layout(), x, y)
     }
@@ -1398,24 +1443,14 @@ impl StitchCanvas {
     /// The one-line field a click at `at` lands in.
     pub fn pick_leaf(&self, at: (f64, f64)) -> Option<LeafAt> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         value_drag::pick_leaf(&self.layout(), &board, x, y)
     }
 
     fn pick_expand(&self, at: (f64, f64)) -> Option<Expand> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         value_drag::pick_expand(&self.layout(), &board, x, y)
     }
@@ -1794,6 +1829,13 @@ impl StitchCanvas {
             }
             return;
         }
+        if self.pointer_active() {
+            if ev.keystroke.key == "escape" {
+                self.cancel_pointer(cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
         if self.typing.as_ref().is_some_and(Typing::multiline) {
             if self.area_key(ev, cx) {
                 cx.stop_propagation();
@@ -1903,12 +1945,7 @@ impl StitchCanvas {
         use value_drag::RowControl;
 
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         let Some(choice) = value_drag::pick_row_control(&self.layout(), &board, x, y) else {
             return false;
@@ -2058,12 +2095,7 @@ impl StitchCanvas {
     /// The value block a press at `at` would pick up.
     fn pick_value(&self, at: (f64, f64)) -> Option<SlotRect> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         value_drag::pick(&self.layout(), &board, x, y)
     }
@@ -2071,11 +2103,7 @@ impl StitchCanvas {
     /// Every value slot as the value drag lays the canvas out now.
     fn value_slots(&self, d: &ValueDrag) -> Vec<SlotRect> {
         let refs = self.refs();
-        let board = Board {
-            strands: &refs,
-            nodes: &[],
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let look = d.look();
         let Ok(mut nodes) = value_drag::lay_out(&self.layout(), &board, &look) else {
             return vec![];
@@ -2094,33 +2122,16 @@ impl StitchCanvas {
         value_drag::slots(&self.layout(), &board)
     }
 
-    /// Paints the value drag as it looks now.
-    fn refresh_value(&mut self, hide_ghost: bool) {
-        let Some(d) = &self.value_drag else {
-            self.value_items.clear();
-            return;
-        };
+    fn paint_value(&self, d: &ValueDrag, hide_ghost: bool) -> Option<DragPaint> {
         let refs = self.refs();
-        let board = Board {
-            strands: &refs,
-            nodes: &[],
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let layout = self.layout();
         let look = d.look();
-        let (Ok(mut strands), Ok(ghost), Ok(floating)) = (
-            value_drag::lay_out(&layout, &board, &look),
-            d.ghost_node(&layout),
-            comments::lay_out_floating(
-                &layout,
-                &self.doc.floating,
-                (WORLD_PAD, WORLD_PAD),
-                Some(&look),
-            ),
-        ) else {
-            return;
-        };
-        strands.extend(floating);
+        let mut strands = value_drag::lay_out(&layout, &board, &look).ok()?;
+        strands.extend(
+            comments::lay_out_floating(&layout, &self.doc.floating, board.origin, Some(&look))
+                .ok()?,
+        );
         if hide_ghost
             && let value_drag::Location::Floating { floating_id, path } = &d.source.location
             && path.is_empty()
@@ -2128,42 +2139,37 @@ impl StitchCanvas {
             strands
                 .retain(|node| !matches!(&node.kind, Kind::Floating { id } if id == floating_id));
         }
+        let ghost = if hide_ghost {
+            None
+        } else {
+            Some(d.ghost_node(&layout).ok()?)
+        };
         let painter = blockstitch_view::paint::Painter {
             registry: Some(&self.registry),
             ..self.kit.painter()
         };
-        let mut items = vec![];
-        if hide_ghost {
-            for strand in &strands {
-                painter.paint(strand, 0.0, 0.0, &mut items);
-            }
-        } else {
-            painter.paint_value_frame(&ValueFrame { strands, ghost }, &mut items);
-        }
-        self.value_items = items;
+        Some(DragPaint::value(&painter, &strands, ghost, d.ghost()))
     }
 
-    fn pick(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Picked> {
-        let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+    fn move_value(&mut self, at: (f64, f64), inside: bool) {
         let (x, y) = self.world(at);
-        board.pick(&self.layout(), x, y)
+        let Some(mut moving) = self.value_drag.take() else {
+            return;
+        };
+        let was = moving.drag.target.take();
+        moving.drag.move_to(&moving.slots, x, y, inside);
+        if self.value_items.is_none()
+            || was.as_ref().map(|t| &t.at) != moving.drag.target.as_ref().map(|t| &t.at)
+        {
+            self.value_items = self.paint_value(&moving.drag, false);
+        }
+        self.value_drag = Some(moving);
     }
 
     /// The block lit under the pointer at `at` (view pixels).
     fn pick_hover(&self, at: (f64, f64)) -> Option<blockstitch_view::drag::Hover> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         // A breakpoint bar or marker takes hover from its block.
         if self.mark_at(at).is_some() {
             return None;
@@ -2178,12 +2184,7 @@ impl StitchCanvas {
             return None;
         }
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let (x, y) = self.world(at);
         value_drag::hover_chip(&board, x, y)
     }
@@ -2198,17 +2199,8 @@ impl StitchCanvas {
             && self.settings_dialog.is_none()
             && self.choice_menu.is_none()
             && self.menu.is_none()
-            && self.held.is_none()
-            && self.drag.is_none()
-            && self.held_value.is_none()
-            && self.value_drag.is_none()
-            && self.palette.is_none()
-            && self.row_press.is_none()
-            && self.pan_press.is_none()
-            && self.mark_press.is_none()
-            && self.header_press.is_none()
-            && self.comment_drag.is_none()
-            && self.zoom_press.is_none();
+            && !self.pointer_active()
+            && self.key_move.is_none();
         match *p {
             Pointer::Move { at, inside: true } if idle => self.hover_tip(Some(at), cx),
             _ => self.hover_tip(None, cx),
@@ -2263,58 +2255,14 @@ impl StitchCanvas {
             } => self.row_press = None,
             _ => {}
         }
-        if let Pointer::Down {
-            at,
-            inside: true,
-            button: MouseButton::Left,
-            ..
-        } = *p
-        {
-            self.press_current(at);
-        }
         // A press on the canvas takes the keyboard from a card's field.
         if let Pointer::Down { inside: true, .. } = p
             && !self.focus.is_focused(window)
         {
             window.focus(&self.focus, cx);
         }
-        if self.header_pointer(p, window, cx) {
-            return;
-        }
-        // TapHandler on a breakpoint bar or marker: a click that doesn't drag.
-        match *p {
-            Pointer::Down {
-                at,
-                inside: true,
-                button: MouseButton::Left,
-                ..
-            } => self.mark_press = self.mark_at(at).map(|m| (m, at)),
-            Pointer::Move { at, .. } => {
-                if self.mark_press.as_ref().is_some_and(|(_, from)| {
-                    (at.0 - from.0).hypot(at.1 - from.1) >= blockstitch_view::drag::DRAG_THRESHOLD
-                }) {
-                    self.mark_press = None;
-                }
-            }
-            Pointer::Up {
-                at,
-                button: MouseButton::Left,
-                ..
-            } => {
-                if let Some((m, _)) = self.mark_press.take()
-                    && self.mark_at(at).as_ref() == Some(&m)
-                {
-                    cx.emit(match m {
-                        MarkHit::Breakpoint(id) => CanvasEvent::BreakpointClicked(id),
-                        MarkHit::Marker(id) => CanvasEvent::MarkClicked(id),
-                    });
-                }
-            }
-            _ => {}
-        }
         if matches!(p, Pointer::Down { inside: true, .. }) && self.settle_timeout.is_some() {
             self.clear_settle();
-            self.motion = Motion::new(self.duration_scale);
             cx.notify();
         }
         match *p {
@@ -2345,6 +2293,53 @@ impl StitchCanvas {
                         cx.notify();
                     }
                     return;
+                }
+            }
+            _ => {}
+        }
+        if let Pointer::Down {
+            at,
+            inside: true,
+            button: MouseButton::Left,
+            ..
+        } = *p
+        {
+            self.press_current(at);
+        }
+        if self.header_pointer(p, window, cx) {
+            return;
+        }
+        // The editor routes palette moves separately, including header drags.
+        if self.palette.is_some() {
+            return;
+        }
+        // TapHandler on a breakpoint bar or marker: a click that doesn't drag.
+        match *p {
+            Pointer::Down {
+                at,
+                inside: true,
+                button: MouseButton::Left,
+                ..
+            } => self.mark_press = self.mark_at(at).map(|m| (m, at)),
+            Pointer::Move { at, .. } => {
+                if self.mark_press.as_ref().is_some_and(|(_, from)| {
+                    (at.0 - from.0).hypot(at.1 - from.1) >= blockstitch_view::drag::DRAG_THRESHOLD
+                }) {
+                    self.mark_press = None;
+                }
+            }
+            Pointer::Up {
+                at,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if let Some((m, _)) = self.mark_press.take()
+                    && self.mark_at(at).as_ref() == Some(&m)
+                {
+                    cx.emit(match m {
+                        MarkHit::Breakpoint(id) => CanvasEvent::BreakpointClicked(id),
+                        MarkHit::Marker(id) => CanvasEvent::MarkClicked(id),
+                    });
                 }
             }
             _ => {}
@@ -2430,8 +2425,12 @@ impl StitchCanvas {
                 button: MouseButton::Left,
                 ..
             } if self.comment_drag.is_some() || self.button_press.is_some() => {
-                if let Some(edit) = self.comment_drag.take().and_then(CommentDrag::end) {
-                    cx.emit(CanvasEvent::Note(edit));
+                let (x, y) = self.world(at);
+                if let Some(mut drag) = self.comment_drag.take() {
+                    drag.move_to(x, y);
+                    if let Some(edit) = drag.end() {
+                        cx.emit(CanvasEvent::Note(edit));
+                    }
                 }
                 if let Some(i) = self.button_press.take()
                     && self.card_at(at) == Some((i, Part::Button))
@@ -2541,7 +2540,7 @@ impl StitchCanvas {
                         world: self.world(at),
                         at,
                     });
-                } else if let Some(picked) = self.pick(at) {
+                } else if let Some(picked) = self.pick_block(at) {
                     let (x, y) = self.world(at);
                     self.held = Some(Held {
                         press: Press { picked, x, y },
@@ -2584,27 +2583,17 @@ impl StitchCanvas {
                         >= blockstitch_view::drag::DRAG_THRESHOLD
                 {
                     let refs = self.refs();
-                    let board = Board {
-                        strands: &refs,
-                        nodes: &[],
-                        origin: (WORLD_PAD, WORLD_PAD),
-                    };
-                    let mut d = ValueDrag::begin(&board, h.source.clone(), h.world.0, h.world.1);
-                    drop(refs);
-                    let slots = self.value_slots(&d);
-                    d.move_to(&slots, h.world.0, h.world.1, true);
-                    self.value_drag = Some(d);
+                    let board = self.board(&refs);
+                    let drag = ValueDrag::begin(&board, h.source.clone(), h.world.0, h.world.1);
+                    let slots = self.value_slots(&drag);
+                    self.value_drag = Some(ValueMove { drag, slots });
                     self.hovered = None;
                     if self.hovered_chip.take().is_some() {
                         self.lay_out();
                     }
                 }
-                if let Some(mut d) = self.value_drag.take() {
-                    let (x, y) = self.world(at);
-                    let slots = self.value_slots(&d);
-                    d.move_to(&slots, x, y, view_inside);
-                    self.value_drag = Some(d);
-                    self.refresh_value(false);
+                if self.value_drag.is_some() {
+                    self.move_value(at, view_inside);
                     cx.notify();
                 }
             }
@@ -2614,19 +2603,16 @@ impl StitchCanvas {
                 ..
             } if self.held_value.is_some() => {
                 self.held_value = None;
-                if let Some(mut d) = self.value_drag.take() {
+                if let Some(ValueMove { drag: mut d, slots }) = self.value_drag.take() {
                     let (x, y) = self.world(at);
                     let inside = self.accepts_drop(at, cx);
-                    let slots = self.value_slots(&d);
                     d.move_to(&slots, x, y, inside);
                     let edit = d.clone().end(&slots, x, y, inside, (WORLD_PAD, WORLD_PAD));
-                    self.value_items.clear();
+                    self.value_items = None;
                     if let Some(edit) = edit {
                         if inside {
                             d.settle();
-                            self.value_drag = Some(d);
-                            self.refresh_value(false);
-                            self.value_drag = None;
+                            self.value_items = self.paint_value(&d, false);
                             self.arm_settle(cx);
                             cx.emit(CanvasEvent::Value(edit));
                         } else if self.trash_target.is_none() {
@@ -2643,9 +2629,7 @@ impl StitchCanvas {
                                 }
                                 location => TrashEdit::TakeValue { location },
                             };
-                            self.value_drag = Some(d);
-                            self.refresh_value(true);
-                            self.value_drag = None;
+                            self.value_items = self.paint_value(&d, true);
                             self.arm_settle(cx);
                             cx.emit(CanvasEvent::Trash(edit));
                         }
@@ -2662,15 +2646,7 @@ impl StitchCanvas {
                     self.begin_drag(cx);
                 }
                 if self.drag.is_some() {
-                    let (x, y) = self.world(at);
-                    let clear_snap = self.trash_target.is_some() && !self.accepts_drop(at, cx);
-                    if let Some(d) = self.drag.as_mut() {
-                        d.move_to(x, y);
-                        if clear_snap {
-                            d.snap = None;
-                        }
-                    }
-                    self.refresh_frame();
+                    self.move_block(at, self.accepts_drop(at, cx));
                     cx.notify();
                 } else if self.held.is_none() {
                     let over_leaf = inside && self.pick_leaf(at).is_some();
@@ -2749,7 +2725,7 @@ impl StitchCanvas {
                         self.arm_settle(cx);
                         cx.emit(CanvasEvent::Trash(trash));
                     } else {
-                        self.frame = None;
+                        self.clear_settle();
                         if self.trash_target.is_none() {
                             cx.emit(CanvasEvent::Edit(edit));
                         }
@@ -2764,12 +2740,7 @@ impl StitchCanvas {
     fn drag_from_held(&self) -> Option<BlockDrag> {
         let held = self.held.as_ref()?;
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         BlockDrag::begin(&self.layout(), &board, &held.press)
             .ok()
             .flatten()
@@ -2780,15 +2751,27 @@ impl StitchCanvas {
         if self.hovered.take().is_some() {
             self.repaint();
         }
-        self.refresh_frame();
         cx.notify();
+    }
+
+    fn move_block(&mut self, at: (f64, f64), inside: bool) {
+        let (x, y) = self.world(at);
+        let Some(d) = &mut self.drag else { return };
+        let was = d.snap.clone();
+        d.move_to(x, y);
+        if self.trash_target.is_some() && !inside {
+            d.snap = None;
+        }
+        if self.frame.is_none() || was != d.snap {
+            self.refresh_frame();
+        }
     }
 
     /// The block being dragged: one off the canvas, or a palette entry.
     fn block_drag(&self) -> Option<&BlockDrag> {
         self.drag
             .as_ref()
-            .or_else(|| self.palette.as_ref()?.block.as_ref())
+            .or_else(|| self.palette.as_ref()?.drag.block.as_ref())
             .or(self.settled_block.as_ref())
     }
 
@@ -2899,22 +2882,22 @@ impl StitchCanvas {
         self.commit(cx);
         if self.settle_timeout.is_some() {
             self.clear_settle();
-            self.motion = Motion::new(self.duration_scale);
         }
         let Some(entry) = self.palette_factories.entry(spec, id) else {
             self.palette_cancel(cx);
             return false;
         };
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let drag = PaletteDrag::begin_entry(&self.layout(), &board, spec, offset, entry).ok();
-        drop(refs);
-        self.palette = drag;
+        self.palette = drag.map(|drag| {
+            let slots = if drag.block.is_none() {
+                value_drag::slots(&self.layout(), &board)
+            } else {
+                vec![]
+            };
+            PaletteMove { drag, slots }
+        });
         self.palette.is_some()
     }
 
@@ -2924,75 +2907,64 @@ impl StitchCanvas {
 
     /// The palette ghost, laid out, and the dragged entry's spec.
     pub fn palette_ghost(&self) -> Option<&Node> {
-        self.palette.as_ref().map(|p| &p.ghost)
+        self.palette.as_ref().map(|p| &p.drag.ghost)
     }
 
     /// The palette drag moved to view point `at`.
     pub fn palette_move(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
-        let Some(mut d) = self.palette.take() else {
+        if self.palette.is_none() {
+            return;
+        }
+        self.pointer_at = at;
+        self.move_palette(at, self.accepts_drop(at, cx));
+        cx.notify();
+    }
+
+    fn move_palette(&mut self, at: (f64, f64), inside: bool) {
+        let (x, y) = self.world(at);
+        let Some(PaletteMove { drag, slots }) = &mut self.palette else {
             return;
         };
-        let inside = self.accepts_drop(at, cx);
-        let (x, y) = self.world(at);
-        let slots = if d.block.is_none() {
-            let refs = self.refs();
-            let nodes = self.board_nodes();
-            let board = Board {
-                strands: &refs,
-                nodes: &nodes,
-                origin: (WORLD_PAD, WORLD_PAD),
-            };
-            value_drag::slots(&self.layout(), &board)
-        } else {
-            vec![]
-        };
-        let was = d.target_at.clone();
-        d.move_to(&slots, x, y, inside);
-        let relit = d.target_at != was;
-        self.palette = Some(d);
-        if relit {
+        let target = drag.target_at.take();
+        let snap = drag.block.as_ref().and_then(|b| b.snap.clone());
+        drag.move_to(slots, x, y, inside);
+        if drag.target_at != target {
             self.lay_out();
+        } else if let Some(block) = &drag.block
+            && (self.frame.is_none() || block.snap != snap)
+        {
+            self.refresh_frame();
         }
-        self.refresh_frame();
-        cx.notify();
     }
 
     /// `end`: the drop at view point `at`, sent as `CanvasEvent::Palette`.
     pub fn palette_end(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
-        let Some(d) = self.palette.take() else {
+        let Some(PaletteMove { drag: mut d, slots }) = self.palette.take() else {
             return;
         };
         let (x, y) = self.world(at);
-        // A release can skip the last move and still have a slot targeted.
-        let edit = if self.over_trash(at, cx) {
-            None
-        } else {
-            d.clone().end(x, y, self.contains(at), &self.doc.variables)
-        };
+        // Mouse-up can arrive at a different point from the last move.
+        let inside = self.accepts_drop(at, cx);
+        let lit = d.target_at.is_some();
+        d.move_to(&slots, x, y, inside);
+        let edit = d.clone().end(x, y, inside, &self.doc.variables);
         let landing = edit.as_ref().map(|edit| match edit {
             PaletteEdit::InsertInstruction { .. } => d
                 .block
                 .as_ref()
                 .and_then(|block| block.snap.as_ref())
                 .map_or(d.at, |snap| (snap.x, snap.y)),
-            PaletteEdit::PutValue { location, .. } => {
-                let refs = self.refs();
-                let nodes = self.board_nodes();
-                let board = Board {
-                    strands: &refs,
-                    nodes: &nodes,
-                    origin: (WORLD_PAD, WORLD_PAD),
-                };
-                value_drag::slots(&self.layout(), &board)
-                    .into_iter()
-                    .find(|slot| &slot.location == location)
-                    .map_or(d.at, |slot| (slot.x, slot.y))
-            }
+            PaletteEdit::PutValue { location, .. } => slots
+                .iter()
+                .find(|slot| &slot.location == location)
+                .map_or(d.at, |slot| (slot.x, slot.y)),
             PaletteEdit::AddStrand { x, y, .. } | PaletteEdit::CreateFloatingValue { x, y, .. } => {
                 (x + WORLD_PAD, y + WORLD_PAD)
             }
         });
-        self.lay_out();
+        if lit {
+            self.lay_out();
+        }
         if let Some((mut edit, (x, y))) = edit.zip(landing) {
             edit.resolve_variable_fields(&self.registry, &self.doc.variables);
             let painter = blockstitch_view::paint::Painter {
@@ -3021,7 +2993,7 @@ impl StitchCanvas {
             self.arm_settle(cx);
             cx.emit(CanvasEvent::Palette(edit));
         } else {
-            self.frame = None;
+            self.clear_settle();
         }
         cx.notify();
     }
@@ -3043,7 +3015,6 @@ impl StitchCanvas {
         landing.accepted = accepted;
         if !accepted || landing.confirmed(&self.doc) {
             self.clear_settle();
-            self.motion = Motion::new(self.duration_scale);
             cx.notify();
         }
     }
@@ -3051,6 +3022,7 @@ impl StitchCanvas {
     /// Drops the palette drag without an edit.
     pub fn palette_cancel(&mut self, cx: &mut Context<Self>) {
         if self.palette.take().is_some() || self.palette_landing.is_some() {
+            self.header_press = None;
             self.clear_settle();
             self.lay_out();
             cx.notify();
@@ -3061,30 +3033,24 @@ impl StitchCanvas {
     fn refresh_frame(&mut self) {
         let now = (self.clock.now() - self.born).as_secs_f64() * 1000.0;
         let mut motion = std::mem::take(&mut self.motion);
-        let frame = self.ease(&mut motion, now);
+        let frame = self
+            .block_drag()
+            .and_then(|d| self.ease(d, &mut motion, now).map(|frame| (frame, d.d)));
         self.frame_easing = frame.is_some() && self.settled_block.is_none() && motion.running(now);
         self.motion = motion;
-        self.frame = frame.map(|frame| {
+        self.frame = frame.map(|(frame, delta)| {
             let painter = blockstitch_view::paint::Painter {
                 registry: Some(&self.registry),
                 ..self.kit.painter()
             };
-            let mut items = vec![];
-            painter.paint_frame(&frame, &mut items);
-            (frame, items)
+            DragPaint::blocks(&painter, frame, delta, self.settled_trash)
         });
     }
 
     /// The drag's frame with its gap, mouths and widths as they show now.
-    fn ease(&self, motion: &mut Motion, now: f64) -> Option<Frame> {
-        let d = self.block_drag()?;
+    fn ease(&self, d: &BlockDrag, motion: &mut Motion, now: f64) -> Option<Frame> {
         let refs = self.refs();
-        let nodes = self.board_nodes();
-        let board = Board {
-            strands: &refs,
-            nodes: &nodes,
-            origin: (WORLD_PAD, WORLD_PAD),
-        };
+        let board = self.board(&refs);
         let layout = self.layout();
         let target = d.look(&layout, &board);
         // Where everything is heading, for the wrap widths it gives.
@@ -3092,9 +3058,9 @@ impl StitchCanvas {
         // Qt disables layout behaviors at release while the host confirms.
         if self.settled_block.is_some() {
             aim.preview = None;
-            if self.settled_trash {
-                aim.above = None;
-            }
+            return Some(aim);
+        }
+        if self.duration_scale == 0.0 {
             return Some(aim);
         }
         let mut shown = Look {
@@ -3113,7 +3079,7 @@ impl StitchCanvas {
             shown.mouths.entry(at).or_default().delta = delta;
         }
         let mut was = std::collections::HashMap::new();
-        for n in &nodes {
+        for n in &self.strands {
             wraps(n, &mut |id, w| {
                 was.insert(id.to_string(), w);
             });
@@ -3152,11 +3118,30 @@ impl StitchCanvas {
             pixel,
             touchpad,
             ctrl: ev.modifiers.control,
-            at: (f64::from(ev.position.x), f64::from(ev.position.y)),
+            at: self.to_view(ev.position),
         };
         canvas_wheel(&mut self.scroll, &mut self.zoom, &mut self.view, &wheel);
+        self.retarget_drag(cx);
         self.last_frame = None;
         cx.notify();
+    }
+
+    // A glide moves the board even if the pointer doesn't move.
+    fn retarget_drag(&mut self, cx: &App) {
+        let at = self.pointer_at;
+        if self.drag.is_some() && self.key_move.is_none() {
+            self.move_block(at, self.accepts_drop(at, cx));
+        } else if self.value_drag.is_some() {
+            self.move_value(at, self.accepts_drop(at, cx));
+        } else if self.palette.is_some() {
+            self.move_palette(at, self.accepts_drop(at, cx));
+        } else {
+            let (x, y) = self.world(at);
+            if let Some(drag) = self.comment_drag.as_mut().filter(|d| d.active) {
+                drag.move_to(x, y);
+                self.lay_out_notes();
+            }
+        }
     }
 
     /// Advances glides by the time since the last frame.
@@ -3238,27 +3223,38 @@ impl StitchCanvas {
         items.extend(transform(&self.connector_items, k, -x0, -y0));
         let (vx0, vy0) = (x0 / k, y0 / k);
         let (vx1, vy1) = (vx0 + self.view.width / k, vy0 + self.view.height / k);
-        let shown = |n: &Node| {
+        let shown = |(x, y, w, h): Rect| {
             let b = STRAND_BLEED;
-            n.x - b < vx1 && n.x + n.w + b > vx0 && n.y - b < vy1 && n.y + n.h + b > vy0
+            x - b < vx1 && x + w + b > vx0 && y - b < vy1 && y + h + b > vy0
         };
-        let floating = |s: &&Strand| matches!(s.node.kind, Kind::Floating { .. });
-        if !self.value_items.is_empty() {
-            items.extend(transform(&self.value_items, k, -x0, -y0));
-        } else if let Some((_, drawn)) = &self.frame {
-            items.extend(transform(drawn, k, -x0, -y0));
+        let strands = self.strands.iter().zip(&self.strand_items);
+        if let Some(paint) = &self.value_items {
+            let at = self.value_drag.as_ref().map(|m| m.drag.ghost());
+            paint.append(&mut items, shown, k, (x0, y0), at);
+        } else if let Some(paint) = &self.frame {
+            paint.append(
+                &mut items,
+                shown,
+                k,
+                (x0, y0),
+                self.drag.as_ref().map(|d| d.d),
+            );
         } else {
-            for s in self.strands.iter().filter(|s| !floating(s)) {
-                if shown(&s.node) {
-                    items.extend(transform(&s.items, k, -x0, -y0));
+            for (node, drawn) in strands.clone() {
+                if !matches!(node.kind, Kind::Floating { .. })
+                    && shown((node.x, node.y, node.w, node.h))
+                {
+                    items.extend(transform(drawn, k, -x0, -y0));
                 }
             }
         }
         items.extend(transform(&self.card_items, k, -x0, -y0));
-        if self.value_items.is_empty() {
-            for s in self.strands.iter().filter(floating) {
-                if shown(&s.node) {
-                    items.extend(transform(&s.items, k, -x0, -y0));
+        if self.value_items.is_none() {
+            for (node, drawn) in strands {
+                if matches!(node.kind, Kind::Floating { .. })
+                    && shown((node.x, node.y, node.w, node.h))
+                {
+                    items.extend(transform(drawn, k, -x0, -y0));
                 }
             }
         }
@@ -3341,6 +3337,7 @@ fn light_piece(node: &mut Node, i: usize, n: &mut usize) -> bool {
 impl Render for StitchCanvas {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.tick() {
+            self.retarget_drag(cx);
             window.request_animation_frame();
         }
         // Draw the final frame even when the clock has already passed the tween.
@@ -3351,10 +3348,14 @@ impl Render for StitchCanvas {
             }
         }
         if self._blur.is_none() {
+            self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.cancel_pointer(cx);
+                }
+            }));
             self._blur = Some(cx.on_blur(&self.focus, window, |this, _, cx| {
                 this.cancel_key_move(cx);
-                this.pan_press = None;
-                this.row_press = None;
+                this.cancel_pointer(cx);
                 this.commit(cx);
                 cx.notify();
             }));
