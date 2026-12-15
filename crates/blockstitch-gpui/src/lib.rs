@@ -32,6 +32,7 @@ use gpui::{
 };
 use scene::{Item, Scene};
 use silhouette::Cmd;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 /// The family every QML Text resolves to through the app font.
 pub const FONT_FAMILY: &str = "Atkinson Hyperlegible Next";
@@ -75,6 +76,49 @@ fn p(x: f64, y: f64) -> Point<Pixels> {
     point(px(x as f32), px(y as f32))
 }
 
+/// A path's local coordinates do not change when the user pans or zooms.
+struct Outline {
+    commands: Vec<Cmd>,
+    top: f64,
+    bottom: f64,
+}
+
+fn outline(svg: &str) -> Rc<Outline> {
+    thread_local! {
+        static CACHE: RefCell<HashMap<String, Rc<Outline>>> = RefCell::default();
+    }
+    CACHE.with_borrow_mut(|cache| {
+        if let Some(hit) = cache.get(svg) {
+            return hit.clone();
+        }
+        let commands = silhouette::parse_svg(svg);
+        // The control points bound the whole curve, including negative offsets.
+        let (mut top, mut bottom) = (f64::INFINITY, f64::NEG_INFINITY);
+        for cmd in &commands {
+            let (a, b) = match *cmd {
+                Cmd::Move(_, y) | Cmd::Line(_, y) => (y, y),
+                Cmd::Quad(_, cy, _, y) => (cy, y),
+                Cmd::Close => continue,
+            };
+            top = top.min(a).min(b);
+            bottom = bottom.max(a).max(b);
+        }
+        let path = Rc::new(Outline {
+            commands,
+            top,
+            bottom,
+        });
+        // Bound retained data even with many unique or deeply nested shapes.
+        if svg.len() <= 4096 {
+            if cache.len() >= 256 {
+                cache.clear();
+            }
+            cache.insert(svg.to_owned(), path.clone());
+        }
+        path
+    })
+}
+
 fn build(cmds: &[Cmd], ox: f64, oy: f64, k: f64, mut b: PathBuilder) -> Option<gpui::Path> {
     for c in cmds {
         match *c {
@@ -109,6 +153,10 @@ fn paint_items(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let clip = window.content_mask().bounds;
+    let outside = |top: f64, bottom: f64| {
+        oy + top > f64::from(clip.bottom()) || oy + bottom < f64::from(clip.top())
+    };
     while *at < items.len() {
         let item = &items[*at];
         *at += 1;
@@ -177,7 +225,6 @@ fn paint_items(
                 // One visible block can keep a very long strand in the scene.
                 // Reject hidden silhouettes before parsing and binning curves.
                 if let Some(surface) = surface {
-                    let clip = window.content_mask().bounds;
                     let bleed = (16. + stroke_width) * k;
                     if ox + x - bleed > f64::from(clip.right())
                         || oy + y - bleed > f64::from(clip.bottom())
@@ -187,9 +234,14 @@ fn paint_items(
                         continue;
                     }
                 }
-                let cmds = silhouette::parse_svg(svg);
+                let path = outline(svg);
+                let pad = stroke_width * k + 1.;
+                if outside(y + path.top * k - pad, y + path.bottom * k + pad) {
+                    continue;
+                }
+                let cmds = &path.commands;
                 if let Some(fill) = fill.as_deref().filter(|f| color(f, 1.0).a > 0.0)
-                    && let Some(path) = build(&cmds, ox + x, oy + y, k, PathBuilder::fill())
+                    && let Some(path) = build(cmds, ox + x, oy + y, k, PathBuilder::fill())
                 {
                     window.paint_path(path, color(fill, *opacity));
                 }
@@ -203,7 +255,7 @@ fn paint_items(
                         ..Default::default()
                     });
                     if let Some(path) = build(
-                        &cmds,
+                        cmds,
                         ox + x,
                         oy + y,
                         k,
@@ -213,7 +265,12 @@ fn paint_items(
                     }
                 }
             }
-            Item::Text(t) => paint_text(t, ox, oy, window, cx),
+            Item::Text(t) => {
+                if t.line_height <= 0. && outside(t.y - t.size, t.y + t.h + t.size) {
+                    continue;
+                }
+                paint_text(t, ox, oy, window, cx);
+            }
             Item::Icon {
                 x,
                 y,
@@ -227,6 +284,9 @@ fn paint_items(
                 name,
                 rotation,
             } => {
+                if outside(y - 1., y + h + 1.) {
+                    continue;
+                }
                 // The same SVG LucideIcon builds, drawn as a monochrome mask.
                 let svg = format!(
                     "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='{}' stroke='#000' stroke-width='{}' stroke-linecap='round' stroke-linejoin='round'>{}</svg>",
