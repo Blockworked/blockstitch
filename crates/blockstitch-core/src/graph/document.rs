@@ -16,6 +16,8 @@ use std::sync::Arc;
 /// notes parked around them, its variables, and its custom blocks. A host's
 /// own document type owns one rather than re-declaring the five collections;
 /// `#[serde(flatten)]` on that field keeps the wire format flat.
+// Equality only adds a pointer shortcut, so the derived hash still agrees.
+#[allow(clippy::derived_hash_with_manual_eq)]
 #[derive(Debug, Clone, Hash, Serialize, Deserialize)]
 #[serde(bound(serialize = "K: Serialize", deserialize = "K: Deserialize<'de>"))]
 pub struct BlockGraph<K> {
