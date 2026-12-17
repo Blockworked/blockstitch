@@ -1,6 +1,7 @@
 //! Part blocks only stack with parts, inside a body that takes them.
 
 use blockstitch_core::editor::PathStep;
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{
     BlockGraph, BlockKind, Connector, Fragment, InputValueType, Instruction,
 };
@@ -11,9 +12,9 @@ use serde::{Deserialize, Serialize};
 enum Block {
     Start,
     Say,
-    Window(Vec<Instruction<Block>>),
+    Window(Body<Block>),
     Label,
-    Button(Vec<Instruction<Block>>),
+    Button(Body<Block>),
 }
 
 impl BlockKind for Block {
@@ -34,13 +35,13 @@ impl BlockKind for Block {
             _ => Connector::Normal,
         }
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Window(body) | Block::Button(body), 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Window(body) | Block::Button(body), 0) => Some(body),
             _ => None,
@@ -60,10 +61,13 @@ fn graph() -> (BlockGraph<Block>, String, String, String) {
         0,
         vec![
             ins(Block::Start),
-            ins(Block::Window(vec![
-                ins(Block::Label),
-                ins(Block::Button(vec![ins(Block::Say)])),
-            ])),
+            ins(Block::Window(
+                vec![
+                    ins(Block::Label),
+                    ins(Block::Button(vec![ins(Block::Say)].into())),
+                ]
+                .into(),
+            )),
         ],
     );
     let say = g.add_strand(400, 0, vec![ins(Block::Say)]);
@@ -171,12 +175,15 @@ fn a_paste_must_not_mix_parts_and_normal_blocks() {
     };
     assert!(g.check_paste(&mixed).is_err());
     let wrong_inside = Fragment {
-        instructions: vec![ins(Block::Window(vec![ins(Block::Say)]))],
+        instructions: vec![ins(Block::Window(vec![ins(Block::Say)].into()))],
         comments: vec![],
     };
     assert!(g.check_paste(&wrong_inside).is_err());
     let parts = Fragment {
-        instructions: vec![ins(Block::Label), ins(Block::Button(vec![ins(Block::Say)]))],
+        instructions: vec![
+            ins(Block::Label),
+            ins(Block::Button(vec![ins(Block::Say)].into())),
+        ],
         comments: vec![],
     };
     assert!(g.check_paste(&parts).is_ok());

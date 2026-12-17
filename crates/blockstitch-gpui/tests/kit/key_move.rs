@@ -1,14 +1,14 @@
 //! Moving blocks with the keyboard, and comments as a reader meets them,
 //! through the toy host so every drop lands in the core document.
 
-use blockstitch_core::graph::Instruction;
+use blockstitch_core::graph::Body;
 use blockstitch_gpui::canvas::StitchCanvas;
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 
 use crate::access::{focused, named, tree};
 use crate::host::{Block, ToyHost};
 
-fn kinds(list: &[Instruction<Block>]) -> Vec<String> {
+fn kinds(list: &Body<Block>) -> Vec<String> {
     list.iter()
         .map(|i| match &i.kind {
             Block::Start => "Start".into(),

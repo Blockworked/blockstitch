@@ -2,6 +2,7 @@
 //! a host app fills in.
 
 mod block;
+mod body;
 mod canvas;
 mod dicts;
 mod document;
@@ -14,6 +15,7 @@ pub use block::{
     BlockDef, BlockPiece, BlockShape, InputChoice, InputUi, InputValueType, default_block_color,
     normalize_block_color, normalize_block_icon,
 };
+pub use body::Body;
 pub use canvas::{Comment, FloatingValue, Strand, VariableDef};
 pub use dicts::{
     DictDef, DictEntry, DictItem, DictStore, dict_lookup, dict_remove, dict_reporter_name_index,

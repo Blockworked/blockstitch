@@ -5,6 +5,7 @@ use blockstitch_core::editor::{
     BufferEffect, Created, EditCommand, EditContext, EditError, History, InstrPath,
     InstructionDestination, PathStep, canvas_edit,
 };
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{BlockGraph, BlockKind, InputValueType, Instruction};
 use blockstitch_core::value::Value;
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 enum Block {
     Start,
     Say(String),
-    Repeat(Vec<Instruction<Block>>),
+    Repeat(Body<Block>),
 }
 
 impl BlockKind for Block {
@@ -21,13 +22,13 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Start)
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat(body), 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat(body), 0) => Some(body),
             _ => None,
@@ -48,7 +49,7 @@ fn graph() -> (BlockGraph<Block>, String, String) {
         vec![
             Instruction::new(Block::Start),
             say("a"),
-            Instruction::new(Block::Repeat(vec![say("b")])),
+            Instruction::new(Block::Repeat(vec![say("b")].into())),
             say("c"),
         ],
     );
@@ -58,7 +59,7 @@ fn graph() -> (BlockGraph<Block>, String, String) {
 
 /// Each strand's blocks as text: `Say` by its word, `Repeat` with its body.
 fn shape(g: &BlockGraph<Block>) -> Vec<String> {
-    fn text(list: &[Instruction<Block>]) -> String {
+    fn text(list: &Body<Block>) -> String {
         list.iter()
             .map(|i| match &i.kind {
                 Block::Start => "start".to_string(),
@@ -168,7 +169,9 @@ fn a_whole_strand_merged_away_is_removed_and_keeps_its_ids() {
     assert!(out.changed);
     assert_eq!(shape(&g), ["start a repeat[b] c d e"]);
     assert!(g.strand(&loose).is_none());
-    let moved: Vec<String> = g.strands[0].instructions[4..]
+    let moved: Vec<String> = g.strands[0]
+        .instructions
+        .range(4..)
         .iter()
         .map(|i| i.id.clone())
         .collect();

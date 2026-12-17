@@ -6,6 +6,7 @@ use blockstitch_core::editor::{
     EditError, EditSession, History, NumberSpelling, PathStep, ValueBuffers, ValueDestination,
     ValueLocation, apply_buffer_effects, canvas_edit,
 };
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{BlockDef, BlockGraph, BlockKind, InputValueType, Instruction};
 use blockstitch_core::value::{Op, Value};
 use serde::{Deserialize, Serialize};
@@ -15,10 +16,7 @@ enum Block {
     Start,
     Say(Value),
     Wait(Value),
-    Repeat {
-        count: Value,
-        body: Vec<Instruction<Block>>,
-    },
+    Repeat { count: Value, body: Body<Block> },
 }
 
 impl BlockKind for Block {
@@ -32,13 +30,13 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Start)
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
@@ -76,7 +74,7 @@ fn graph() -> (BlockGraph<Block>, String) {
             Instruction::new(Block::Wait(Value::number(5.0))),
             Instruction::new(Block::Repeat {
                 count: Value::number(3.0),
-                body: vec![Instruction::new(Block::Say(Value::text("hi")))],
+                body: vec![Instruction::new(Block::Say(Value::text("hi")))].into(),
             }),
         ],
     );

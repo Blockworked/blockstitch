@@ -2,6 +2,7 @@
 //! [`Instruction`] wrapper and the traversals built on it.
 
 use crate::graph::block::{BlockDef, InputValueType};
+use crate::graph::body::Body;
 use crate::value::Value;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -52,13 +53,13 @@ pub trait BlockKind:
     }
 
     /// Read-only counterpart to [`BlockKind::body_mut`].
-    fn body(&self, _slot: u8) -> Option<&Vec<Instruction<Self>>> {
+    fn body(&self, _slot: u8) -> Option<&Body<Self>> {
         None
     }
 
     /// The nested instruction list for `slot` - an `if`'s body (`0`), or an
     /// if/else's two branches (`0`/`1`). The primitive nesting builds on.
-    fn body_mut(&mut self, _slot: u8) -> Option<&mut Vec<Instruction<Self>>> {
+    fn body_mut(&mut self, _slot: u8) -> Option<&mut Body<Self>> {
         None
     }
 
@@ -93,7 +94,7 @@ pub trait BlockKind:
     /// The branch bodies of a command-position invocation of `block_id`, in
     /// the definition's branch order, so editing the block can keep them
     /// with their branch.
-    fn call_branches_mut(&mut self, _block_id: &str) -> Option<&mut Vec<Vec<Instruction<Self>>>> {
+    fn call_branches_mut(&mut self, _block_id: &str) -> Option<&mut Vec<Body<Self>>> {
         None
     }
 
@@ -161,7 +162,7 @@ pub struct Instruction<K> {
 }
 
 /// A visitor over a call's branch bodies.
-type BranchBodiesMut<'a, K> = dyn FnMut(&mut Vec<Vec<Instruction<K>>>) + 'a;
+type BranchBodiesMut<'a, K> = dyn FnMut(&mut Vec<Body<K>>) + 'a;
 
 impl<K> Instruction<K> {
     pub fn new(kind: K) -> Self {
@@ -177,11 +178,11 @@ impl<K: BlockKind> Instruction<K> {
         self.kind.is_header()
     }
 
-    pub fn body(&self, slot: u8) -> Option<&Vec<Instruction<K>>> {
+    pub fn body(&self, slot: u8) -> Option<&Body<K>> {
         self.kind.body(slot)
     }
 
-    pub fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<K>>> {
+    pub fn body_mut(&mut self, slot: u8) -> Option<&mut Body<K>> {
         self.kind.body_mut(slot)
     }
 
@@ -369,7 +370,7 @@ mod tests {
         Set(String, Value),
         // Writes two variables and a list, like a "find" block.
         Find { x: String, y: String, hits: String },
-        Repeat(Vec<Instruction<Block>>),
+        Repeat(Body<Block>),
     }
 
     impl BlockKind for Block {
@@ -378,13 +379,13 @@ mod tests {
                 f(value, InputValueType::Any);
             }
         }
-        fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+        fn body(&self, slot: u8) -> Option<&Body<Block>> {
             match (self, slot) {
                 (Block::Repeat(body), 0) => Some(body),
                 _ => None,
             }
         }
-        fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+        fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
             match (self, slot) {
                 (Block::Repeat(body), 0) => Some(body),
                 _ => None,
@@ -417,10 +418,13 @@ mod tests {
             y: "b".into(),
             hits: "a".into(),
         };
-        let nested = Instruction::new(Block::Repeat(vec![
-            Instruction::new(find.clone()),
-            Instruction::new(Block::Set("c".into(), var("b"))),
-        ]));
+        let nested = Instruction::new(Block::Repeat(
+            vec![
+                Instruction::new(find.clone()),
+                Instruction::new(Block::Set("c".into(), var("b"))),
+            ]
+            .into(),
+        ));
         graph.push_strand(crate::graph::Strand::with_instructions(
             0,
             0,

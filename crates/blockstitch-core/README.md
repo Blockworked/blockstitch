@@ -76,7 +76,7 @@ A small host, compiled and run as this crate's doctest:
 
 ```rust
 use blockstitch_core::editor::{EditCommand, EditContext, PathStep, ValueLocation};
-use blockstitch_core::graph::{BlockGraph, BlockKind, InputValueType, Instruction, RefKind};
+use blockstitch_core::graph::{BlockGraph, BlockKind, Body, InputValueType, Instruction, RefKind};
 use blockstitch_core::value::Value;
 use serde::{Deserialize, Serialize};
 
@@ -86,7 +86,7 @@ enum Block {
     Start,
     Say { text: Value },
     SetVariable { name: String, value: Value },
-    Repeat { count: Value, body: Vec<Instruction<Block>> },
+    Repeat { count: Value, body: Body<Block> },
 }
 
 impl BlockKind for Block {
@@ -103,13 +103,13 @@ impl BlockKind for Block {
         matches!(self, Block::Start)
     }
     // Nested bodies: `body` for walks and copies, `body_mut` for edits.
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
@@ -138,7 +138,7 @@ let strand = graph.add_strand(0, 0, vec![
     Instruction::new(Block::Start),
     Instruction::new(Block::Repeat {
         count: Value::number(3.0),
-        body: vec![Instruction::new(Block::SetVariable { name: "score".into(), value: Value::number(0.0) })],
+        body: vec![Instruction::new(Block::SetVariable { name: "score".into(), value: Value::number(0.0) })].into(),
     }),
 ]);
 

@@ -2,8 +2,8 @@
 
 use blockstitch_core::editor::{EditCommand, EditContext, History, PathStep, ValueLocation};
 use blockstitch_core::graph::{
-    BlockDef, BlockGraph, BlockKind, BlockPiece, BlockShape, InputValueType, Instruction, Strand,
-    from_frontend, to_frontend,
+    BlockDef, BlockGraph, BlockKind, BlockPiece, BlockShape, Body, InputValueType, Instruction,
+    Strand, from_frontend, to_frontend,
 };
 use blockstitch_core::value::Value;
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,7 @@ enum FixtureInstruction {
     },
     Repeat {
         count: Value,
-        body: Vec<Instruction<FixtureInstruction>>,
+        body: Body<FixtureInstruction>,
     },
     CallBlock {
         block_id: String,
@@ -46,14 +46,14 @@ impl BlockKind for FixtureInstruction {
         }
     }
 
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Self>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Self>> {
         match (self, slot) {
             (Self::Repeat { body, .. }, 0) => Some(body),
             _ => None,
         }
     }
 
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Self>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Self>> {
         match (self, slot) {
             (Self::Repeat { body, .. }, 0) => Some(body),
             _ => None,
@@ -148,12 +148,14 @@ fn fixture() -> BlockGraph<FixtureInstruction> {
                             id: format!("inner-{procedure}"),
                             kind: FixtureInstruction::Repeat {
                                 count: Value::number(3.0),
-                                body: calls,
+                                body: calls.into(),
                             },
-                        }],
+                        }]
+                        .into(),
                     },
                 },
-            ],
+            ]
+            .into(),
         });
     }
     graph

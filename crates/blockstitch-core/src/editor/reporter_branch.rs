@@ -6,7 +6,7 @@
 //! [`BlockGraph::close_reporter_branches`] writes them back.
 
 use crate::editor::location::ValueLocation;
-use crate::graph::{BlockGraph, BlockKind, Instruction, Strand};
+use crate::graph::{BlockGraph, BlockKind, Body, Instruction, Strand};
 use crate::value::Value;
 use serde::Deserialize;
 use serde_json::Value as Json;
@@ -137,7 +137,7 @@ impl<K: BlockKind> BlockGraph<K> {
             id: id.into(),
             x: 0,
             y: 0,
-            instructions,
+            instructions: instructions.into(),
         });
         open.push(Branch {
             id: id.into(),
@@ -169,7 +169,7 @@ impl<K: BlockKind> BlockGraph<K> {
     ) -> Result<(), String> {
         let instructions = match self.strands.iter().position(|s| s.id == branch.id) {
             Some(index) => std::sync::Arc::unwrap_or_clone(self.strands.remove(index)).instructions,
-            None => Vec::new(),
+            None => Body::new(),
         };
         if instructions
             .iter()

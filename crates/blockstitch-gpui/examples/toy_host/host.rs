@@ -2,6 +2,7 @@
 //! vocabulary on `blockstitch-core`, and every canvas event turned into a
 //! core edit, one undo step each.
 
+use blockstitch_core::graph::Body;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -30,17 +31,9 @@ use serde_json::json;
 #[serde(tag = "type")]
 pub enum Block {
     Start,
-    Say {
-        text: Value,
-    },
-    SetVariable {
-        name: String,
-        value: Value,
-    },
-    Repeat {
-        count: Value,
-        body: Vec<Instruction<Block>>,
-    },
+    Say { text: Value },
+    SetVariable { name: String, value: Value },
+    Repeat { count: Value, body: Body<Block> },
 }
 
 impl BlockKind for Block {
@@ -55,13 +48,13 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Start)
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
@@ -112,7 +105,8 @@ impl Default for Host {
                     count: Value::number(3.0),
                     body: vec![Instruction::new(Block::Say {
                         text: Value::text("Hello!"),
-                    })],
+                    })]
+                    .into(),
                 }),
             ],
         );

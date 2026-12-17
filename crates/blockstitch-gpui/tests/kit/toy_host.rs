@@ -3,8 +3,8 @@
 //! step per gesture.
 
 use crate::host;
+use blockstitch_core::graph::Body;
 
-use blockstitch_core::graph::Instruction;
 use blockstitch_core::value::Value;
 use blockstitch_gpui::load_fonts;
 use blockstitch_view::palette_panel::Target;
@@ -36,7 +36,7 @@ fn drag(cx: &mut VisualTestContext, from: (f64, f64), to: (f64, f64)) {
     frame(cx);
 }
 
-fn kinds(list: &[Instruction<Block>]) -> Vec<String> {
+fn kinds(list: &Body<Block>) -> Vec<String> {
     list.iter()
         .map(|i| match &i.kind {
             Block::Start => "Start".into(),

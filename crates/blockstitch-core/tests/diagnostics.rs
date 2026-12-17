@@ -3,6 +3,7 @@
 use blockstitch_core::diagnostics::{
     BlockEvent, BlockMarks, BlockTrace, CallSite, CanvasMarks, RunStrand,
 };
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{BlockGraph, BlockKind, InputValueType, Instruction, Strand};
 use blockstitch_core::value::{Evaluated, StructuredValue, Value};
 use serde::{Deserialize, Serialize};
@@ -118,7 +119,7 @@ fn events_and_marks_keep_their_wire_names() {
 #[derive(Debug, Clone, PartialEq, Hash, Deserialize, Serialize)]
 enum HostBlock {
     Call(String),
-    Scope(Vec<Instruction<Self>>),
+    Scope(Body<Self>),
     Fail,
     Next,
 }
@@ -126,7 +127,7 @@ enum HostBlock {
 impl BlockKind for HostBlock {
     fn visit_values_mut(&mut self, _: &mut dyn FnMut(&mut Value, InputValueType)) {}
 
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Self>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Self>> {
         match (self, slot) {
             (Self::Scope(body), 0) => Some(body),
             _ => None,
@@ -138,8 +139,11 @@ impl BlockKind for HostBlock {
 fn a_nested_failure_keeps_its_strand_callers_and_inspector_values_after_reopen() {
     let fail = Instruction::new(HostBlock::Fail);
     let fail_id = fail.id.clone();
-    let mut inner =
-        Strand::with_instructions(0, 0, vec![Instruction::new(HostBlock::Scope(vec![fail]))]);
+    let mut inner = Strand::with_instructions(
+        0,
+        0,
+        vec![Instruction::new(HostBlock::Scope(vec![fail].into()))],
+    );
     inner.id = "inner".into();
     let inner_call = Instruction::new(HostBlock::Call(inner.id.clone()));
     let inner_call_id = inner_call.id.clone();

@@ -1,7 +1,7 @@
 //! Addressing an instruction on the canvas: which strand, then which index
 //! at which nesting level.
 
-use crate::graph::{BlockKind, Instruction};
+use crate::graph::{BlockKind, Body};
 use serde::{Deserialize, Serialize};
 
 /// One step of an [`InstrPath`]: an index into an instruction list, plus
@@ -34,9 +34,9 @@ pub type InstrPath = Vec<PathStep>;
 /// Resolves an [`InstrPath`] to `(parent_list, local_index)` - read-only
 /// counterpart to [`resolve_body_mut`], for checks that only look.
 pub fn resolve_body<'a, K: BlockKind>(
-    instructions: &'a [Instruction<K>],
+    instructions: &'a Body<K>,
     path: &[PathStep],
-) -> Option<(&'a [Instruction<K>], usize)> {
+) -> Option<(&'a Body<K>, usize)> {
     let (first, rest) = path.split_first()?;
     if rest.is_empty() {
         return Some((instructions, first.index));
@@ -46,12 +46,12 @@ pub fn resolve_body<'a, K: BlockKind>(
 }
 
 /// Resolves an [`InstrPath`] to `(parent_list, local_index)` - every
-/// instruction edit does its `Vec` op on that list at that index. The index
+/// instruction edit does its list op on that list at that index. The index
 /// isn't bounds-checked: an insert may legitimately be one past the end.
 pub fn resolve_body_mut<'a, K: BlockKind>(
-    instructions: &'a mut Vec<Instruction<K>>,
+    instructions: &'a mut Body<K>,
     path: &[PathStep],
-) -> Option<(&'a mut Vec<Instruction<K>>, usize)> {
+) -> Option<(&'a mut Body<K>, usize)> {
     let (first, rest) = path.split_first()?;
     if rest.is_empty() {
         return Some((instructions, first.index));
