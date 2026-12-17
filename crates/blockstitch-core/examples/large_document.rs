@@ -131,7 +131,7 @@ fn fixture() -> BlockGraph<FixtureInstruction> {
                 })
                 .collect()
         };
-        graph.strands.push(Strand {
+        graph.push_strand(Strand {
             id: format!("strand-{procedure}"),
             x: (procedure % 8) as i32 * 850,
             y: (procedure / 8) as i32 * 1350,
