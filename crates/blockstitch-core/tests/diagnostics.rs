@@ -149,9 +149,9 @@ fn a_nested_failure_keeps_its_strand_callers_and_inspector_values_after_reopen()
     let next = Instruction::new(HostBlock::Next);
     let graph = BlockGraph {
         strands: vec![
-            Strand::with_instructions(0, 0, vec![outer_call, next]),
-            outer,
-            inner,
+            Strand::with_instructions(0, 0, vec![outer_call, next]).into(),
+            outer.into(),
+            inner.into(),
         ],
         ..BlockGraph::new()
     };
