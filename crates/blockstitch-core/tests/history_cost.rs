@@ -108,7 +108,7 @@ fn reads_var(n: f64) -> Value {
 }
 
 fn leaf(i: usize) -> Instruction<Block> {
-    if i % 2 == 0 {
+    if i.is_multiple_of(2) {
         Instruction::new(Block::Say(reads_var(i as f64)))
     } else {
         Instruction::new(Block::Wait(reads_var(i as f64)))
@@ -413,6 +413,20 @@ fn fixtures_are_the_sizes_the_study_names() {
     with_sources(Seeded::new(1, chrono::NaiveDateTime::default()), || {
         assert_eq!(count_blocks(&build(Fixture::A)), 3000);
         assert_eq!(count_blocks(&build(Fixture::B)), 8000);
+    });
+}
+
+#[test]
+fn a_snapshot_shares_every_strand_an_edit_leaves_alone() {
+    with_sources(Seeded::new(2, chrono::NaiveDateTime::default()), || {
+        let mut graph = build(Fixture::A);
+        let snapshot = graph.clone();
+        let id = graph.strands[3].id.clone();
+        graph.strand_mut(&id).unwrap().instructions.pop();
+        for (now, before) in graph.strands.iter().zip(&snapshot.strands) {
+            let shared = std::sync::Arc::ptr_eq(now, before);
+            assert_eq!(shared, now.id != id, "strand {}", now.id);
+        }
     });
 }
 

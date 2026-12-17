@@ -9,6 +9,7 @@ use crate::graph::{
 };
 use crate::value::{Evaluated, Value, operator_kind};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Horizontal gap between a freshly spawned strand and the rightmost
 /// existing one, so new stacks don't pile up on top of each other.
@@ -196,7 +197,7 @@ impl<K: BlockKind> BlockGraph<K> {
         let new_id = (!tail.is_empty()).then(|| {
             let strand = Strand::with_instructions(x, y, tail);
             let id = strand.id.clone();
-            self.strands.push(strand);
+            self.push_strand(strand);
             id
         });
         if strand_now_empty {
@@ -262,7 +263,7 @@ impl<K: BlockKind> BlockGraph<K> {
     pub fn add_strand(&mut self, x: i32, y: i32, instructions: Vec<Instruction<K>>) -> String {
         let strand = Strand::with_instructions(x, y, instructions);
         let id = strand.id.clone();
-        self.strands.push(strand);
+        self.push_strand(strand);
         id
     }
 
@@ -343,15 +344,15 @@ impl<K: BlockKind> BlockGraph<K> {
             .iter()
             .position(|s| s.id == dragged_id)
             .ok_or("Unknown dragged strand")?;
-        let dragged = self.strands.remove(dragged_pos);
+        let dragged = Arc::unwrap_or_clone(self.strands.remove(dragged_pos));
         // Target vanished (e.g. a concurrent edit) - put the dragged strand
         // back rather than silently dropping its instructions.
         let Some(target) = self.strand_mut(target_id) else {
-            self.strands.push(dragged);
+            self.push_strand(dragged);
             return Err("Unknown target strand".to_string());
         };
         let Some((list, index)) = resolve_body_mut(&mut target.instructions, path) else {
-            self.strands.push(dragged);
+            self.push_strand(dragged);
             return Err("Unknown target instruction path".to_string());
         };
         let index = index.min(list.len());
