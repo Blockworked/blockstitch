@@ -355,6 +355,10 @@ impl<K: BlockKind> BlockGraph<K> {
     /// Drops any comment attached to an instruction that no longer exists.
     /// Call after any mutation that can remove instructions or strands.
     pub fn prune_orphaned_comments(&mut self) {
+        // The id walk costs a pass over every block, so skip it with nothing attached.
+        if self.comments.iter().all(|c| c.attached_to.is_none()) {
+            return;
+        }
         let live = self.instruction_ids();
         self.comments
             .retain(|c| c.attached_to.as_deref().is_none_or(|id| live.contains(id)));
