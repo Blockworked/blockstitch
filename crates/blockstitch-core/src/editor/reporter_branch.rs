@@ -133,7 +133,7 @@ impl<K: BlockKind> BlockGraph<K> {
         }
         bodies.resize_with(bodies.len().max(address.slot + 1), Vec::new);
         let instructions = read(&bodies[address.slot])?;
-        self.strands.push(Strand {
+        self.push_strand(Strand {
             id: id.into(),
             x: 0,
             y: 0,
@@ -168,7 +168,7 @@ impl<K: BlockKind> BlockGraph<K> {
         write: &dyn Fn(&Instruction<K>) -> Result<Json, String>,
     ) -> Result<(), String> {
         let instructions = match self.strands.iter().position(|s| s.id == branch.id) {
-            Some(index) => self.strands.remove(index).instructions,
+            Some(index) => std::sync::Arc::unwrap_or_clone(self.strands.remove(index)).instructions,
             None => Vec::new(),
         };
         if instructions

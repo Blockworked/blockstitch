@@ -421,7 +421,7 @@ mod tests {
             Instruction::new(find.clone()),
             Instruction::new(Block::Set("c".into(), var("b"))),
         ]));
-        graph.strands.push(crate::graph::Strand::with_instructions(
+        graph.push_strand(crate::graph::Strand::with_instructions(
             0,
             0,
             vec![Instruction::new(find), nested],

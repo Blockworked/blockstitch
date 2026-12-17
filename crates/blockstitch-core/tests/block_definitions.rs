@@ -546,8 +546,7 @@ fn renaming_a_branch_follows_its_runs_in_the_body() {
     );
     let run = |name: &str| Instruction::new(Block::RunBranch(name.into()));
     let body = g
-        .strands
-        .iter_mut()
+        .strands_mut()
         .find(|s| s.block_header_id() == Some(id.as_str()))
         .unwrap();
     body.instructions.push(Instruction::new(Block::Repeat {

@@ -10,6 +10,7 @@ use crate::graph::new_id;
 use crate::value::{Evaluated, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// One block-editor canvas: its instruction stacks, the value blocks and
 /// notes parked around them, its variables, and its custom blocks. A host's
@@ -18,8 +19,10 @@ use std::collections::{HashMap, HashSet};
 #[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(bound(serialize = "K: Serialize", deserialize = "K: Deserialize<'de>"))]
 pub struct BlockGraph<K> {
+    /// Shared between copies: cloning the graph bumps one count per strand,
+    /// and a write copies only the strand it touches (see [`Self::strand_mut`]).
     #[serde(default = "Vec::new")]
-    pub strands: Vec<Strand<K>>,
+    pub strands: Vec<Arc<Strand<K>>>,
     /// Value blocks parked on open canvas - see [`FloatingValue`].
     #[serde(default)]
     pub floating_values: Vec<FloatingValue>,
@@ -61,11 +64,32 @@ impl<K> BlockGraph<K> {
     }
 
     pub fn strand(&self, id: &str) -> Option<&Strand<K>> {
-        self.strands.iter().find(|s| s.id == id)
+        self.strands.iter().find(|s| s.id == id).map(|s| &**s)
     }
 
-    pub fn strand_mut(&mut self, id: &str) -> Option<&mut Strand<K>> {
-        self.strands.iter_mut().find(|s| s.id == id)
+    /// The strand, writable. Copies it first if a snapshot still shares it.
+    pub fn strand_mut(&mut self, id: &str) -> Option<&mut Strand<K>>
+    where
+        K: Clone,
+    {
+        self.strands
+            .iter_mut()
+            .find(|s| s.id == id)
+            .map(Arc::make_mut)
+    }
+
+    /// Every strand, writable. Copies each one a snapshot still shares, so
+    /// prefer [`Self::strand_mut`] when only one changes.
+    pub fn strands_mut(&mut self) -> impl Iterator<Item = &mut Strand<K>>
+    where
+        K: Clone,
+    {
+        self.strands.iter_mut().map(Arc::make_mut)
+    }
+
+    /// Adds a strand at the end.
+    pub fn push_strand(&mut self, strand: Strand<K>) {
+        self.strands.push(Arc::new(strand));
     }
 
     pub fn floating_value(&self, id: &str) -> Option<&FloatingValue> {
@@ -291,7 +315,7 @@ impl<K: BlockKind> BlockGraph<K> {
 
     /// Mutable counterpart to [`BlockGraph::walk_instructions`].
     pub fn walk_instructions_mut(&mut self, f: &mut dyn FnMut(&mut Instruction<K>)) {
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.walk_mut(&mut *f);
             }
@@ -312,6 +336,7 @@ impl<K: BlockKind> BlockGraph<K> {
         self.strands
             .iter()
             .find(|s| s.block_header_id() == Some(block_id))
+            .map(|s| &**s)
     }
 
     /// Every instruction id reachable from any strand, nested ones included
@@ -350,7 +375,7 @@ impl<K: BlockKind> BlockGraph<K> {
         }
         var.name = trimmed.clone();
         let new = trimmed.as_str();
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.rename_var(old, new);
             }
@@ -381,7 +406,7 @@ impl<K: BlockKind> BlockGraph<K> {
         }
         list.name = trimmed.clone();
         let new = trimmed.as_str();
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.rename_list(old, new);
             }
@@ -412,7 +437,7 @@ impl<K: BlockKind> BlockGraph<K> {
         }
         dict.name = trimmed.clone();
         let new = trimmed.as_str();
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.rename_dict(old, new);
             }
@@ -445,15 +470,14 @@ impl<K: BlockKind> BlockGraph<K> {
             description: String::new(),
         });
         let header = Instruction::new(header(&id));
-        self.strands
-            .push(Strand::with_instructions(x, y, vec![header]));
+        self.push_strand(Strand::with_instructions(x, y, vec![header]));
         id
     }
 
     /// Renames `Value::Param` reads within `block_id`'s own body. The
     /// caller still updates [`BlockDef::pieces`] separately.
     pub fn rename_block_input_body(&mut self, block_id: &str, old: &str, new: &str) {
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             if strand.block_header_id() == Some(block_id) {
                 for ins in &mut strand.instructions {
                     ins.rename_param(old, new);
@@ -465,7 +489,7 @@ impl<K: BlockKind> BlockGraph<K> {
     /// Renames `old` to `new` in every [`BlockKind::branch_ref_mut`] inside
     /// the block's own body, so a renamed branch piece keeps running.
     pub fn rename_block_branch_body(&mut self, block_id: &str, old: &str, new: &str) {
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             if strand.block_header_id() == Some(block_id) {
                 for ins in &mut strand.instructions {
                     ins.walk_mut(&mut |child| {
@@ -516,7 +540,7 @@ impl<K: BlockKind> BlockGraph<K> {
                 })
                 .collect();
         };
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.for_each_call_args_mut(block_id, &mut rebuild);
             }
@@ -565,7 +589,7 @@ impl<K: BlockKind> BlockGraph<K> {
                 })
                 .collect();
         }
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.for_each_call_branches_mut(block_id, &mut |b| remap(b, &mapping), &mut |b| {
                     remap(b, &mapping)
@@ -585,7 +609,7 @@ impl<K: BlockKind> BlockGraph<K> {
         self.block_defs.retain(|b| b.id != block_id);
         self.strands
             .retain(|s| s.block_header_id() != Some(block_id));
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             strand
                 .instructions
                 .retain(|ins| !ins.kind.calls_block(block_id));
@@ -610,7 +634,7 @@ impl<K: BlockKind> BlockGraph<K> {
     /// custom block's call sites need [`BlockDef`] lookups the instruction
     /// can't do itself, so they're handled here rather than per-kind.
     pub fn migrate_bool_slots(&mut self) {
-        for strand in &mut self.strands {
+        for strand in self.strands_mut() {
             for ins in &mut strand.instructions {
                 ins.migrate_bool_slots();
             }
@@ -638,7 +662,7 @@ impl<K: BlockKind> BlockGraph<K> {
                     }
                 }
             };
-            for strand in &mut self.strands {
+            for strand in self.strands_mut() {
                 for ins in &mut strand.instructions {
                     ins.for_each_call_args_mut(&block_id, &mut repair);
                 }
