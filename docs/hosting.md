@@ -20,10 +20,12 @@ that reads the machine or the game world stay in the host.
 
 Rust side: a vocabulary and a document. The crate README has the same
 host as a compiled doctest.
+Nested bodies are `Body` lists, an imbl tree vector, so an undo copy
+shares every part an edit leaves alone; build one from a `Vec` with `.into()`.
 
 ```rust
 use blockstitch_core::editor::{EditCommand, EditContext, History};
-use blockstitch_core::graph::{BlockGraph, BlockKind, InputValueType, Instruction, RefKind};
+use blockstitch_core::graph::{BlockGraph, BlockKind, Body, InputValueType, Instruction, RefKind};
 use blockstitch_core::value::Value;
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
@@ -32,7 +34,7 @@ enum Block {
     Start,
     Say { text: Value },
     SetVariable { name: String, value: Value },
-    Repeat { count: Value, body: Vec<Instruction<Block>> },
+    Repeat { count: Value, body: Body<Block> },
 }
 
 impl BlockKind for Block {
@@ -45,10 +47,10 @@ impl BlockKind for Block {
         }
     }
     fn is_header(&self) -> bool { matches!(self, Block::Start) }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) { (Block::Repeat { body, .. }, 0) => Some(body), _ => None }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) { (Block::Repeat { body, .. }, 0) => Some(body), _ => None }
     }
     // The field ids the QML rows below name, so typing and drops reach the slot.

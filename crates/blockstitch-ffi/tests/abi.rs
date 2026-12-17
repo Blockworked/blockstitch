@@ -1,5 +1,6 @@
 // The ABI over a stand-in vocabulary: sessions, the envelope, typed edits
 // with one undo step each, and the shared evaluator.
+use blockstitch_core::graph::Body;
 use std::ffi::{CStr, CString};
 use std::ops::{Deref, DerefMut};
 
@@ -25,10 +26,10 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Start)
     }
-    fn body(&self, _: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, _: u8) -> Option<&Body<Block>> {
         None
     }
-    fn body_mut(&mut self, _: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, _: u8) -> Option<&mut Body<Block>> {
         None
     }
     fn value_slot_mut(&mut self, field: &str) -> Option<&mut Value> {
@@ -73,9 +74,11 @@ impl Host for Session {
             "snapshot" => serde_json::to_value(&*self.doc).map_err(|e| e.to_string()),
             "add_strand" => {
                 let kinds: Vec<Block> = arg(args, "instructions")?;
-                let id =
-                    self.doc
-                        .add_strand(0, 0, kinds.into_iter().map(Instruction::new).collect());
+                let id = self.doc.add_strand(
+                    0,
+                    0,
+                    kinds.into_iter().map(Instruction::new).collect::<Vec<_>>(),
+                );
                 Ok(json!(id))
             }
             "edit" => {

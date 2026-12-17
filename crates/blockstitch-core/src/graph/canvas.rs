@@ -1,6 +1,7 @@
 //! Everything that sits on the canvas: instruction stacks, parked value
 //! blocks, notes, and declared variables.
 
+use crate::graph::body::Body;
 use crate::graph::instruction::{BlockKind, Instruction};
 use crate::graph::new_id;
 use crate::value::{Evaluated, Value};
@@ -14,7 +15,10 @@ fn default_strand_id() -> String {
 /// instruction is a header ([`BlockKind::is_header`]); without one it stays
 /// persisted but inert.
 #[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(bound(serialize = "K: Serialize", deserialize = "K: Deserialize<'de>"))]
+#[serde(bound(
+    serialize = "K: Serialize",
+    deserialize = "K: Deserialize<'de> + Clone"
+))]
 pub struct Strand<K> {
     #[serde(default = "default_strand_id")]
     pub id: String,
@@ -22,8 +26,8 @@ pub struct Strand<K> {
     pub x: i32,
     #[serde(default)]
     pub y: i32,
-    #[serde(default = "Vec::new")]
-    pub instructions: Vec<Instruction<K>>,
+    #[serde(default)]
+    pub instructions: Body<K>,
 }
 
 impl<K> Strand<K> {
@@ -33,17 +37,20 @@ impl<K> Strand<K> {
             id: new_id(),
             x,
             y,
-            instructions: Vec::new(),
+            instructions: Body::new(),
         }
     }
 
     /// A fresh strand parked at `(x, y)` holding `instructions`.
-    pub fn with_instructions(x: i32, y: i32, instructions: Vec<Instruction<K>>) -> Self {
+    pub fn with_instructions(x: i32, y: i32, instructions: impl Into<Body<K>>) -> Self
+    where
+        K: Clone,
+    {
         Self {
             id: new_id(),
             x,
             y,
-            instructions,
+            instructions: instructions.into(),
         }
     }
 }

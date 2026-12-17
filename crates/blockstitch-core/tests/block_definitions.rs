@@ -1,6 +1,7 @@
 //! Editing a custom block's definition: call sites follow inputs and branches
 //! by piece id wherever they're nested, and bad definitions are refused.
 
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{
     BlockDef, BlockGraph, BlockKind, BlockPiece, BlockShape, InputValueType, Instruction,
 };
@@ -13,12 +14,12 @@ enum Block {
     Say(Value),
     Repeat {
         count: Value,
-        body: Vec<Instruction<Block>>,
+        body: Body<Block>,
     },
     Call {
         block_id: String,
         args: Vec<Value>,
-        branches: Vec<Vec<Instruction<Block>>>,
+        branches: Vec<Body<Block>>,
     },
     RunBranch(String),
 }
@@ -37,14 +38,14 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Header(_))
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             (Block::Call { branches, .. }, slot) => branches.get(slot as usize),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             (Block::Call { branches, .. }, slot) => branches.get_mut(slot as usize),
@@ -60,7 +61,7 @@ impl BlockKind for Block {
             _ => None,
         }
     }
-    fn call_branches_mut(&mut self, id: &str) -> Option<&mut Vec<Vec<Instruction<Block>>>> {
+    fn call_branches_mut(&mut self, id: &str) -> Option<&mut Vec<Body<Block>>> {
         match self {
             Block::Call {
                 block_id, branches, ..
@@ -108,11 +109,7 @@ fn branch(id: &str, name: &str) -> BlockPiece {
 fn say(text: &str) -> Instruction<Block> {
     Instruction::new(Block::Say(Value::text(text)))
 }
-fn call(
-    block_id: &str,
-    args: Vec<Value>,
-    branches: Vec<Vec<Instruction<Block>>>,
-) -> Instruction<Block> {
+fn call(block_id: &str, args: Vec<Value>, branches: Vec<Body<Block>>) -> Instruction<Block> {
     Instruction::new(Block::Call {
         block_id: block_id.into(),
         args,
@@ -149,7 +146,7 @@ fn nested_caller(g: &mut BlockGraph<Block>, id: &str) {
     let caller = call(id, vec![Value::number(1.0), inner], vec![]);
     let repeat = Instruction::new(Block::Repeat {
         count: Value::number(2.0),
-        body: vec![caller],
+        body: vec![caller].into(),
     });
     g.add_strand(0, 0, vec![repeat]);
 }
@@ -259,7 +256,7 @@ fn branch_bodies_stay_with_their_branch() {
     let inner = call(
         &id,
         vec![],
-        vec![vec![say("inner p")], vec![say("inner q")]],
+        vec![vec![say("inner p")].into(), vec![say("inner q")].into()],
     );
     g.add_strand(
         0,
@@ -267,7 +264,7 @@ fn branch_bodies_stay_with_their_branch() {
         vec![call(
             &id,
             vec![],
-            vec![vec![inner, say("p")], vec![say("q")]],
+            vec![vec![inner, say("p")].into(), vec![say("q")].into()],
         )],
     );
     let floating = Value::Call {
@@ -551,7 +548,7 @@ fn renaming_a_branch_follows_its_runs_in_the_body() {
         .unwrap();
     body.instructions.push(Instruction::new(Block::Repeat {
         count: Value::number(2.0),
-        body: vec![run("action")],
+        body: vec![run("action")].into(),
     }));
     // Someone else's body keeps its own branch of the same name.
     g.add_strand(0, 0, vec![run("action")]);

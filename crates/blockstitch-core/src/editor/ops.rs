@@ -4,8 +4,8 @@
 use crate::editor::location::ValueLocation;
 use crate::editor::path::{PathStep, resolve_body, resolve_body_mut};
 use crate::graph::{
-    BlockDef, BlockGraph, BlockKind, BlockPiece, BlockShape, Comment, Connector, FloatingValue,
-    Instruction, Strand, normalize_block_color,
+    BlockDef, BlockGraph, BlockKind, BlockPiece, BlockShape, Body, Comment, Connector,
+    FloatingValue, Instruction, Strand, normalize_block_color,
 };
 use crate::value::{Evaluated, Value, operator_kind};
 use std::collections::HashMap;
@@ -101,17 +101,20 @@ impl<K: BlockKind> BlockGraph<K> {
 
     /// Parts only stack with parts, inside a body that takes them; every
     /// other block stays out of such a body.
-    fn check_connectors(
+    fn check_connectors<'m>(
         &self,
         strand_id: &str,
         path: &[PathStep],
-        moving: &[Instruction<K>],
+        moving: impl IntoIterator<Item = &'m Instruction<K>>,
         moving_top: Option<usize>,
-    ) -> Result<(), String> {
+    ) -> Result<(), String>
+    where
+        K: 'm,
+    {
         let Some(want) = self.list_connector(strand_id, path, moving_top) else {
             return Ok(());
         };
-        if moving.iter().all(|ins| ins.kind.connector() == want) {
+        if moving.into_iter().all(|ins| ins.kind.connector() == want) {
             return Ok(());
         }
         Err(connector_error::<K>(want))
@@ -260,7 +263,7 @@ impl<K: BlockKind> BlockGraph<K> {
 
     /// Creates a detached strand at `(x, y)` holding `instructions`
     /// verbatim, returning its id.
-    pub fn add_strand(&mut self, x: i32, y: i32, instructions: Vec<Instruction<K>>) -> String {
+    pub fn add_strand(&mut self, x: i32, y: i32, instructions: impl Into<Body<K>>) -> String {
         let strand = Strand::with_instructions(x, y, instructions);
         let id = strand.id.clone();
         self.push_strand(strand);
@@ -417,7 +420,7 @@ impl<K: BlockKind> BlockGraph<K> {
             let (list, index) = resolve_body(&source.instructions, source_path)
                 .ok_or("Unknown source instruction path")?;
             let moving_top = (source_id == target_id && source_path.len() == 1).then_some(index);
-            self.check_connectors(target_id, target_path, &list[index..], moving_top)?;
+            self.check_connectors(target_id, target_path, list.iter().skip(index), moving_top)?;
         }
         // Mutate: extract the tail, then insert it. On target failure put the
         // tail back where it came from rather than dropping instructions.
@@ -886,8 +889,8 @@ pub fn connector_error<K: BlockKind>(want: Connector) -> String {
 
 /// The first connector in `list`, or anything nested in it, that its place
 /// doesn't take.
-pub fn misplaced_connector<K: BlockKind>(
-    list: &[Instruction<K>],
+pub fn misplaced_connector<'a, K: BlockKind + 'a>(
+    list: impl IntoIterator<Item = &'a Instruction<K>>,
     want: Connector,
 ) -> Option<Connector> {
     for ins in list {

@@ -4,6 +4,7 @@
 //! touches instructions only.
 
 use blockstitch_core::editor::{Created, EditCommand, EditContext, EditError, History, PathStep};
+use blockstitch_core::graph::Body;
 use blockstitch_core::graph::{
     BlockDef, BlockGraph, BlockKind, BlockShape, Comment, Fragment, InputValueType, Instruction,
     from_frontend, to_frontend,
@@ -24,13 +25,13 @@ enum Block {
         text: Value,
     },
     Try {
-        body: Vec<Instruction<Block>>,
-        catch_body: Vec<Instruction<Block>>,
+        body: Body<Block>,
+        catch_body: Body<Block>,
     },
     /// A custom block call with any number of branch bodies.
     Call {
         block_id: String,
-        branches: Vec<Vec<Instruction<Block>>>,
+        branches: Vec<Body<Block>>,
     },
     /// Host data the editor never looks inside.
     Plugin {
@@ -64,7 +65,7 @@ impl BlockKind for Block {
     fn calls_block(&self, id: &str) -> bool {
         self.called_block() == Some(id)
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Try { body, .. }, 0) => Some(body),
             (Block::Try { catch_body, .. }, 1) => Some(catch_body),
@@ -72,7 +73,7 @@ impl BlockKind for Block {
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Try { body, .. }, 0) => Some(body),
             (Block::Try { catch_body, .. }, 1) => Some(catch_body),
@@ -88,7 +89,7 @@ fn say(text: &str) -> Instruction<Block> {
     })
 }
 
-fn ids(instructions: &[Instruction<Block>]) -> Vec<String> {
+fn ids<'a>(instructions: impl IntoIterator<Item = &'a Instruction<Block>>) -> Vec<String> {
     let mut out = Vec::new();
     for root in instructions {
         root.walk(&mut |ins| out.push(ins.id.clone()));
@@ -111,12 +112,12 @@ fn graph() -> BlockGraph<Block> {
         description: String::new(),
     });
     let try_block = Instruction::new(Block::Try {
-        body: vec![say("try")],
-        catch_body: vec![say("caught")],
+        body: vec![say("try")].into(),
+        catch_body: vec![say("caught")].into(),
     });
     let call = Instruction::new(Block::Call {
         block_id: BLOCK.into(),
-        branches: vec![vec![say("a")], vec![], vec![try_block]],
+        branches: vec![vec![say("a")].into(), vec![].into(), vec![try_block].into()],
     });
     graph.add_strand(
         0,
@@ -468,8 +469,9 @@ fn the_stored_shape_does_not_change() {
             body: vec![Instruction {
                 id: "i2".to_string(),
                 kind: Block::Start,
-            }],
-            catch_body: Vec::new(),
+            }]
+            .into(),
+            catch_body: Vec::new().into(),
         },
     };
     let stored = serde_json::to_value(&ins).unwrap();

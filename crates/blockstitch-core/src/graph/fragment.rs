@@ -124,7 +124,7 @@ impl<K: BlockKind> BlockGraph<K> {
             Some(count) => (index + count.max(1)).min(list.len()),
             None => list.len(),
         };
-        let instructions = list[index..end].to_vec();
+        let instructions = list.range(index..end).to_vec();
         Ok(Fragment {
             comments: self.comments_on(&instructions),
             instructions,

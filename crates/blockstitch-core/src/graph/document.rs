@@ -17,7 +17,10 @@ use std::sync::Arc;
 /// own document type owns one rather than re-declaring the five collections;
 /// `#[serde(flatten)]` on that field keeps the wire format flat.
 #[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(bound(serialize = "K: Serialize", deserialize = "K: Deserialize<'de>"))]
+#[serde(bound(
+    serialize = "K: Serialize",
+    deserialize = "K: Deserialize<'de> + Clone"
+))]
 pub struct BlockGraph<K> {
     /// Shared between copies: cloning the graph bumps one count per strand,
     /// and a write copies only the strand it touches (see [`Self::strand_mut`]).
@@ -578,7 +581,7 @@ impl<K: BlockKind> BlockGraph<K> {
         {
             return;
         }
-        fn remap<T>(branches: &mut Vec<Vec<T>>, mapping: &[Option<usize>]) {
+        fn remap<T: Default>(branches: &mut Vec<T>, mapping: &[Option<usize>]) {
             let mut old = std::mem::take(branches);
             *branches = mapping
                 .iter()

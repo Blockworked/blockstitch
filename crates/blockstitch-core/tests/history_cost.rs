@@ -8,7 +8,7 @@
 use blockstitch_core::editor::{
     EditCommand, EditContext, History, InstrPath, PathStep, ValueDestination, ValueLocation,
 };
-use blockstitch_core::graph::{BlockGraph, BlockKind, InputValueType, Instruction, Strand};
+use blockstitch_core::graph::{BlockGraph, BlockKind, Body, InputValueType, Instruction, Strand};
 use blockstitch_core::sources::{Seeded, with_sources};
 use blockstitch_core::value::{Op, Value};
 use serde::{Deserialize, Serialize};
@@ -58,10 +58,7 @@ enum Block {
     Start,
     Say(Value),
     Wait(Value),
-    Repeat {
-        count: Value,
-        body: Vec<Instruction<Block>>,
-    },
+    Repeat { count: Value, body: Body<Block> },
 }
 
 impl BlockKind for Block {
@@ -75,13 +72,13 @@ impl BlockKind for Block {
     fn is_header(&self) -> bool {
         matches!(self, Block::Start)
     }
-    fn body(&self, slot: u8) -> Option<&Vec<Instruction<Block>>> {
+    fn body(&self, slot: u8) -> Option<&Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
         }
     }
-    fn body_mut(&mut self, slot: u8) -> Option<&mut Vec<Instruction<Block>>> {
+    fn body_mut(&mut self, slot: u8) -> Option<&mut Body<Block>> {
         match (self, slot) {
             (Block::Repeat { body, .. }, 0) => Some(body),
             _ => None,
@@ -118,7 +115,7 @@ fn leaf(i: usize) -> Instruction<Block> {
 fn repeat(body: Vec<Instruction<Block>>) -> Instruction<Block> {
     Instruction::new(Block::Repeat {
         count: Value::number(3.0),
-        body,
+        body: body.into(),
     })
 }
 
@@ -187,7 +184,7 @@ fn addresses(graph: &BlockGraph<Block>) -> Vec<(String, InstrPath, bool)> {
     fn walk(
         out: &mut Vec<(String, InstrPath, bool)>,
         strand: &str,
-        list: &[Instruction<Block>],
+        list: &Body<Block>,
         prefix: &InstrPath,
     ) {
         for (i, ins) in list.iter().enumerate() {
