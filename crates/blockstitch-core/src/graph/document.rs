@@ -16,7 +16,7 @@ use std::sync::Arc;
 /// notes parked around them, its variables, and its custom blocks. A host's
 /// own document type owns one rather than re-declaring the five collections;
 /// `#[serde(flatten)]` on that field keeps the wire format flat.
-#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Hash, Serialize, Deserialize)]
 #[serde(bound(serialize = "K: Serialize", deserialize = "K: Deserialize<'de>"))]
 pub struct BlockGraph<K> {
     /// Shared between copies: cloning the graph bumps one count per strand,
@@ -42,6 +42,32 @@ pub struct BlockGraph<K> {
     /// in its own header strand within `strands`.
     #[serde(default)]
     pub block_defs: Vec<BlockDef>,
+}
+
+// A strand two snapshots share is equal without a walk.
+impl<K: PartialEq> PartialEq for BlockGraph<K> {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            strands,
+            floating_values,
+            comments,
+            variables,
+            lists,
+            dicts,
+            block_defs,
+        } = self;
+        strands.len() == other.strands.len()
+            && strands
+                .iter()
+                .zip(&other.strands)
+                .all(|(a, b)| Arc::ptr_eq(a, b) || a == b)
+            && *floating_values == other.floating_values
+            && *comments == other.comments
+            && *variables == other.variables
+            && *lists == other.lists
+            && *dicts == other.dicts
+            && *block_defs == other.block_defs
+    }
 }
 
 impl<K> Default for BlockGraph<K> {
