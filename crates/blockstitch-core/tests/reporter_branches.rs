@@ -120,8 +120,7 @@ fn a_header_in_a_branch_is_refused() {
         .open_reporter_branches(std::slice::from_ref(&branch), &read)
         .unwrap();
     graph
-        .strands
-        .iter_mut()
+        .strands_mut()
         .find(|s| s.id == branch)
         .unwrap()
         .instructions

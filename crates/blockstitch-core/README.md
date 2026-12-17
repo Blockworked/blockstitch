@@ -16,7 +16,9 @@ things:
 3. **a document type owning a `graph::BlockGraph`** - plus whatever else it
    needs (a name, run settings, ...). `#[serde(flatten)]` on that field keeps
    the wire shape flat, and `Deref` keeps `doc.strands` reading the way it
-   would if the collections were still its own fields.
+   would if the collections were still its own fields. Strands sit behind
+   `Arc`, so a snapshot shares them: write through `strand_mut`,
+   `strands_mut` and `push_strand`, and only the strand written is copied.
 
 Everything else already works the same for every host: walking nested bodies,
 renaming a variable everywhere it's read or written, reconciling a custom
