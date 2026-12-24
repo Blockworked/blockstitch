@@ -2819,6 +2819,42 @@ fn escape_and_blur_restore_dragged_blocks_and_values(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_dragged_loose_value_leaves_nothing_behind(cx: &mut TestAppContext) {
+    use blockstitch_view::{layout::Kind, scene::Item};
+    let (view, cx) = cx.add_window_view(|_, cx| drag_canvas(cx));
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+    let (x, y, w, h) = cx.update(|_, app| {
+        view.read(app)
+            .node_rect(|k| matches!(k, Kind::Floating { .. }))
+            .unwrap()
+    });
+    // Everything painted where the value started.
+    let left = |cx: &mut gpui::VisualTestContext| {
+        let items = cx.update(|_, app| view.read(app).items());
+        items
+            .iter()
+            .filter(|item| match item {
+                Item::Rect { x: ix, y: iy, .. } | Item::Path { x: ix, y: iy, .. } => {
+                    (x - 1.0..x + w).contains(ix) && (y - 1.0..y + h).contains(iy)
+                }
+                _ => false,
+            })
+            .count()
+    };
+    assert!(left(cx) > 0);
+    let none = Modifiers::none();
+    let from = point(px((x + w / 2.0) as f32), px((y + 1.0) as f32));
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    for to in [point(px(460.0), px(400.0)), point(px(510.0), px(420.0))] {
+        cx.simulate_mouse_move(to, Some(MouseButton::Left), none);
+        assert_eq!(left(cx), 0);
+    }
+    cx.simulate_mouse_up(point(px(510.0), px(420.0)), MouseButton::Left, none);
+    assert_eq!(left(cx), 0);
+}
+
+#[gpui::test]
 fn palette_release_retargets_without_a_last_move(cx: &mut TestAppContext) {
     use blockstitch_view::layout::Kind;
     use blockstitch_view::palette_drag::PaletteEdit;

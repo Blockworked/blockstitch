@@ -2216,8 +2216,8 @@ impl StitchCanvas {
             comments::lay_out_floating(&layout, &self.doc.floating, board.origin, Some(&look))
                 .ok()?,
         );
-        if hide_ghost
-            && let value_drag::Location::Floating { floating_id, path } = &d.source.location
+        // A loose value moves whole, leaving no blank chip behind.
+        if let value_drag::Location::Floating { floating_id, path } = &d.source.location
             && path.is_empty()
         {
             strands
