@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use blockstitch_gpui::canvas::{CanvasEvent, Document, StitchCanvas};
 use blockstitch_gpui::controls::Kit;
+use blockstitch_view::lookup::Lookup;
 use blockstitch_view::measure::{Measured, Table};
 use blockstitch_view::paint::FontMetrics;
 use blockstitch_view::rows::{Operator, Registry, Row};
@@ -1266,7 +1267,7 @@ fn boolean_slots_and_restored_values_replay_qt(cx: &mut TestAppContext) {
                 let layout = canvas.layout();
                 assert!(value_drag::apply(&layout, &mut strands, &edit));
                 assert_eq!(
-                    value_drag::value_at(&layout, &strands, source),
+                    Lookup::new(layout.registry, &strands, &[]).value(source),
                     Some(&case.restored),
                     "{name}"
                 );

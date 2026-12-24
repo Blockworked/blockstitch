@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -49,7 +50,6 @@ impl PieceIndex {
     }
 
     pub fn set(&self, container: &mut serde_json::Value, value: serde_json::Value) {
-        use serde_json::Value;
         match self {
             Self::List(index) => {
                 let mut items = container
@@ -445,6 +445,31 @@ impl Registry {
             .find(|(t, _)| *t == ty)
             .map(|(_, m)| m.iter().map(|s| s.to_string()).collect())
             .unwrap_or_default()
+    }
+    /// The blocks in each of `ins`'s mouths.
+    pub fn bodies<'v>(&self, ins: &'v Value) -> Vec<&'v [Value]> {
+        let ty = ins["type"].as_str().unwrap_or_default();
+        if ty == "BranchCallBlock" {
+            let branches = ins
+                .get("branches")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            return branches
+                .iter()
+                .map(|b| b.as_array().map(Vec::as_slice).unwrap_or_default())
+                .collect();
+        }
+        let keys = self.mouth_keys(ty);
+        (0..keys.len().max(1))
+            .map(|k| {
+                keys.get(k)
+                    .and_then(|key| ins.get(key))
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+            })
+            .collect()
     }
     pub fn is_control_block(&self, ty: &str) -> bool {
         CONTROL_BLOCKS.iter().any(|(t, _)| *t == ty)

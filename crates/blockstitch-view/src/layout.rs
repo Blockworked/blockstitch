@@ -811,28 +811,7 @@ impl Context<'_> {
 
     /// A wrap block's bodies, one per mouth (`BlockRegistry.body`).
     pub fn bodies<'v>(&self, ins: &'v Value) -> Vec<&'v [Value]> {
-        let ty = str_of(ins, "type");
-        if ty == "BranchCallBlock" {
-            let branches = ins
-                .get("branches")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
-            return branches
-                .iter()
-                .map(|b| b.as_array().map(Vec::as_slice).unwrap_or_default())
-                .collect();
-        }
-        let keys = self.registry.mouth_keys(ty);
-        (0..keys.len().max(1))
-            .map(|k| {
-                keys.get(k)
-                    .and_then(|key| ins.get(key))
-                    .and_then(Value::as_array)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default()
-            })
-            .collect()
+        self.registry.bodies(ins)
     }
 
     /// The blocks in one mouth: their column, the mouth's height, and

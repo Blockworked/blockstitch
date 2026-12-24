@@ -248,7 +248,7 @@ impl StitchCanvas {
             .unwrap_or_default();
         let layout = self.layout();
         let (base, last) = s.path.split_at(s.path.len() - 1);
-        let mut list = list_for(&layout, blocks, base);
+        let mut list = list_for(layout.registry, blocks, base);
         // The tail's own list, as it is with the tail gone.
         if s.target == drag.strand && drag.path.split_last().is_some_and(|(_, b)| b == base) {
             list = &list[..drag.path[drag.path.len() - 1].index.min(list.len())];
@@ -268,11 +268,11 @@ impl StitchCanvas {
         let Some((owner_step, owner_base)) = base.split_last() else {
             return near.unwrap_or_else(|| "on its own".into());
         };
-        let owner = list_for(&layout, blocks, owner_base)
+        let owner = list_for(layout.registry, blocks, owner_base)
             .get(owner_step.index)
             .map(name)
             .unwrap_or_default();
-        let mouths = list_for(&layout, blocks, owner_base)
+        let mouths = list_for(layout.registry, blocks, owner_base)
             .get(owner_step.index)
             .map_or(1, |b| layout.bodies(b).len());
         let inside = if mouths > 1 {

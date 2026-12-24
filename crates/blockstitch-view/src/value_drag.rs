@@ -472,7 +472,7 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
     let instruction_at = || {
         let (strand, path) = ids.get(block?)?;
         let (last, base) = path.split_last()?;
-        let list = list_for(cx, board.blocks(cx, strand)?, base);
+        let list = list_for(cx.registry, board.blocks(cx, strand)?, base);
         Some(InstructionAt {
             strand: strand.clone(),
             path: path.clone(),
@@ -1059,23 +1059,6 @@ pub(crate) fn slot_mut<'v>(
         v = v.get_mut("args")?.as_array_mut()?.get_mut(step)?;
     }
     Some(v)
-}
-
-/// Reads a saved field by its wire location.
-pub fn value_at<'v>(cx: &Context, strands: &'v [Value], at: &Location) -> Option<&'v Value> {
-    let Location::Field {
-        strand_id,
-        index,
-        field_id,
-        path,
-    } = at
-    else {
-        return None;
-    };
-    let strand = strands.iter().find(|s| str_of(s, "id") == strand_id)?;
-    let (last, base) = index.split_last()?;
-    let ins = list_for(cx, strand["instructions"].as_array()?, base).get(last.index)?;
-    value_argument(field_value(cx.registry, ins, field_id)?, path)
 }
 
 /// The value in block `ins`'s field `field`.

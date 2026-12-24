@@ -454,6 +454,11 @@ branch). Commit the clone only when closing succeeds. Blockwork does this in
 `blockwork-core/src/frontend/reporter_branches.rs`, which its desktop app and
 its website build both call.
 
+To read a block or value back by such an id, build a
+`blockstitch_view::lookup::Lookup` over the saved strands and floating values.
+Its `blocks`, `block`, `value` and `find` follow branch ids at any depth, so a
+host needs no lookup of its own.
+
 ## Pins
 
 A host pins `blockstitch-core`, `blockstitch-qml` (and `blockstitch-ffi` if

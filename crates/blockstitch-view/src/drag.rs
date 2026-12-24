@@ -14,6 +14,8 @@ use crate::layout::{
     Context, EMPTY_MOUTH, FLOATING, FOOT_HEIGHT, HEAD_HEIGHT, Kind, MID_HEIGHT, Node, Out, SPINE,
     TAB_DEPTH, chip_key, js_round, str_of,
 };
+use crate::lookup::Lookup;
+use crate::rows::Registry;
 use crate::silhouette::Surface;
 use crate::snap::{self, Container, Snap, Source, Stack, Step, StrandRef};
 use crate::value_drag::{self, Location};
@@ -374,37 +376,16 @@ impl<'a> Board<'a> {
 
     /// Strand `id`'s blocks, or a reporter branch's.
     pub fn blocks(&self, cx: &Context, id: &str) -> Option<&'a [Value]> {
-        if !is_branch(id) {
-            return self.strands.iter().find(|s| s.id == id).map(|s| s.blocks);
+        let floating = self.nodes.iter().filter_map(|n| match &n.kind {
+            Kind::Floating { id } => Some((&**id, n.children.first()?.held.as_deref()?)),
+            _ => None,
+        });
+        Lookup {
+            registry: cx.registry,
+            strands: self.strands.iter().map(|s| (s.id, s.blocks)).collect(),
+            floating: floating.collect(),
         }
-        let Branch { location, slot } = Branch::parse(id)?;
-        let value = match &location {
-            Location::Floating { floating_id, .. } => {
-                let node = self
-                    .nodes
-                    .iter()
-                    .find(|n| matches!(&n.kind, Kind::Floating { id } if id == floating_id))?;
-                node.children.first()?.held.as_deref()?
-            }
-            Location::Field {
-                strand_id,
-                index,
-                field_id,
-                ..
-            } => {
-                let (last, base) = index.split_last()?;
-                let list = list_for(cx, self.blocks(cx, strand_id)?, base);
-                value_drag::field_value(cx.registry, list.get(last.index)?, field_id)?
-            }
-        };
-        let branches = value_drag::value_argument(value, location.path())?.get("branches");
-        // A branch nothing was dropped into yet isn't saved.
-        Some(
-            branches
-                .and_then(|b| b.get(slot)?.as_array())
-                .map(Vec::as_slice)
-                .unwrap_or_default(),
-        )
+        .blocks(id)
     }
 
     /// Block `id` as a press on it would pick it up, wherever it is.
@@ -568,13 +549,13 @@ impl<'a> Board<'a> {
 }
 
 /// The list a path's last step indexes into.
-pub fn list_for<'v>(cx: &Context, blocks: &'v [Value], base: &[Step]) -> &'v [Value] {
+pub fn list_for<'v>(registry: &Registry, blocks: &'v [Value], base: &[Step]) -> &'v [Value] {
     let mut list = blocks;
     for step in base {
         let Some(ins) = list.get(step.index) else {
             return &[];
         };
-        list = cx
+        list = registry
             .bodies(ins)
             .get(step.slot.unwrap_or(0))
             .copied()
@@ -693,7 +674,7 @@ impl BlockDrag {
             return Ok(None);
         };
         let (base, last) = p.path.split_at(p.path.len() - 1);
-        let list = list_for(cx, blocks, base);
+        let list = list_for(cx.registry, blocks, base);
         let tail = &list[last[0].index.min(list.len())..];
         let Some(first) = tail.first() else {
             return Ok(None);
@@ -938,7 +919,7 @@ impl BlockDrag {
         let mut look = Look::default();
         let id_at = |strand: &str, path: &[Step]| -> Option<String> {
             let (last, base) = path.split_last()?;
-            list_for(cx, board.blocks(cx, strand)?, base)
+            list_for(cx.registry, board.blocks(cx, strand)?, base)
                 .get(last.index)
                 .map(|b| str_of(b, "id").to_string())
         };
@@ -994,7 +975,7 @@ impl BlockDrag {
         };
         let (base, last) = snap.path.split_at(snap.path.len() - 1);
         let shift = self.gap(snap).0;
-        for (i, b) in list_for(cx, blocks, base)
+        for (i, b) in list_for(cx.registry, blocks, base)
             .iter()
             .enumerate()
             .skip(last[0].index)
@@ -1053,7 +1034,7 @@ impl BlockDrag {
                 // The blocks holding the tail sit over their later siblings.
                 for k in 1..self.path.len() {
                     let (base, last) = self.path[..k].split_at(k - 1);
-                    if let Some(b) = list_for(&cx, blocks, base).get(last[0].index) {
+                    if let Some(b) = list_for(cx.registry, blocks, base).get(last[0].index) {
                         place(&mut node, 0.0, 0.0, str_of(b, "id"), &mut |n, _, _| {
                             n.z = 50.0
                         });

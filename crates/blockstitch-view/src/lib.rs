@@ -14,6 +14,7 @@ pub mod drag;
 pub mod edit;
 pub mod icons;
 pub mod layout;
+pub mod lookup;
 pub mod marks;
 pub mod measure;
 pub mod menus;

@@ -19,6 +19,7 @@ use blockstitch_view::drag::{BlockDrag, Board, Edit, Frame, HeaderPiece, HeaderS
 use blockstitch_view::drag::{Editing, InstructionEditing, Look};
 use blockstitch_view::edit::{Key, LineEdit};
 use blockstitch_view::layout::{Context as Layout, Kind, Node};
+use blockstitch_view::lookup::Lookup;
 pub use blockstitch_view::marks::StrandMark;
 use blockstitch_view::marks::{MarkHit, RunState, mark_at};
 use blockstitch_view::measure::NORMAL;
@@ -1063,16 +1064,7 @@ impl StitchCanvas {
     /// The palette spec a header piece drags out (`BranchHeaderPreview`'s
     /// pvDrag, the header's `PaletteValue`s).
     fn header_spec(&self, source: &HeaderSource) -> Value {
-        let header = self
-            .doc
-            .strands
-            .iter()
-            .find(|s| s["id"] == source.strand.as_str())
-            .and_then(|s| {
-                let blocks = s["instructions"].as_array()?;
-                let (last, base) = source.path.split_last()?;
-                blockstitch_view::drag::list_for(&self.layout(), blocks, base).get(last.index)
-            });
+        let header = self.lookup().block(&source.strand, &source.path);
         let block_id = header.map(|h| h["block_id"].clone()).unwrap_or(Value::Null);
         let def = block_id
             .as_str()
@@ -1589,20 +1581,12 @@ impl StitchCanvas {
         self.doc.definitions.iter().find(|def| def["id"] == block)
     }
 
+    fn lookup(&self) -> Lookup<'_, '_> {
+        Lookup::new(&self.registry, &self.doc.strands, &self.doc.floating)
+    }
+
     fn reporter_at(&self, location: &value_drag::Location) -> Option<&Value> {
-        match location {
-            value_drag::Location::Field { .. } => {
-                value_drag::value_at(&self.layout(), &self.doc.strands, location)
-            }
-            value_drag::Location::Floating { floating_id, path } => {
-                let floating = self
-                    .doc
-                    .floating
-                    .iter()
-                    .find(|value| &value.id == floating_id)?;
-                value_drag::value_argument(&floating.value, path)
-            }
-        }
+        self.lookup().value(location)
     }
 
     fn open_block_settings(
@@ -1979,12 +1963,7 @@ impl StitchCanvas {
 
     /// The block at `path` in a strand or a reporter's branch.
     fn instruction_at(&self, strand: &str, path: &[blockstitch_view::snap::Step]) -> Option<Value> {
-        let (last, base) = path.split_last()?;
-        let refs = self.refs();
-        let layout = self.layout();
-        let blocks = self.board(&refs).blocks(&layout, strand)?;
-        let list = blockstitch_view::drag::list_for(&layout, blocks, base);
-        list.get(last.index).cloned()
+        self.lookup().block(strand, path).cloned()
     }
 
     fn current_instruction(

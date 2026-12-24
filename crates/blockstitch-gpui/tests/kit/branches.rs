@@ -251,3 +251,35 @@ fn a_block_let_go_where_it_was_stays_there(cx: &mut TestAppContext) {
     assert!(seen.borrow().is_empty(), "{:?}", seen.borrow());
     assert_eq!(before, cx.update(|_, app| view.read(app).items()));
 }
+
+#[gpui::test]
+fn a_reporter_inside_a_branch_opens_its_settings(cx: &mut TestAppContext) {
+    let mut doc = doc(&[], &[]);
+    doc.definitions.extend([
+        json!({"id": "host", "shape": "Statement", "pieces": [
+            {"kind": "Input", "id": "in", "name": "In"},
+        ]}),
+        json!({"id": "tuned", "shape": "ReturnsValue", "pieces": [
+            {"kind": "Input", "id": "mode", "name": "Mode"},
+            {"kind": "Button", "id": "options", "text": "Options", "title": "Configure",
+                "inputs": ["mode"]},
+        ]}),
+    ]);
+    let tuned = json!({"kind": "Call", "block_id": "tuned", "args": [
+        {"kind": "Text", "value": "fast"},
+    ]});
+    doc.floating[0].value["branches"][0] = json!([
+        {"id": "call", "type": "CallBlock", "block_id": "host", "args": [tuned]},
+    ]);
+    let (view, _, cx) = open(cx, doc);
+    let (x, y, w, h) = cx.update(|_, app| {
+        view.read(app)
+            .node_rect(|k| matches!(k, Kind::ReporterSettings { .. }))
+            .expect("a settings button")
+    });
+    let button = at((x + w / 2.0, y + h / 2.0));
+    cx.simulate_mouse_move(button, None, Modifiers::none());
+    cx.simulate_click(button, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.update(|_, app| view.read(app).settings_dialog().is_some()));
+}
