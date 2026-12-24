@@ -7,11 +7,11 @@ use serde_json::Value;
 
 use std::collections::HashMap;
 
-use crate::drag::{Board, hit_test};
+use crate::drag::{Board, branch_id, hit_test};
 use crate::layout::{Context, FLOATING, Kind, str_of};
 use crate::popups::{MENU_WIDTH, MenuItem};
 use crate::snap::Step;
-use crate::value_drag::{Location, location, walk};
+use crate::value_drag::{location, walk};
 
 const MENU_ROW: f64 = 34.0;
 const MENU_PADDING: f64 = 5.0;
@@ -206,13 +206,6 @@ fn place_list(
     }
 }
 
-/// `ValueChip.branchId`: the strand a reporter's branch stands for.
-#[derive(Serialize)]
-struct BranchId<'a> {
-    location: &'a Location,
-    slot: usize,
-}
-
 /// Every block on the board by id, those in reporters' branches included.
 fn placed(cx: &Context, board: &Board) -> HashMap<String, Placed> {
     let mut out = HashMap::new();
@@ -239,13 +232,8 @@ fn placed(cx: &Context, board: &Board) -> HashMap<String, Placed> {
                 };
                 let lists = v.get("branches").and_then(Value::as_array);
                 for (k, list) in lists.into_iter().flatten().enumerate() {
-                    let id = serde_json::to_string(&BranchId {
-                        location: &loc,
-                        slot: k,
-                    })
-                    .unwrap();
                     let list = list.as_array().cloned().unwrap_or_default();
-                    found.push((format!("@reporter-branch:{id}"), list));
+                    found.push((branch_id(loc.clone(), k), list));
                 }
             });
         }
@@ -483,11 +471,7 @@ pub fn place(rows: usize, x: f64, y: f64, window: (f64, f64)) -> (f64, f64) {
 /// Every reporter branch on the board (`BlockCanvas.branchContainers`), in
 /// tree order, with the blocks each sits in for a drag to leave alone.
 pub fn branches(cx: &Context, board: &Board) -> Vec<crate::snap::BranchRef> {
-    let placed = placed(cx, board);
-    let ids: HashMap<String, (String, Vec<Step>)> = placed
-        .iter()
-        .map(|(k, (s, p, _))| (k.clone(), (s.clone(), p.clone())))
-        .collect();
+    let ids = board.paths(cx);
     // The blocks around each chip, by the chip's address.
     let mut around: HashMap<*const crate::layout::Node, Vec<String>> = HashMap::new();
     fn blocks(
@@ -543,13 +527,8 @@ pub fn branches(cx: &Context, board: &Board) -> Vec<crate::snap::BranchRef> {
                 let Some(g) = body.children.get(1 + k) else {
                     continue;
                 };
-                let id = serde_json::to_string(&BranchId {
-                    location: &loc,
-                    slot: k,
-                })
-                .unwrap();
                 out.push(crate::snap::BranchRef {
-                    id: format!("@reporter-branch:{id}"),
+                    id: branch_id(loc.clone(), k),
                     x: nx + body.x + g.x,
                     y: ny + body.y + g.y,
                     list: v["branches"][k].as_array().cloned().unwrap_or_default(),

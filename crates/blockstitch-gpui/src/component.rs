@@ -1,4 +1,4 @@
-//! The + and × controls share their block's layout in both editor surfaces.
+//! A row's buttons light the same way in both editor surfaces.
 use crate::controls::Kit;
 use blockstitch_view::{
     layout::Kind,
@@ -10,34 +10,67 @@ use blockstitch_view::{
 use gpui::{Pixels, Point, point, px};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+enum Style {
+    /// The "+", whose icon lights too.
+    Add,
+    /// A component's "×", which only turns red.
+    Remove,
+    /// A theme fill, with an accent border or its own.
+    Fill(&'static str, bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Button {
     pub rect: (f64, f64, f64, f64),
-    remove: bool,
+    style: Style,
 }
 
 impl Button {
     pub fn from_hit(hit: &TipHit) -> Option<Self> {
-        let remove = match hit.target {
-            TipTarget::AddComponent => false,
-            TipTarget::RemoveComponent { .. } => true,
-            _ => return None,
+        let style = match hit.target {
+            TipTarget::AddComponent => Style::Add,
+            TipTarget::RemoveComponent { .. } => Style::Remove,
+            _ => {
+                let (fill, accent) = hit.hover?;
+                Style::Fill(fill, accent)
+            }
         };
         Some(Self {
             rect: hit.rect,
-            remove,
+            style,
         })
     }
 
     pub fn from_node(node: &blockstitch_view::layout::Node, x: f64, y: f64) -> Option<Self> {
-        let remove = match node.kind {
-            Kind::AddComponent(_) => false,
-            Kind::RemoveComponent(_) => true,
+        let style = match node.kind {
+            Kind::AddComponent(_) => Style::Add,
+            Kind::RemoveComponent(_) => Style::Remove,
             _ => return None,
         };
         Some(Self {
             rect: (x, y, node.w, node.h),
-            remove,
+            style,
         })
+    }
+
+    /// The "+" whose menu `control` opens.
+    pub fn opening(control: &RowControlAt) -> Option<Self> {
+        let RowControlAt {
+            x,
+            y,
+            width,
+            bottom,
+            ..
+        } = *control;
+        matches!(control.target, RowControl::Components { .. }).then_some(Self {
+            rect: (x, y, width, bottom - y),
+            style: Style::Add,
+        })
+    }
+
+    /// A component's "+" or "×", the only buttons a palette entry has.
+    pub fn is_component(self) -> bool {
+        matches!(self.style, Style::Add | Style::Remove)
     }
 
     pub fn transform(self, k: f64, dx: f64, dy: f64) -> Self {
@@ -58,17 +91,22 @@ impl Button {
     pub fn highlight(self, items: &mut [Item], kit: &Kit) {
         let (left, top, width, height) = self.rect;
         let painter = kit.painter();
+        let (icon, fill, accent) = match self.style {
+            Style::Add => (Some(("plus", "accent")), "panelRaised", true),
+            Style::Remove => (Some(("x", "danger")), "", false),
+            Style::Fill(fill, accent) => (None, fill, accent),
+        };
         // Work on the visible copy. The cached row stays in its resting state.
         for item in items.iter_mut().rev() {
             match item {
                 Item::Icon {
                     x, y, name, color, ..
-                } if name == if self.remove { "x" } else { "plus" }
+                } if let Some((_, tone)) = icon.filter(|(wanted, _)| name == wanted)
                     && (left..left + width).contains(&*x)
                     && (top..top + height).contains(&*y) =>
                 {
-                    *color = painter.c(if self.remove { "danger" } else { "accent" });
-                    if self.remove {
+                    *color = painter.c(tone);
+                    if fill.is_empty() {
                         break;
                     }
                 }
@@ -80,14 +118,16 @@ impl Button {
                     color,
                     border,
                     ..
-                } if !self.remove
+                } if !fill.is_empty()
                     && (*x - left).abs() < 0.01
                     && (*y - top).abs() < 0.01
                     && *w == width
                     && *h == height =>
                 {
-                    *color = painter.c("panelRaised");
-                    *border = Some(painter.c("accent"));
+                    *color = painter.c(fill);
+                    if accent {
+                        *border = Some(painter.c("accent"));
+                    }
                     break;
                 }
                 _ => {}

@@ -69,6 +69,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 web-time = "1"
+# GPUI's image type, to shrink pictures smoothly.
+image = { version = "0.25", default-features = false }
 
 # Line tables only: full debug info made each GPUI-linking binary hundreds
 # of MB, and every test and bin links its own copy.

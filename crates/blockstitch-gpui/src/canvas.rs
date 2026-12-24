@@ -390,6 +390,8 @@ pub struct StitchCanvas {
     palette_factories: PaletteFactories,
     trash_target: Option<gpui::WeakEntity<StitchPalette>>,
     pointer_at: (f64, f64),
+    /// Whether the pointer was last seen over the canvas, with nothing on top.
+    pointer_inside: bool,
     /// Comment cards as laid out, their paint, and their lines to blocks.
     cards: Vec<Card>,
     card_items: Vec<Item>,
@@ -424,6 +426,8 @@ pub struct StitchCanvas {
     _flash: Option<Task<()>>,
     menu: Option<OpenMenu>,
     choice_menu: Option<(Entity<StitchMenu>, Subscription)>,
+    /// The "+" that menu opened from, lit until it closes.
+    open_button: Option<crate::component::Button>,
     /// What a right press landed on, for the menus that open on release.
     right_press: Option<Target>,
     /// The canvas's top left in the window, as last painted.
@@ -541,6 +545,7 @@ impl StitchCanvas {
             palette_factories: PaletteFactories::default(),
             trash_target: None,
             pointer_at: (0.0, 0.0),
+            pointer_inside: false,
             cards: vec![],
             card_items: vec![],
             connector_items: vec![],
@@ -566,6 +571,7 @@ impl StitchCanvas {
             _flash: None,
             menu: None,
             choice_menu: None,
+            open_button: None,
             right_press: None,
             window_origin: Rc::default(),
             focus: cx.focus_handle(),
@@ -654,6 +660,7 @@ impl StitchCanvas {
         // The fields are built again, so none keeps the keyboard.
         self.typing = None;
         self.lay_out();
+        self.rehover();
     }
 
     fn pointer_active(&self) -> bool {
@@ -743,6 +750,7 @@ impl StitchCanvas {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.clear_settle();
+                this.rehover();
                 cx.notify();
             });
         }));
@@ -772,15 +780,31 @@ impl StitchCanvas {
         self.tip.shown()
     }
 
+    /// What has a tooltip at `at` (view pixels), and the button there.
+    fn tip_at(
+        &self,
+        at: (f64, f64),
+    ) -> Option<(
+        blockstitch_view::tips::TipHit,
+        Option<crate::component::Button>,
+    )> {
+        if self.card_at(at).is_some() {
+            return None;
+        }
+        let (x, y) = self.world(at);
+        let nodes: Vec<&Node> = self.strands.iter().collect();
+        let hit = blockstitch_view::tips::tip_hit(&nodes, x, y)?;
+        let button = crate::component::Button::from_hit(&hit)
+            .map(|b| b.transform(self.zoom.zoom, -self.view.content_x, -self.view.content_y));
+        Some((hit, button))
+    }
+
     /// Points the tooltip at what sits under `at` (view pixels), or hides it.
     fn hover_tip(&mut self, at: Option<(f64, f64)>, cx: &mut Context<Self>) {
         let mut button = None;
         let target = at.and_then(|at| {
-            let (x, y) = self.world(at);
-            let nodes: Vec<&Node> = self.strands.iter().collect();
-            let hit = blockstitch_view::tips::tip_hit(&nodes, x, y)?;
-            button = crate::component::Button::from_hit(&hit)
-                .map(|b| b.transform(self.zoom.zoom, -self.view.content_x, -self.view.content_y));
+            let (hit, over) = self.tip_at(at)?;
+            button = over;
             let target = hit.target;
             let strand = self.run.strand_mark.as_ref().map(|m| m.text.as_str());
             let english = target.default_text(strand);
@@ -1102,6 +1126,11 @@ impl StitchCanvas {
         self.menu.as_ref().map(|m| m.entity.clone())
     }
 
+    /// The menu a row's control opened, if any.
+    pub fn open_choice_menu(&self) -> Option<Entity<StitchMenu>> {
+        self.choice_menu.as_ref().map(|(menu, _)| menu.clone())
+    }
+
     /// What a right click at `at` lands on.
     fn menu_target(&self, at: (f64, f64)) -> Target {
         if zoom_button_at(self.view.width, self.view.height, at.0, at.1).is_some() {
@@ -1205,6 +1234,7 @@ impl StitchCanvas {
     /// Multiplies every duration, as `Motion.durationScale`: 0 is instant.
     pub fn set_duration_scale(&mut self, scale: f64) {
         self.duration_scale = scale;
+        self.kit.duration_scale.set(scale);
         self.scroll.speed = scale;
         self.motion = Motion::new(scale);
     }
@@ -1919,20 +1949,14 @@ impl StitchCanvas {
         let instruction = match &location {
             value_drag::Location::Field {
                 strand_id, index, ..
-            } => self
-                .refs()
-                .into_iter()
-                .find(|s| s.id == strand_id)
-                .and_then(|strand| {
-                    let (last, base) = index.split_last()?;
-                    let list =
-                        blockstitch_view::drag::list_for(&self.layout(), strand.blocks, base);
-                    Some(value_drag::InstructionAt {
+            } => {
+                self.instruction_at(strand_id, index)
+                    .map(|instruction| value_drag::InstructionAt {
                         strand: strand_id.clone(),
                         path: index.clone(),
-                        instruction: list.get(last.index)?.clone(),
+                        instruction,
                     })
-                }),
+            }
             value_drag::Location::Floating { .. } => None,
         };
         let k = self.zoom.zoom;
@@ -1953,19 +1977,26 @@ impl StitchCanvas {
         }
     }
 
+    /// The block at `path` in a strand or a reporter's branch.
+    fn instruction_at(&self, strand: &str, path: &[blockstitch_view::snap::Step]) -> Option<Value> {
+        let (last, base) = path.split_last()?;
+        let refs = self.refs();
+        let layout = self.layout();
+        let blocks = self.board(&refs).blocks(&layout, strand)?;
+        let list = blockstitch_view::drag::list_for(&layout, blocks, base);
+        list.get(last.index).cloned()
+    }
+
     fn current_instruction(
         &self,
         original: &value_drag::InstructionAt,
     ) -> Option<value_drag::InstructionAt> {
-        let strand = self.refs().into_iter().find(|s| s.id == original.strand)?;
-        let (last, base) = original.path.split_last()?;
-        let siblings = blockstitch_view::drag::list_for(&self.layout(), strand.blocks, base);
-        let instruction = siblings.get(last.index)?;
+        let instruction = self.instruction_at(&original.strand, &original.path)?;
         if original.instruction["id"] != instruction["id"] {
             return None;
         }
         Some(value_drag::InstructionAt {
-            instruction: instruction.clone(),
+            instruction,
             strand: original.strand.clone(),
             path: original.path.clone(),
         })
@@ -2086,6 +2117,8 @@ impl StitchCanvas {
                 px((choice.bottom * self.zoom.zoom - self.view.content_y) as f32),
             );
         let items = crate::component::choices(&choice);
+        self.open_button = crate::component::Button::opening(&choice)
+            .map(|b| b.transform(self.zoom.zoom, -self.view.content_x, -self.view.content_y));
         let pos = if matches!(choice.target, RowControl::Components { .. }) {
             pos + point(px(0.), px(2.))
         } else {
@@ -2132,6 +2165,7 @@ impl StitchCanvas {
                 }
                 MenuEvent::Closed => {
                     this.choice_menu = None;
+                    this.open_button = None;
                     window.focus(&this.focus, cx);
                     cx.notify();
                 }
@@ -2239,11 +2273,48 @@ impl StitchCanvas {
         value_drag::hover_chip(&board, x, y)
     }
 
+    /// Lights what is under view point `at`, or nothing. True when that changed.
+    fn hover_at(&mut self, at: Option<(f64, f64)>) -> bool {
+        let over_leaf = at.is_some_and(|at| self.pick_leaf(at).is_some());
+        let mut changed = over_leaf != self.over_leaf;
+        self.over_leaf = over_leaf;
+        let chip = at.and_then(|at| self.pick_hover_chip(at));
+        if chip != self.hovered_chip {
+            self.hovered_chip = chip;
+            self.lay_out();
+            changed = true;
+        }
+        let hover = at.and_then(|at| self.pick_hover(at));
+        if hover != self.hovered {
+            let previous = std::mem::replace(&mut self.hovered, hover);
+            self.repaint_strands(|node| {
+                previous
+                    .as_ref()
+                    .is_some_and(|h| contains_block(node, &h.block))
+            });
+            changed = true;
+        }
+        changed
+    }
+
+    /// Hovers again after the blocks change under a still pointer.
+    fn rehover(&mut self) {
+        if !self.pointer_active() && self.key_move.is_none() {
+            let at = self.pointer_inside.then_some(self.pointer_at);
+            self.hover_at(at);
+            self.component = at
+                .filter(|_| self.choice_menu.is_none())
+                .and_then(|at| self.tip_at(at)?.1);
+        }
+    }
+
     /// What the pointer did, in view pixels.
     pub fn pointer(&mut self, p: &Pointer, window: &mut Window, cx: &mut Context<Self>) {
-        if let Pointer::Move { at, .. } = *p {
-            self.pointer_at = at;
-        }
+        let (Pointer::Down { at, inside, .. }
+        | Pointer::Move { at, inside }
+        | Pointer::Up { at, inside, .. }) = *p;
+        self.pointer_at = at;
+        self.pointer_inside = inside;
         // Tooltips show over an idle canvas and go on any press.
         let idle = self.text_editor.is_none()
             && self.settings_dialog.is_none()
@@ -2253,6 +2324,11 @@ impl StitchCanvas {
             && self.key_move.is_none();
         match *p {
             Pointer::Move { at, inside: true } if idle => self.hover_tip(Some(at), cx),
+            // A button stays lit while it's pressed.
+            Pointer::Down { .. } | Pointer::Up { .. } => self.tip.clear(cx),
+            Pointer::Move { inside: true, .. }
+                if self.row_press.is_some()
+                    || self.pan_press.as_ref().is_some_and(|p| !p.moving) => {}
             _ => self.hover_tip(None, cx),
         }
         // A press ends a keyboard move; the pointer leaves the lifted tail alone.
@@ -2705,25 +2781,7 @@ impl StitchCanvas {
                     self.move_block(at, self.accepts_drop(at, cx));
                     cx.notify();
                 } else if self.held.is_none() {
-                    let over_leaf = inside && self.pick_leaf(at).is_some();
-                    if over_leaf != self.over_leaf {
-                        self.over_leaf = over_leaf;
-                        cx.notify();
-                    }
-                    let chip = inside.then(|| self.pick_hover_chip(at)).flatten();
-                    if chip != self.hovered_chip {
-                        self.hovered_chip = chip;
-                        self.lay_out();
-                        cx.notify();
-                    }
-                    let id = inside.then(|| self.pick_hover(at)).flatten();
-                    if id != self.hovered {
-                        let previous = std::mem::replace(&mut self.hovered, id);
-                        self.repaint_strands(|node| {
-                            previous
-                                .as_ref()
-                                .is_some_and(|h| contains_block(node, &h.block))
-                        });
+                    if self.hover_at(inside.then_some(at)) {
                         cx.notify();
                     }
                 }
@@ -2757,6 +2815,11 @@ impl StitchCanvas {
                     let edit = d.clone().end(x, y, inside);
                     if inside {
                         d.move_to(x, y);
+                    }
+                    if inside && d.put_back() {
+                        self.clear_settle();
+                        self.rehover();
+                    } else if inside {
                         if let Some(snap) = d.snap.as_ref().filter(|snap| !snap.target.is_empty()) {
                             d.d = (snap.x - d.origin.0, snap.y - d.origin.1);
                         } else {
@@ -3088,6 +3151,7 @@ impl StitchCanvas {
         landing.accepted = accepted;
         if !accepted || landing.confirmed(&self.doc) {
             self.clear_settle();
+            self.rehover();
             cx.notify();
         }
     }
@@ -3126,7 +3190,14 @@ impl StitchCanvas {
         if let Some(id) = target_id {
             motion.targets.insert(id.to_owned());
         }
-        let affected = |id: &str| id == d.strand || motion.targets.contains(id);
+        use blockstitch_view::drag::root;
+        let mut roots: std::collections::HashSet<_> = motion
+            .targets
+            .iter()
+            .map(|id| root(id).into_owned())
+            .collect();
+        roots.insert(root(&d.strand).into_owned());
+        let affected = |id: &str| roots.contains(id);
         let mut refs = self.refs();
         refs.retain(|strand| affected(strand.id));
         let board = self.board(&refs);
@@ -3340,15 +3411,10 @@ impl StitchCanvas {
         let strands = self.strands.iter().zip(&self.strand_items);
         if let Some(paint) = &self.value_items {
             let at = self.value_drag.as_ref().map(|m| m.drag.ghost());
-            paint.append(&mut items, shown, k, (x0, y0), at);
+            paint.append_below(&mut items, shown, k, (x0, y0));
+            paint.append_above(&mut items, shown, k, (x0, y0), at);
         } else if let Some(paint) = &self.frame {
-            paint.append(
-                &mut items,
-                shown,
-                k,
-                (x0, y0),
-                self.drag.as_ref().map(|d| d.d),
-            );
+            paint.append_below(&mut items, shown, k, (x0, y0));
         } else {
             for (node, drawn) in strands.clone() {
                 if !matches!(node.kind, Kind::Floating { .. })
@@ -3359,7 +3425,11 @@ impl StitchCanvas {
             }
         }
         items.extend(transform(&self.card_items, k, -x0, -y0));
-        if self.value_items.is_none() {
+        if let Some(paint) = self.frame.as_ref().filter(|_| self.value_items.is_none()) {
+            // The lifted blocks go over cards and floating values.
+            let at = self.drag.as_ref().map(|d| d.d);
+            paint.append_above(&mut items, shown, k, (x0, y0), at);
+        } else if self.value_items.is_none() {
             for (node, drawn) in strands {
                 if matches!(node.kind, Kind::Floating { .. })
                     && shown((node.x, node.y, node.w, node.h))
@@ -3371,7 +3441,7 @@ impl StitchCanvas {
         if let Some(landing) = &self.palette_landing {
             items.extend(transform(&landing.items, k, -x0, -y0));
         }
-        if let Some(button) = self.component {
+        if let Some(button) = self.open_button.or(self.component) {
             button.highlight(&mut items, &self.kit);
         }
         items.extend(self.current_ring());
@@ -3490,6 +3560,9 @@ impl Render for StitchCanvas {
             CursorStyle::ClosedHand
         } else if self.component.is_some() {
             CursorStyle::PointingHand
+        } else if self.settle_timeout.is_some() {
+            // The dropped block is under the pointer until the host confirms it.
+            CursorStyle::OpenHand
         } else if self.over_leaf {
             CursorStyle::IBeam
         } else if self.hovered.is_some() || self.hovered_chip.is_some() {
@@ -3531,7 +3604,10 @@ impl Render for StitchCanvas {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .bg(crate::color(background, 1.0))
-            .on_mouse_exit(cx.listener(|this, _, _, cx| this.hover_tip(None, cx)))
+            .on_mouse_exit(cx.listener(|this, _, _, cx| {
+                this.pointer_inside = false;
+                this.hover_tip(None, cx)
+            }))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| this.on_scroll(ev, cx)))
             .on_pinch(cx.listener(|this, ev, _, cx| this.on_pinch(ev, cx)))
             .child(

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use web_time::Instant;
 
 use blockstitch_view::popups::{Dialog, MENU_WIDTH, MenuItem, Page, Rect, scroll_handle};
-use blockstitch_view::scene::Item;
+use blockstitch_view::scene::{Item, transform};
 use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
     AccessibleAction, AnyView, App, Context, CursorStyle, DispatchPhase, Entity, EventEmitter,
@@ -135,6 +135,8 @@ pub struct StitchMenu {
     pub accessible_name: Option<String>,
     focus: FocusHandle,
     open: bool,
+    /// When it first painted, for its enter transition.
+    shown: Option<Instant>,
 }
 
 impl EventEmitter<MenuEvent> for StitchMenu {}
@@ -165,7 +167,20 @@ impl StitchMenu {
             accessible_name: None,
             focus,
             open: true,
+            shown: None,
         }
+    }
+
+    /// How open it is, 0 to 1: `Motion.normal`, eased out from its first paint.
+    pub fn entered(&self) -> f64 {
+        let duration = blockstitch_view::tokens::motion::NORMAL * self.kit.duration_scale.get();
+        if duration <= 0.0 {
+            return 1.0;
+        }
+        let Some(start) = self.shown else {
+            return 0.0;
+        };
+        blockstitch_view::motion::out_cubic(start.elapsed().as_secs_f64() * 1000.0 / duration)
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
@@ -247,14 +262,24 @@ impl StitchMenu {
 }
 
 impl Render for StitchMenu {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.open {
             return div().into_any_element();
         }
+        self.shown.get_or_insert_with(Instant::now);
+        let entered = self.entered();
         let painter = self.kit.painter();
         let b = painter.menu_box(&self.items, 0.0, 0.0, self.width);
         let mut items = vec![];
         painter.paint_menu(&self.items, b, self.highlighted, &mut items);
+        if entered < 1.0 {
+            // Grows out of the corner it opened from while fading in.
+            items = transform(&items, 0.92 + 0.08 * entered, 0.0, 0.0);
+            for item in &mut items {
+                item.fade(entered);
+            }
+            window.request_animation_frame();
+        }
         let rows = painter.menu_rows(&self.items, b);
         let entity = cx.entity();
         let menu = AccessNode::new(Role::Menu, self.accessible_name.clone().unwrap_or_default());

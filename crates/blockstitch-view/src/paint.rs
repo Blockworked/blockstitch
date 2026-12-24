@@ -322,6 +322,16 @@ impl Painter<'_> {
                 out.push(field())
             }
             Kind::PickButton { .. } => out.push(field()),
+            Kind::Picture { source } => out.push(Item::Image {
+                x,
+                y,
+                w,
+                h,
+                source: source.clone(),
+                fill_mode: 1,
+                opacity: 1.0,
+                scale: 1.0,
+            }),
             Kind::Button { .. } => out.push(rect(self.c("field"), 6.0, Some(self.c("border")))),
             Kind::ReporterSettings { text, .. } => self.paint_control(
                 &crate::controls::Control::Button(crate::controls::Button {

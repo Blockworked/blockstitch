@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::drag::{BlockDrag, Board, Frame};
+use crate::drag::{BlockDrag, Board, Branch, Frame};
 use crate::layout::{ChipAt, ChipOptions, Context, DEFAULT_VARIABLE, Node, Out, js_round, str_of};
 use crate::snap::Step;
 use crate::value_drag::{Location, SlotRect, resolve};
@@ -313,15 +313,10 @@ pub fn apply(
             let Some((last, base)) = path.split_last() else {
                 return false;
             };
-            let list = match strand_id.strip_prefix("@reporter-branch:") {
+            let list = match Branch::parse(strand_id) {
                 // A reporter's branch: the list in its value's `branches`.
-                Some(json) => {
-                    let Ok(b) = serde_json::from_str::<Branch>(json) else {
-                        return false;
-                    };
-                    crate::value_drag::slot_mut(cx, strands, &b.location)
-                        .and_then(|v| v.get_mut("branches")?.get_mut(b.slot)?.as_array_mut())
-                }
+                Some(b) => crate::value_drag::slot_mut(cx, strands, &b.location)
+                    .and_then(|v| v.get_mut("branches")?.get_mut(b.slot)?.as_array_mut()),
                 None => strands
                     .iter_mut()
                     .find(|s| str_of(s, "id") == strand_id)
@@ -372,11 +367,4 @@ pub fn apply(
         }
         PaletteEdit::CreateFloatingValue { .. } => false,
     }
-}
-
-/// `ValueChip.branchId`, read back.
-#[derive(Deserialize)]
-struct Branch {
-    location: Location,
-    slot: usize,
 }

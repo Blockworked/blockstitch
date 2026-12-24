@@ -253,7 +253,7 @@ impl StitchEditor {
                 if let Some((items, x, y)) = ghost {
                     crate::paint_list(&items, point(px(x as f32), px(y as f32)), window, cx);
                 } else if show_preview && let Some(preview) = palette.read(cx).preview.clone() {
-                    preview.paint(palette.read(cx).component, &kit, bounds, window, cx);
+                    preview.paint(palette.read(cx).lit_button(), &kit, bounds, window, cx);
                 }
             },
         )

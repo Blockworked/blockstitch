@@ -224,6 +224,8 @@ pub struct Kit {
     pub measure: Measure,
     pub fonts: Vec<FontMetrics>,
     pub icons: Icons,
+    /// Multiplies popups' durations, as `Motion.durationScale`: 0 is instant.
+    pub duration_scale: std::cell::Cell<f64>,
 }
 
 impl Kit {
@@ -261,6 +263,7 @@ impl Kit {
             measure,
             fonts,
             icons: Icons::default(),
+            duration_scale: std::cell::Cell::new(1.0),
         }
     }
     pub fn painter(&self) -> Painter<'_> {

@@ -491,14 +491,18 @@ fn palette_draft_replays_qt_drag_and_activation(cx: &mut TestAppContext) {
         cx.update(|_, app| view.read(app).open_menu().is_none()
             && view.read(app).shown_tooltip().is_none())
     );
+    let lit = |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).option_lit());
+    assert!(lit(cx), "the pressed + stays lit");
     cx.simulate_mouse_up(add, MouseButton::Left, none);
     frame(cx);
     cx.update(|_, app| {
         let menu = view.read(app).open_menu().unwrap();
         assert_eq!(menu.read(app).items[0].icon_name, "list-ordered");
     });
+    assert!(lit(cx), "the + stays lit under its menu");
     cx.simulate_keystrokes("down enter");
     frame(cx);
+    assert!(!lit(cx));
     let hit = entry(cx);
     let Target::Entry { spec, node, .. } = &hit.target else {
         unreachable!()

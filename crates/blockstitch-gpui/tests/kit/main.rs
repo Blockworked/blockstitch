@@ -11,6 +11,7 @@ mod access_views;
 mod area;
 #[cfg(target_os = "linux")]
 mod atspi_states;
+mod branches;
 mod buttons;
 mod canvas;
 mod collections;
@@ -31,6 +32,7 @@ mod palette;
 mod picks;
 mod popups;
 mod property_form;
+mod row_buttons;
 mod scroll_view;
 mod toy_host;
 mod widgets;

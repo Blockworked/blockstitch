@@ -160,6 +160,10 @@ pub enum Kind {
         size: f64,
         tone: Tone,
     },
+    /// A button's picture, a `data:` URI.
+    Picture {
+        source: String,
+    },
     /// A reporter definition's preview shell: a pill, or a hexagon for a
     /// boolean, edged in the definition's color.
     Pill {
@@ -387,6 +391,11 @@ pub struct ChipAt {
 
 /// What a variable dropdown offers when there are none.
 pub const DEFAULT_VARIABLE: &str = "my variable";
+
+/// How `Look::mouths` names a reporter with branches, where a block's id would be.
+pub(crate) fn chip_key(block: &str, field: &str, path: &[usize]) -> String {
+    format!("{block}/{field}/{path:?}")
+}
 
 impl Context<'_> {
     fn text(&self, text: &str, size: f64, weight: u16) -> Node {
@@ -1385,14 +1394,16 @@ impl Context<'_> {
                 screen,
                 action,
             } => {
-                if image
+                let picture = image
                     .as_ref()
-                    .is_some_and(|k| !piece_value(ins, k).is_empty())
-                {
-                    return unsupported("button pictures");
-                }
+                    .map(|k| piece_value(ins, k))
+                    .filter(|source| !source.is_empty());
+                let h = if picture.is_some() { 34.0 } else { 28.0 };
                 let mut items = vec![];
-                if let Some(icon) = icon {
+                if let Some(source) = picture {
+                    let w = (26.0 * crate::picture::aspect(&source)).clamp(14.0, 110.0);
+                    items.push((Node::new(Kind::Picture { source }, w, 26.0), Anchor::Centre));
+                } else if let Some(icon) = icon {
                     items.push((self.icon(icon, 14.0), Anchor::Centre));
                 }
                 let label = text.clone().unwrap_or_default();
@@ -1400,7 +1411,7 @@ impl Context<'_> {
                     items.push((self.text(&label, BLOCK_TEXT, NORMAL), Anchor::Centre));
                 }
                 let mut inner = row(6.0, items);
-                let (w, h) = (inner.w + 14.0, 28.0);
+                let w = inner.w + 14.0;
                 inner.x = centred(w, inner.w);
                 inner.y = centred(h, inner.h);
                 Ok(Node::new(
@@ -1740,6 +1751,17 @@ impl Context<'_> {
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or_default();
+        let key = self
+            .here()
+            .map(|at| chip_key(&at.block, &at.field, &at.path));
+        let look = |k: usize| {
+            self.look
+                .zip(key.as_ref())
+                .and_then(|(l, key)| l.mouths.get(&(key.clone(), k)))
+                .copied()
+                .unwrap_or_default()
+        };
+        let mut width = 218.0_f64.max(content.w + 42.0);
         let mut mouths = vec![];
         for k in 0..branches.len() {
             let body = lists
@@ -1747,11 +1769,12 @@ impl Context<'_> {
                 .and_then(Value::as_array)
                 .map(Vec::as_slice)
                 .unwrap_or_default();
-            mouths.push(self.mouth(body)?);
-        }
-        let mut width = 218.0_f64.max(content.w + 42.0);
-        for (col, _, _) in &mouths {
-            width = width.max(col.w + 44.0);
+            let (col, h, cap_end) = self.mouth(body)?;
+            let l = look(k);
+            let rows = col.children.iter().take(l.keep.unwrap_or(usize::MAX));
+            let body = rows.fold(l.min_width, |m, r| m.max(r.w));
+            width = width.max(body + 44.0);
+            mouths.push((col, EMPTY_MOUTH.max(h + l.delta), cap_end));
         }
         let mut tops = vec![];
         let mut top = head;

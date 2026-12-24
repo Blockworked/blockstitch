@@ -22,6 +22,7 @@ pub mod paint;
 pub mod palette;
 pub mod palette_drag;
 pub mod palette_panel;
+pub mod picture;
 pub mod popups;
 pub mod property_form;
 pub mod qlayout;

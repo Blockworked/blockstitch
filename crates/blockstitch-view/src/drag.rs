@@ -4,17 +4,19 @@
 //! the real canvas. Points are in view coordinates, with document (0, 0) at
 //! `origin`.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::layout::{
-    Context, EMPTY_MOUTH, FOOT_HEIGHT, HEAD_HEIGHT, Kind, MID_HEIGHT, Node, Out, SPINE, TAB_DEPTH,
-    js_round, str_of,
+    Context, EMPTY_MOUTH, FLOATING, FOOT_HEIGHT, HEAD_HEIGHT, Kind, MID_HEIGHT, Node, Out, SPINE,
+    TAB_DEPTH, chip_key, js_round, str_of,
 };
 use crate::silhouette::Surface;
 use crate::snap::{self, Container, Snap, Source, Stack, Step, StrandRef};
+use crate::value_drag::{self, Location};
 
 /// How far a press moves before it becomes a drag.
 pub const DRAG_THRESHOLD: f64 = 5.0;
@@ -267,43 +269,144 @@ pub(crate) fn takes_hover(kind: &Kind, x: f64, y: f64, w: f64, h: f64) -> bool {
     }
 }
 
-/// Every block's path in its strand, by id.
-pub(crate) fn paths(cx: &Context, strands: &[StrandRef]) -> HashMap<String, (String, Vec<Step>)> {
-    fn walk(
-        cx: &Context,
-        strand: &str,
-        list: &[Value],
-        base: &[Step],
-        out: &mut HashMap<String, (String, Vec<Step>)>,
-    ) {
-        for (i, ins) in list.iter().enumerate() {
-            let mut path = base.to_vec();
-            path.push(Step {
-                index: i,
-                slot: None,
-            });
-            out.insert(
-                str_of(ins, "id").to_string(),
-                (strand.to_string(), path.clone()),
-            );
-            for (k, body) in cx.bodies(ins).into_iter().enumerate() {
-                if body.is_empty() {
-                    continue;
-                }
-                let mut p = path.clone();
-                p.last_mut().unwrap().slot = Some(k);
-                walk(cx, strand, body, &p, out);
+/// Every block's strand and path in it, by id.
+pub(crate) type Paths = HashMap<String, (String, Vec<Step>)>;
+
+fn list_paths(cx: &Context, strand: &str, list: &[Value], base: &[Step], out: &mut Paths) {
+    for (i, ins) in list.iter().enumerate() {
+        let mut path = base.to_vec();
+        path.push(Step {
+            index: i,
+            slot: None,
+        });
+        out.insert(
+            str_of(ins, "id").to_string(),
+            (strand.to_string(), path.clone()),
+        );
+        for (k, body) in cx.bodies(ins).into_iter().enumerate() {
+            if body.is_empty() {
+                continue;
             }
+            let mut p = path.clone();
+            p.last_mut().unwrap().slot = Some(k);
+            list_paths(cx, strand, body, &p, out);
         }
     }
-    let mut out = HashMap::new();
-    for s in strands {
-        walk(cx, s.id, s.blocks, &[], &mut out);
-    }
-    out
 }
 
-impl Board<'_> {
+/// What a reporter branch's strand id starts with (`ValueChip.branchId`).
+const BRANCH_PREFIX: &str = "@reporter-branch:";
+
+/// A reporter's branch, which its strand id names.
+#[derive(Serialize, Deserialize)]
+pub struct Branch {
+    pub location: Location,
+    pub slot: usize,
+}
+
+impl Branch {
+    pub fn parse(id: &str) -> Option<Self> {
+        serde_json::from_str(id.strip_prefix(BRANCH_PREFIX)?).ok()
+    }
+}
+
+/// `ValueChip.branchId`: the strand branch `slot` of the reporter at
+/// `location` stands for.
+pub(crate) fn branch_id(location: Location, slot: usize) -> String {
+    let json = serde_json::to_string(&Branch { location, slot }).unwrap();
+    format!("{BRANCH_PREFIX}{json}")
+}
+
+pub(crate) fn is_branch(strand: &str) -> bool {
+    strand.starts_with(BRANCH_PREFIX)
+}
+
+/// Where the reporter around branch `strand` sits.
+pub(crate) fn branch_owner(strand: &str) -> Option<Location> {
+    Branch::parse(strand).map(|b| b.location)
+}
+
+/// The canvas item `strand` draws in: itself, or for a reporter's branch the
+/// strand or floating value (`FLOATING` and its id) around it.
+pub fn root(strand: &str) -> Cow<'_, str> {
+    match branch_owner(strand) {
+        Some(Location::Field { strand_id, .. }) => root(&strand_id).into_owned().into(),
+        Some(Location::Floating { floating_id, .. }) => format!("{FLOATING}{floating_id}").into(),
+        None => strand.into(),
+    }
+}
+
+/// Whether a reporter with branches sits in `node`.
+fn has_branches(node: &Node) -> bool {
+    matches!(node.kind, Kind::Chip { branches: true, .. }) || node.children.iter().any(has_branches)
+}
+
+impl<'a> Board<'a> {
+    /// Every block's strand and path, those in reporters' branches included.
+    pub(crate) fn paths(&self, cx: &Context) -> Paths {
+        let mut out = HashMap::new();
+        for s in self.strands {
+            list_paths(cx, s.id, s.blocks, &[], &mut out);
+        }
+        for n in self.nodes.iter().filter(|n| has_branches(n)) {
+            // An outer branch's blocks are placed before the reporters in them.
+            value_drag::walk(n, 0.0, 0.0, &mut vec![], &mut |node, _, _, at| {
+                let Kind::Chip { branches: true, .. } = node.kind else {
+                    return;
+                };
+                let Some((location, value)) = at
+                    .and_then(|at| value_drag::location(&out, &at))
+                    .zip(node.held.as_deref())
+                else {
+                    return;
+                };
+                let lists = value.get("branches").and_then(Value::as_array);
+                for (k, list) in lists.into_iter().flatten().enumerate() {
+                    if let Some(list) = list.as_array().filter(|l| !l.is_empty()) {
+                        let id = branch_id(location.clone(), k);
+                        list_paths(cx, &id, list, &[], &mut out);
+                    }
+                }
+            });
+        }
+        out
+    }
+
+    /// Strand `id`'s blocks, or a reporter branch's.
+    pub fn blocks(&self, cx: &Context, id: &str) -> Option<&'a [Value]> {
+        if !is_branch(id) {
+            return self.strands.iter().find(|s| s.id == id).map(|s| s.blocks);
+        }
+        let Branch { location, slot } = Branch::parse(id)?;
+        let value = match &location {
+            Location::Floating { floating_id, .. } => {
+                let node = self
+                    .nodes
+                    .iter()
+                    .find(|n| matches!(&n.kind, Kind::Floating { id } if id == floating_id))?;
+                node.children.first()?.held.as_deref()?
+            }
+            Location::Field {
+                strand_id,
+                index,
+                field_id,
+                ..
+            } => {
+                let (last, base) = index.split_last()?;
+                let list = list_for(cx, self.blocks(cx, strand_id)?, base);
+                value_drag::field_value(cx.registry, list.get(last.index)?, field_id)?
+            }
+        };
+        let branches = value_drag::value_argument(value, location.path())?.get("branches");
+        // A branch nothing was dropped into yet isn't saved.
+        Some(
+            branches
+                .and_then(|b| b.get(slot)?.as_array())
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
+        )
+    }
+
     /// Block `id` as a press on it would pick it up, wherever it is.
     pub fn picked(&self, cx: &Context, id: &str) -> Option<Picked> {
         let mut hit = None;
@@ -315,7 +418,7 @@ impl Board<'_> {
             });
         }
         let (x, y, w, h) = hit?;
-        let (strand, path) = paths(cx, self.strands).remove(id)?;
+        let (strand, path) = self.paths(cx).remove(id)?;
         Some(Picked {
             strand,
             path,
@@ -347,7 +450,7 @@ impl Board<'_> {
         let Kind::Block { id, .. } = &node.kind else {
             unreachable!()
         };
-        let (strand, path) = paths(cx, self.strands).remove(id)?;
+        let (strand, path) = self.paths(cx).remove(id)?;
         Some(Picked {
             strand,
             path,
@@ -455,7 +558,7 @@ impl Board<'_> {
             });
         }
         let mut hit = hit?;
-        (hit.strand, hit.path) = paths(cx, self.strands).remove(&hit.block)?;
+        (hit.strand, hit.path) = self.paths(cx).remove(&hit.block)?;
         Some(hit)
     }
 
@@ -578,11 +681,19 @@ impl BlockDrag {
     /// Picks `press` up, measuring every container with the tail gone.
     pub fn begin(cx: &Context, board: &Board, press: &Press) -> Out<Option<Self>> {
         let p = &press.picked;
-        let Some(strand) = board.strand(&p.strand) else {
+        let branches = crate::menus::branches(cx, board);
+        let at = match board.strand(&p.strand) {
+            Some(s) => Some((s.x, s.y)),
+            None => branches
+                .iter()
+                .find(|b| b.id == p.strand)
+                .map(|b| (b.x - board.origin.0, b.y - board.origin.1)),
+        };
+        let Some(((strand_x, strand_y), blocks)) = at.zip(board.blocks(cx, &p.strand)) else {
             return Ok(None);
         };
         let (base, last) = p.path.split_at(p.path.len() - 1);
-        let list = list_for(cx, strand.blocks, base);
+        let list = list_for(cx, blocks, base);
         let tail = &list[last[0].index.min(list.len())..];
         let Some(first) = tail.first() else {
             return Ok(None);
@@ -628,7 +739,7 @@ impl BlockDrag {
             let cap = list.last().is_some_and(|b| cx.is_cap(b));
             EMPTY_MOUTH.max(ch - if cap { 0.0 } else { TAB_DEPTH })
         };
-        let source_shrink = if p.path.len() > 1 {
+        let source_shrink = if p.path.len() > 1 || is_branch(&p.strand) {
             (mouth(list) - mouth(&list[..last[0].index.min(list.len())])).max(0.0)
         } else {
             0.0
@@ -644,15 +755,10 @@ impl BlockDrag {
         let source = Source {
             strand: &p.strand,
             path: &p.path,
-            whole,
+            whole: whole && !is_branch(&p.strand),
         };
-        let containers = snap::containers(
-            cx,
-            board.strands,
-            &crate::menus::branches(cx, board),
-            board.origin,
-            Some(source),
-        )?;
+        let containers =
+            snap::containers(cx, board.strands, &branches, board.origin, Some(source))?;
         Ok(Some(Self {
             strand: p.strand.clone(),
             path: p.path.clone(),
@@ -674,8 +780,8 @@ impl BlockDrag {
                 .remove(str_of(first, "id"))
                 .unwrap_or_else(|| p_surface(p)),
             doc_origin: board.origin,
-            strand_x: strand.x,
-            strand_y: strand.y,
+            strand_x,
+            strand_y,
             containers,
         }))
     }
@@ -733,6 +839,24 @@ impl BlockDrag {
         })
     }
 
+    /// Where the tail left. A branch emptied by it still takes it back.
+    fn source(&self) -> Source<'_> {
+        Source {
+            strand: &self.strand,
+            path: &self.path,
+            whole: self.whole && !is_branch(&self.strand),
+        }
+    }
+
+    /// Whether a drop here puts a branch's tail back where it came from.
+    pub fn put_back(&self) -> bool {
+        is_branch(&self.strand)
+            && self
+                .snap
+                .as_ref()
+                .is_some_and(|s| s.target == self.strand && s.path == self.path)
+    }
+
     /// The dragged block's top-left now.
     pub fn ghost(&self) -> (f64, f64) {
         (self.origin.0 + self.d.0, self.origin.1 + self.d.1)
@@ -752,11 +876,7 @@ impl BlockDrag {
             &self.containers,
             self.ghost(),
             self.doc_origin.1,
-            Some(Source {
-                strand: &self.strand,
-                path: &self.path,
-                whole: self.whole,
-            }),
+            Some(self.source()),
             prev,
             Stack {
                 height: self.tail_height,
@@ -776,11 +896,7 @@ impl BlockDrag {
         snap::drop_targets(
             &self.containers,
             self.doc_origin.1,
-            Some(Source {
-                strand: &self.strand,
-                path: &self.path,
-                whole: self.whole,
-            }),
+            Some(self.source()),
             Stack {
                 height: self.tail_height,
                 ends_cap: self.ends_cap,
@@ -821,35 +937,42 @@ impl BlockDrag {
     pub fn look(&self, cx: &Context, board: &Board) -> Look {
         let mut look = Look::default();
         let id_at = |strand: &str, path: &[Step]| -> Option<String> {
-            let s = board.strand(strand)?;
-            let (base, last) = path.split_at(path.len() - 1);
-            list_for(cx, s.blocks, base)
-                .get(last[0].index)
+            let (last, base) = path.split_last()?;
+            list_for(cx, board.blocks(cx, strand)?, base)
+                .get(last.index)
                 .map(|b| str_of(b, "id").to_string())
         };
-        if self.path.len() > 1 {
-            let wrap = &self.path[..self.path.len() - 1];
-            if let Some(id) = id_at(&self.strand, wrap) {
-                let m = look
-                    .mouths
-                    .entry((id, wrap[wrap.len() - 1].slot.unwrap_or(0)))
-                    .or_default();
-                m.delta -= self.source_shrink;
-                m.keep = Some(self.path[self.path.len() - 1].index);
+        // The mouth around `path`: a wrap block's, or a reporter's branch.
+        let mouth = |strand: &str, path: &[Step]| -> Option<(String, usize)> {
+            let (_, wrap) = path.split_last()?;
+            if let Some(last) = wrap.last() {
+                return Some((id_at(strand, wrap)?, last.slot.unwrap_or(0)));
             }
+            let Branch { location, slot } = Branch::parse(strand)?;
+            let key = match &location {
+                Location::Floating { floating_id, path } => {
+                    chip_key(&format!("{FLOATING}{floating_id}"), "", path)
+                }
+                Location::Field {
+                    strand_id,
+                    index,
+                    field_id,
+                    path,
+                } => chip_key(&id_at(strand_id, index)?, field_id, path),
+            };
+            Some((key, slot))
+        };
+        if let Some(at) = mouth(&self.strand, &self.path) {
+            let m = look.mouths.entry(at).or_default();
+            m.delta -= self.source_shrink;
+            m.keep = self.path.last().map(|s| s.index);
         }
         if let Some(s) = &self.snap
-            && s.path.len() > 1
+            && let Some(at) = mouth(&s.target, &s.path)
         {
-            let wrap = &s.path[..s.path.len() - 1];
-            if let Some(id) = id_at(&s.target, wrap) {
-                let m = look
-                    .mouths
-                    .entry((id, wrap[wrap.len() - 1].slot.unwrap_or(0)))
-                    .or_default();
-                m.delta += self.gap(s).1;
-                m.min_width = self.width;
-            }
+            let m = look.mouths.entry(at).or_default();
+            m.delta += self.gap(s).1;
+            m.min_width = self.width;
         }
         look
     }
@@ -866,17 +989,17 @@ impl BlockDrag {
         let Some(snap) = &self.snap else {
             return out;
         };
-        let Some(s) = board.strand(&snap.target) else {
+        let Some(blocks) = board.blocks(cx, &snap.target) else {
             return out;
         };
         let (base, last) = snap.path.split_at(snap.path.len() - 1);
         let shift = self.gap(snap).0;
-        for (i, b) in list_for(cx, s.blocks, base)
+        for (i, b) in list_for(cx, blocks, base)
             .iter()
             .enumerate()
             .skip(last[0].index)
         {
-            if !self.path.is_empty() && s.id == self.strand && self.dragged(base, i) {
+            if !self.path.is_empty() && snap.target == self.strand && self.dragged(base, i) {
                 continue;
             }
             out.insert(str_of(b, "id").to_string(), shift);
@@ -905,16 +1028,32 @@ impl BlockDrag {
             look: Some(look),
             trail: Default::default(),
         };
+        let mut nodes = vec![];
+        for s in board.strands {
+            let (x, y) = (s.x + board.origin.0, s.y + board.origin.1);
+            nodes.push((Cow::from(s.id), cx.strand(s.id, x, y, s.blocks)?));
+        }
+        // Floating reporters too, where a branch can open or close.
+        for n in board.nodes {
+            if let Kind::Floating { id } = &n.kind
+                && has_branches(n)
+                && let Some(value) = n.children.first().and_then(|c| c.held.as_deref())
+            {
+                let node = cx.floating(id, value, n.x, n.y)?;
+                nodes.push((format!("{FLOATING}{id}").into(), node));
+            }
+        }
+        let source = root(&self.strand);
+        let blocks = board.blocks(&cx, &self.strand).unwrap_or_default();
         let mut below = vec![];
         let mut above = None;
-        for s in board.strands {
-            let mut node = cx.strand(s.id, s.x + board.origin.0, s.y + board.origin.1, s.blocks)?;
+        for (id, mut node) in nodes {
             shift_blocks(&mut node, &targets, shift);
-            if s.id == self.strand {
+            if id == source {
                 // The blocks holding the tail sit over their later siblings.
                 for k in 1..self.path.len() {
                     let (base, last) = self.path[..k].split_at(k - 1);
-                    if let Some(b) = list_for(&cx, s.blocks, base).get(last[0].index) {
+                    if let Some(b) = list_for(&cx, blocks, base).get(last[0].index) {
                         place(&mut node, 0.0, 0.0, str_of(b, "id"), &mut |n, _, _| {
                             n.z = 50.0
                         });
@@ -936,6 +1075,26 @@ impl BlockDrag {
                 below.push(node);
             }
         }
+        // A reporter moves its branches as it grows, so the preview follows.
+        let moved = self.snap.as_ref().filter(|s| is_branch(&s.target));
+        let (dx, dy) = moved
+            .and_then(|s| {
+                let was = self
+                    .containers
+                    .iter()
+                    .find(|c| c.strand == s.target && c.base.is_empty())?;
+                let nodes: Vec<Node> = below.iter().chain(&above).cloned().collect();
+                let now = crate::menus::branches(
+                    &cx,
+                    &Board {
+                        nodes: &nodes,
+                        ..*board
+                    },
+                );
+                let now = now.iter().find(|b| b.id == s.target)?;
+                Some((now.x - was.x, now.y - was.y))
+            })
+            .unwrap_or_default();
         let preview = self.snap.as_ref().map(|s| Preview {
             surface: Surface {
                 width: self.width.max(120.0),
@@ -950,8 +1109,8 @@ impl BlockDrag {
                 },
                 ..self.surface.clone()
             },
-            x: s.x,
-            y: s.y,
+            x: s.x + dx,
+            y: s.y + dy,
         });
         Ok(Frame {
             below,

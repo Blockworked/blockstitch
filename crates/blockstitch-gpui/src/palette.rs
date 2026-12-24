@@ -441,6 +441,8 @@ impl Catalog {
 pub(crate) struct Preview {
     source: std::rc::Weak<Catalog>,
     row: usize,
+    /// Outlined, as the row under it is while hovered.
+    lit: bool,
     buttons: Vec<Button>,
     scale: Cell<f64>,
     items: Vec<Item>,
@@ -558,6 +560,8 @@ struct OptionHit {
 
 pub struct StitchPalette {
     pub(crate) component: Option<Button>,
+    /// The "+" the open menu came from, lit until it closes.
+    open_button: Option<Button>,
     option_press: Option<RowPress<OptionHit>>,
     tip: crate::tooltip::Tip,
     tooltip_provider: Option<crate::canvas::TooltipProvider>,
@@ -621,6 +625,7 @@ impl StitchPalette {
             snapshot: None,
             preview: None,
             component: None,
+            open_button: None,
             option_press: None,
             tip: Default::default(),
             tooltip_provider: None,
@@ -1115,6 +1120,7 @@ impl StitchPalette {
         }
         if let RowControl::RemoveComponent { mut at, component } = control.target {
             component.set(&mut at.instruction, false);
+            self.hover_option(None, cx);
             self.invalidate_catalog();
             self.save_draft(at.instruction);
             cx.notify();
@@ -1150,6 +1156,9 @@ impl StitchPalette {
             (hit.x + control.x, hit.y + control.bottom)
         };
         let pos = self.window_origin.get() + point(px(x as f32), px(y as f32));
+        self.open_button = self
+            .component
+            .filter(|_| matches!(control.target, RowControl::Components { .. }));
         self.clear_hover(cx);
         let kit = self.kit.clone();
         let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
@@ -1181,7 +1190,10 @@ impl StitchPalette {
                     this.invalidate_catalog();
                     this.save_draft(changed.instruction);
                 }
-                MenuEvent::Closed => this.entry_menu = None,
+                MenuEvent::Closed => {
+                    this.entry_menu = None;
+                    this.open_button = None;
+                }
             }
             cx.notify();
         });
@@ -1389,7 +1401,9 @@ impl StitchPalette {
         }
         let y = hit.y - self.state.scroll;
         let tip = blockstitch_view::tips::tip_hit(&[node], source.0 - hit.x, source.1 - y)?;
-        let button = Button::from_hit(&tip)?.transform(scale, hit.x, y + hit.h * (1. - scale) / 2.);
+        let button = Button::from_hit(&tip)
+            .filter(|b| b.is_component())?
+            .transform(scale, hit.x, y + hit.h * (1. - scale) / 2.);
         Some(OptionHit {
             row,
             source,
@@ -1438,14 +1452,35 @@ impl StitchPalette {
             .then_some(i)
     }
 
+    /// The option button to light.
+    pub(crate) fn lit_button(&self) -> Option<Button> {
+        self.open_button.or(self.component)
+    }
+
+    /// Whether an entry's "+" or "×" is lit.
+    pub fn option_lit(&self) -> bool {
+        self.lit_button().is_some()
+    }
+
     fn update_preview(&mut self, catalog: &Rc<Catalog>) {
-        let Some(i) = self.preview_target(catalog) else {
+        // The row whose menu is open stays in full, at rest like its panel row.
+        let lit = self.entry_menu.is_none();
+        let target = if lit {
+            self.preview_target(catalog)
+        } else {
+            self.preview
+                .as_ref()
+                .filter(|p| p.source.ptr_eq(&Rc::downgrade(catalog)))
+                .map(|p| p.row)
+        };
+        let Some(i) = target else {
             self.preview = None;
             return;
         };
         let hit = &catalog.panel.hits[i];
         if self.preview.as_ref().is_some_and(|p| {
             p.row == i
+                && p.lit == lit
                 && p.y == hit.y - self.state.scroll
                 && p.source.ptr_eq(&Rc::downgrade(catalog))
         }) {
@@ -1460,7 +1495,9 @@ impl StitchPalette {
         };
         let mut items = Vec::new();
         painter.paint(node, 0., 0., &mut items);
-        painter.highlight_entry(node, 0., 0., &mut items);
+        if lit {
+            painter.highlight_entry(node, 0., 0., &mut items);
+        }
         // A small shadow follows the actual block silhouette.
         if let Some(Item::Path { svg, .. }) = items.iter().find(
             |it| matches!(it, Item::Path { x:0., y:0., stroke_width, .. } if *stroke_width > 0.),
@@ -1491,6 +1528,7 @@ impl StitchPalette {
         self.preview = Some(Rc::new(Preview {
             source: Rc::downgrade(catalog),
             row: i,
+            lit,
             buttons,
             scale: Cell::new(1.),
             items,
@@ -1563,6 +1601,9 @@ impl StitchPalette {
                     };
                     hit.y -= self.state.scroll;
                     self.press_entry_control(&hit, pressed.source, 1, window, cx);
+                } else {
+                    let over = self.option_at(at, inside);
+                    self.hover_option(over.as_ref(), cx);
                 }
                 return;
             }
@@ -1600,6 +1641,8 @@ impl StitchPalette {
                 && let Some(hit) = self.option_at(at, inside)
             {
                 self.scroll.stop();
+                // It stays lit while it's pressed.
+                self.component = Some(hit.button);
                 self.option_press = Some(RowPress::new(at, hit));
                 cx.stop_propagation();
                 return;
@@ -2016,7 +2059,7 @@ impl Render for StitchPalette {
             .checked_sub(1)
             .and_then(|i| panel.items.get(i).cloned());
         let mut items = self.visible_items();
-        if let Some(b) = self.component {
+        if let Some(b) = self.lit_button() {
             b.highlight(&mut items, &self.kit);
         }
         let dashed = self.trash_overlay(&mut items);

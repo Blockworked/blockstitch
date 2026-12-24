@@ -13,6 +13,8 @@ use super::{Rect, StitchCanvas};
 #[derive(Default)]
 pub(super) struct DragPaint {
     below: Vec<(Rect, Rc<Vec<Item>>)>,
+    /// Floating values, which paint over the comment cards.
+    floating: Vec<(Rect, Rc<Vec<Item>>)>,
     overlay: Vec<Item>,
     lifted: Vec<Item>,
     at: (f64, f64),
@@ -56,19 +58,22 @@ impl DragPaint {
             ..Self::default()
         };
         for (node, items) in canvas.strands.iter().zip(&canvas.strand_items) {
-            let Kind::Strand { id } = &node.kind else {
-                continue;
+            let same = |n: &Node| match (&n.kind, &node.kind) {
+                (Kind::Strand { id }, Kind::Strand { id: other })
+                | (Kind::Floating { id }, Kind::Floating { id: other }) => id == other,
+                _ => false,
             };
-            let same = |n: &Node| matches!(&n.kind, Kind::Strand { id: other } if id == other);
+            let list = match node.kind {
+                Kind::Floating { .. } => &mut paint.floating,
+                _ => &mut paint.below,
+            };
             if frame.above.as_ref().is_some_and(same) {
                 continue;
             }
             if let Some(target) = targets.next_if(|target| same(target)) {
-                paint.below.push(Self::strand(painter, target));
+                list.push(Self::strand(painter, target));
             } else {
-                paint
-                    .below
-                    .push(((node.x, node.y, node.w, node.h), items.clone()));
+                list.push(((node.x, node.y, node.w, node.h), items.clone()));
             }
         }
         if let Some(preview) = &frame.preview {
@@ -110,7 +115,23 @@ impl DragPaint {
         paint
     }
 
-    pub(super) fn append(
+    pub(super) fn append_below(
+        &self,
+        items: &mut Vec<Item>,
+        shown: impl Fn(Rect) -> bool,
+        k: f64,
+        (x, y): (f64, f64),
+    ) {
+        for (rect, drawn) in &self.below {
+            if shown(*rect) {
+                items.extend(transform(drawn, k, -x, -y));
+            }
+        }
+    }
+
+    /// What goes over the comment cards: floating values, the preview and
+    /// what the pointer holds.
+    pub(super) fn append_above(
         &self,
         items: &mut Vec<Item>,
         shown: impl Fn(Rect) -> bool,
@@ -118,7 +139,7 @@ impl DragPaint {
         (x, y): (f64, f64),
         at: Option<(f64, f64)>,
     ) {
-        for (rect, drawn) in &self.below {
+        for (rect, drawn) in &self.floating {
             if shown(*rect) {
                 items.extend(transform(drawn, k, -x, -y));
             }

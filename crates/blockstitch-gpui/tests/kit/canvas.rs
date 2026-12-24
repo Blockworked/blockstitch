@@ -3063,3 +3063,69 @@ fn moving_between_stacks_closes_the_previous_gap_in_place(cx: &mut TestAppContex
     view.update(cx, |c, cx| c.palette_cancel(cx));
     assert_eq!(rows(cx), idle);
 }
+
+// A drop leaves the pointer still, so the canvas must hover by itself.
+#[gpui::test]
+fn a_dropped_block_hovers_without_another_move(cx: &mut TestAppContext) {
+    use serde_json::json;
+    use std::time::Duration;
+
+    let clock = cx.executor();
+    let wait = json!({"id": "moved", "type": "Wait", "duration": {"kind": "Number", "value": 100}});
+    let doc = |x: i32, y: i32| Document {
+        strands: vec![json!({"id": "source", "x": x, "y": y, "instructions": [wait.clone()]})],
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(Registry::default()),
+            doc(40, 40),
+            (900.0, 560.0),
+            (0.0, 0.0),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.0), px(560.0)));
+    cx.run_until_parked();
+    let none = Modifiers::none();
+    let p = |x, y| point(px(x), px(y));
+    let items = |cx: &mut gpui::VisualTestContext| cx.update(|_, app| view.read(app).items());
+    let host = |cx: &mut gpui::VisualTestContext, doc: Document| {
+        view.update(cx, |canvas, cx| {
+            canvas.set_document(doc);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    // What shows now must match what a small move would show, and be lit or not.
+    let check = |cx: &mut gpui::VisualTestContext, at: gpui::Point<gpui::Pixels>, lit: bool| {
+        let still = items(cx);
+        cx.simulate_mouse_move(at + p(1.0, 0.0), None, none);
+        assert_eq!(still, items(cx), "a move changed the hover");
+        cx.simulate_mouse_move(p(800.0, 500.0), None, none);
+        assert_eq!(still != items(cx), lit);
+    };
+    let drag = |cx: &mut gpui::VisualTestContext, from, to| {
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, Some(MouseButton::Left), none);
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        cx.run_until_parked();
+    };
+
+    drag(cx, p(50.0, 50.0), p(310.0, 110.0));
+    host(cx, doc(300, 100));
+    check(cx, p(310.0, 110.0), true);
+
+    // The host never answers: the block goes back, away from the pointer.
+    drag(cx, p(310.0, 110.0), p(510.0, 210.0));
+    clock.advance_clock(Duration::from_millis(1501));
+    cx.run_until_parked();
+    check(cx, p(510.0, 210.0), false);
+
+    // An undo moves the block out from under a still pointer.
+    cx.simulate_mouse_move(p(310.0, 110.0), None, none);
+    host(cx, doc(40, 40));
+    check(cx, p(310.0, 110.0), false);
+}

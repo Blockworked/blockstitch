@@ -39,6 +39,8 @@ pub enum TipTarget {
     Expand {
         multiline: bool,
     },
+    /// A row's button, which has no tooltip but lights.
+    Button,
 }
 
 impl TipTarget {
@@ -56,6 +58,7 @@ impl TipTarget {
                 "Edit in a bigger box (Shift+Enter adds a line)".into()
             }
             TipTarget::Expand { multiline: true } => "Edit in a bigger box".into(),
+            TipTarget::Button => return None,
         })
         .filter(|t: &String| !t.is_empty())
     }
@@ -68,7 +71,7 @@ impl TipTarget {
             TipTarget::AddComponent
             | TipTarget::RemoveComponent { .. }
             | TipTarget::Expand { .. } => 400,
-            TipTarget::Pick { .. } | TipTarget::KeyCapture => 500,
+            TipTarget::Pick { .. } | TipTarget::KeyCapture | TipTarget::Button => 500,
         })
     }
 }
@@ -83,6 +86,9 @@ pub fn tip_at(nodes: &[&Node], x: f64, y: f64) -> Option<TipTarget> {
 pub struct TipHit {
     pub target: TipTarget,
     pub rect: (f64, f64, f64, f64),
+    /// The theme fill it takes while hovered, and whether its border turns
+    /// to the accent.
+    pub hover: Option<(&'static str, bool)>,
 }
 
 pub fn tip_hit(nodes: &[&Node], x: f64, y: f64) -> Option<TipHit> {
@@ -90,6 +96,7 @@ pub fn tip_hit(nodes: &[&Node], x: f64, y: f64) -> Option<TipHit> {
         Some(TipHit {
             target,
             rect: (x, y, 0., 0.),
+            hover: None,
         })
     };
     if let Some(block) = badge_at(nodes.iter().copied(), x, y) {
@@ -125,6 +132,9 @@ fn control(node: &Node, nx: f64, ny: f64, x: f64, y: f64, top: &mut Option<TipHi
                 tip: tip.clone(),
             }))
         }
+        Kind::Button { .. } | Kind::ReporterSettings { .. } if over => {
+            Some(Some(TipTarget::Button))
+        }
         Kind::Keycap if over => Some(Some(TipTarget::KeyCapture)),
         Kind::AddComponent(_) if over => Some(Some(TipTarget::AddComponent)),
         Kind::RemoveComponent(c) if over => Some(Some(TipTarget::RemoveComponent {
@@ -150,6 +160,14 @@ fn control(node: &Node, nx: f64, ny: f64, x: f64, y: f64, top: &mut Option<TipHi
         *top = hit.map(|target| TipHit {
             target,
             rect: (nx, ny, node.w, node.h),
+            hover: match node.kind {
+                Kind::Button { .. } | Kind::PickButton { .. } | Kind::AddComponent(_) => {
+                    Some(("panelRaised", true))
+                }
+                Kind::Pick { .. } => Some(("hover", true)),
+                Kind::ReporterSettings { .. } => Some(("hover", false)),
+                _ => None,
+            },
         });
     }
 }

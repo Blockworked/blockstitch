@@ -17,6 +17,7 @@ pub mod label;
 pub mod list;
 pub mod list_scroll;
 pub mod palette;
+mod picture;
 pub mod popups;
 pub mod progress;
 pub mod property_form;
@@ -579,7 +580,7 @@ fn paint_grid(origin: (f64, f64), pitch: f64, tint: Hsla, window: &mut Window, c
     }
 }
 
-/// Only the canvas's dot grid is an image in the G0 scene: an SVG tile of one dot.
+/// The canvas's dot grid, an SVG tile of one dot, or a picture on a block.
 #[allow(clippy::too_many_arguments)]
 fn paint_image(
     x: f64,
@@ -595,6 +596,10 @@ fn paint_image(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if fill_mode == 1 {
+        let bounds = Bounds::new(p(ox + x, oy + y), size(px(w as f32), px(h as f32)));
+        return picture::paint(source, bounds, window, cx);
+    }
     let Some(svg) = scene::svg_data_url(source) else {
         return;
     };

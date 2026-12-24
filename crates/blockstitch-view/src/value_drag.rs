@@ -8,10 +8,11 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::drag::{Board, Look, list_for, paths, takes_press};
+use crate::drag::{Board, Look, list_for, takes_press};
 use crate::layout::{
     ChipAt, ChipOptions, Context, FLOATING, Kind, Node, Out, Slot, js_round, str_of,
 };
+use crate::rows::Registry;
 use crate::snap::Step;
 
 /// How far from a slot the ghost may be and still drop into it.
@@ -71,9 +72,11 @@ impl Location {
         base && if prefix { ap.starts_with(bp) } else { ap == bp }
     }
 
-    /// Dropping here would put a value inside itself.
+    /// Dropping here would put a value inside itself, branches included.
     pub fn within(&self, source: &Location) -> bool {
         self.same(source, true)
+            || matches!(self, Location::Field { strand_id, .. }
+                if crate::drag::branch_owner(strand_id).is_some_and(|at| at.within(source)))
     }
 
     fn floating_root(&self) -> bool {
@@ -222,7 +225,7 @@ pub(crate) fn location(
 /// Every value slot on the board, children before the chip around them
 /// (`collectSlots`).
 pub fn slots(cx: &Context, board: &Board) -> Vec<SlotRect> {
-    let ids = paths(cx, board.strands);
+    let ids = board.paths(cx);
     let mut out = vec![];
     for n in board.nodes {
         let mut post: Vec<(usize, SlotRect)> = vec![];
@@ -289,7 +292,7 @@ fn post_order(pre: Vec<(usize, SlotRect)>) -> Vec<SlotRect> {
 /// The value a press at `(x, y)` picks up: the topmost thing taking the
 /// press is a value block's chip, not its field or the block under it.
 pub fn pick(cx: &Context, board: &Board, x: f64, y: f64) -> Option<SlotRect> {
-    let ids = paths(cx, board.strands);
+    let ids = board.paths(cx);
     let mut top: Option<Option<SlotRect>> = None;
     for n in board.nodes {
         walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
@@ -465,11 +468,11 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         });
     }
     let (kind, block, at, x, y, width, bottom) = hit?;
-    let ids = paths(cx, board.strands);
+    let ids = board.paths(cx);
     let instruction_at = || {
         let (strand, path) = ids.get(block?)?;
         let (last, base) = path.split_last()?;
-        let list = list_for(cx, board.strand(strand)?.blocks, base);
+        let list = list_for(cx, board.blocks(cx, strand)?, base);
         Some(InstructionAt {
             strand: strand.clone(),
             path: path.clone(),
@@ -628,7 +631,7 @@ impl LeafAt {
 
 /// The one-line field a click at `(x, y)` lands in, if that is what takes it.
 pub fn pick_leaf(cx: &Context, board: &Board, x: f64, y: f64) -> Option<LeafAt> {
-    let ids = paths(cx, board.strands);
+    let ids = board.paths(cx);
     let mut top: Option<Option<LeafAt>> = None;
     for n in board.nodes {
         walk(n, 0.0, 0.0, &mut vec![], &mut |node, nx, ny, at| {
@@ -687,7 +690,7 @@ pub enum Expand {
 /// (`ValueChip.openTextEditor`): a typed text slot's expand button, a text
 /// box's, a multi-line summary, or a structured chip.
 pub fn pick_expand(cx: &Context, board: &Board, x: f64, y: f64) -> Option<Expand> {
-    let ids = paths(cx, board.strands);
+    let ids = board.paths(cx);
     let mut top: Option<Option<Expand>> = None;
     let inside =
         |(bx, by, bw, bh): (f64, f64, f64, f64)| x >= bx && y >= by && x < bx + bw && y < by + bh;
@@ -796,7 +799,7 @@ fn parameter_origin(board: &Board, location: &Location) -> String {
         return String::new();
     };
     board
-        .strand(strand_id)
+        .strand(&crate::drag::root(strand_id))
         .and_then(|s| s.blocks.first())
         .filter(|b| str_of(b, "type") == "BlockHeader")
         .map(|b| str_of(b, "block_id").to_string())
@@ -981,7 +984,7 @@ pub fn lay_out(cx: &Context, board: &Board, look: &Look) -> Out<Vec<Node>> {
 /// Where a field's value sits in its block's JSON: the key, and an index
 /// into it when the key holds a list.
 fn field_key(
-    cx: &Context,
+    registry: &Registry,
     ins: &Value,
     field: &str,
 ) -> Option<(String, Option<crate::rows::PieceIndex>)> {
@@ -997,8 +1000,8 @@ fn field_key(
         ));
     }
     let ty = str_of(ins, "type");
-    let resolved = cx.registry.resolve(ty, ins);
-    let row = resolved.as_ref().or_else(|| cx.registry.row(ty))?;
+    let resolved = registry.resolve(ty, ins);
+    let row = resolved.as_ref().or_else(|| registry.row(ty))?;
     let pieces = row
         .head
         .iter()
@@ -1033,7 +1036,7 @@ pub(crate) fn slot_mut<'v>(
     let (base, last) = index.split_at(index.len().checked_sub(1)?);
     let blocks = strand.get_mut("instructions")?.as_array_mut()?;
     let ins = crate::drag::list_mut(cx, blocks, base)?.get_mut(last[0].index)?;
-    let (key, i) = field_key(cx, ins, field_id)?;
+    let (key, i) = field_key(cx.registry, ins, field_id)?;
     let o = ins.as_object_mut()?;
     let mut v = match i {
         None => o.entry(key).or_insert(Value::Null),
@@ -1072,13 +1075,17 @@ pub fn value_at<'v>(cx: &Context, strands: &'v [Value], at: &Location) -> Option
     let strand = strands.iter().find(|s| str_of(s, "id") == strand_id)?;
     let (last, base) = index.split_last()?;
     let ins = list_for(cx, strand["instructions"].as_array()?, base).get(last.index)?;
-    let (key, index) = field_key(cx, ins, field_id)?;
+    value_argument(field_value(cx.registry, ins, field_id)?, path)
+}
+
+/// The value in block `ins`'s field `field`.
+pub fn field_value<'v>(registry: &Registry, ins: &'v Value, field: &str) -> Option<&'v Value> {
+    let (key, index) = field_key(registry, ins, field)?;
     let value = ins.get(&key)?;
-    let value = match index {
-        Some(index) => index.get(value)?,
-        None => value,
-    };
-    value_argument(value, path)
+    match index {
+        Some(index) => index.get(value),
+        None => Some(value),
+    }
 }
 
 pub fn value_argument<'v>(value: &'v Value, path: &[usize]) -> Option<&'v Value> {

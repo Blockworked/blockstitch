@@ -334,7 +334,7 @@ fn spots<'c>(containers: &'c [Container], source: Option<Source>, stack: Stack) 
             continue;
         }
         // A reporter's branch takes a header first but never prepends.
-        let top = c.base.is_empty() && c.owners.is_empty();
+        let top = c.base.is_empty() && !crate::drag::is_branch(&c.strand);
         let header_first = c.header_first && len > 0;
         let mut y = c.y;
         for idx in 0..=len {
