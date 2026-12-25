@@ -36,3 +36,18 @@ mod row_buttons;
 mod scroll_view;
 mod toy_host;
 mod widgets;
+
+/// Linux and Windows shortcuts as this platform presses them: macOS moves and
+/// deletes by word with Option and does the rest with Command.
+fn keys(strokes: &str) -> String {
+    if !cfg!(target_os = "macos") {
+        return strokes.into();
+    }
+    let word = ["left", "right", "backspace", "delete"];
+    let stroke = |s: &str| match s.strip_prefix("ctrl-") {
+        Some(rest) if word.iter().any(|w| rest.ends_with(w)) => format!("alt-{rest}"),
+        Some(rest) => format!("cmd-{rest}"),
+        None => s.into(),
+    };
+    strokes.split(' ').map(stroke).collect::<Vec<_>>().join(" ")
+}

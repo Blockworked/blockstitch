@@ -229,7 +229,7 @@ fn text_areas_edit_as_qt_edits(cx: &mut TestAppContext) {
                 cx.simulate_input(t);
                 continue;
             }
-            cx.simulate_keystrokes(match k.as_str() {
+            cx.simulate_keystrokes(&crate::keys(match k.as_str() {
                 "Up" => "up",
                 "Down" => "down",
                 "Left" => "left",
@@ -253,7 +253,7 @@ fn text_areas_edit_as_qt_edits(cx: &mut TestAppContext) {
                 "Delete" => "delete",
                 "Escape" => "escape",
                 k => panic!("no key {k}"),
-            });
+            }));
         }
         let state = cx.update(|_, cx| view.read(cx).typing_state());
         let scroll = cx.update(|_, cx| view.read(cx).box_scroll());

@@ -366,7 +366,7 @@ fn typing_into_fields_sends_what_qml_sent(cx: &mut TestAppContext) {
             let p = at(t.at.0, t.at.1);
             cx.simulate_mouse_move(p, None, none);
             cx.simulate_click(p, none);
-            cx.simulate_keystrokes("ctrl-a");
+            cx.simulate_keystrokes(&crate::keys("ctrl-a"));
             if t.typed.is_empty() {
                 cx.simulate_keystrokes("backspace");
             } else {
@@ -1346,7 +1346,7 @@ fn drag_after_edit_replays_qt_before_the_document_refreshes(cx: &mut TestAppCont
         let left = MouseButton::Left;
         if let Some(click) = case.click {
             cx.simulate_click(at(click), none);
-            cx.simulate_keystrokes("ctrl-a");
+            cx.simulate_keystrokes(&crate::keys("ctrl-a"));
             for ch in case.text.chars() {
                 cx.simulate_keystrokes(&ch.to_string());
             }
@@ -1448,7 +1448,7 @@ fn custom_statement_settings_replay_qt_conflict_and_apply(cx: &mut TestAppContex
     let count = hit(cx, Part::Field(0));
     cx.simulate_mouse_move(count, None, Modifiers::none());
     cx.simulate_click(count, Modifiers::none());
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
     cx.simulate_input(&trace.change);
     frame(cx);
     cx.update(|_, app| {
@@ -1677,7 +1677,7 @@ fn settings_replays_qt_nested_leaf_edit_on_apply(cx: &mut TestAppContext) {
     });
     cx.simulate_mouse_move(leaf, None, none);
     cx.simulate_click(leaf, none);
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
     cx.simulate_input(&trace.change);
     assert!(emitted.borrow().is_empty());
     cx.simulate_mouse_move(apply, None, none);

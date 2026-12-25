@@ -666,7 +666,7 @@ fn replay_value_draft(
     cx.simulate_mouse_move(leaf, None, none);
     cx.simulate_click(leaf, none);
     frame(cx);
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
     cx.simulate_input(trace["change"].as_str().unwrap());
     cx.simulate_keystrokes("enter");
     frame(cx);

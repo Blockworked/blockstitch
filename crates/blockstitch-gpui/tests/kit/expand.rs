@@ -169,14 +169,14 @@ fn the_text_editor_opens_and_edits_as_qml(cx: &mut TestAppContext) {
             } else if let Some(t) = a.get("type").and_then(Value::as_str) {
                 cx.simulate_input(t);
             } else {
-                cx.simulate_keystrokes(match a["key"].as_str().unwrap() {
+                cx.simulate_keystrokes(&crate::keys(match a["key"].as_str().unwrap() {
                     "ShiftReturn" => "shift-enter",
                     "CtrlReturn" => "ctrl-enter",
                     "Escape" => "escape",
                     "Backspace" => "backspace",
                     "End" => "end",
                     k => panic!("no key {k}"),
-                });
+                }));
             }
             frame(cx);
             frame(cx);

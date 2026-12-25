@@ -122,7 +122,7 @@ fn every_dialog_gesture_does_what_qml_did(cx: &mut TestAppContext) {
                     "Backspace" => "backspace",
                     o => panic!("no key {o}"),
                 };
-                cx.simulate_keystrokes(k);
+                cx.simulate_keystrokes(&crate::keys(k));
                 frame(cx);
             } else {
                 let text = s["type"].as_str().unwrap();

@@ -236,7 +236,7 @@ fn every_property_gesture_reports_what_qml_reported(cx: &mut TestAppContext) {
                 let i = find(&paint, t);
                 let ((x, y, _, _), c, _) = &paint.controls[i];
                 click(cx, x + 5.0, y + 5.0);
-                cx.simulate_keystrokes("ctrl-a");
+                cx.simulate_keystrokes(&crate::keys("ctrl-a"));
                 let text = s["text"].as_str().unwrap();
                 if text.is_empty() {
                     cx.simulate_keystrokes("delete");

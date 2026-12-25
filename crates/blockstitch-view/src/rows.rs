@@ -361,10 +361,12 @@ const BUILTIN_ICONS: &[(&str, &str)] = &[
     ("RunBranch", "git-branch"),
 ];
 
+type ResolveRow = dyn Fn(&str, &serde_json::Value) -> Option<Row>;
+
 /// The host's rows that depend on the instruction they draw, as QML's
 /// function-valued row properties (`when`, texts that follow a field).
 #[derive(Clone)]
-pub struct Resolver(pub Rc<dyn Fn(&str, &serde_json::Value) -> Option<Row>>);
+pub struct Resolver(pub Rc<ResolveRow>);
 
 impl std::fmt::Debug for Resolver {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -143,11 +143,11 @@ fn every_card_gesture_sends_what_qml_sent(cx: &mut TestAppContext) {
                     cx.simulate_click(p, none);
                 }
                 "type" => cx.simulate_input(s[1].as_str().unwrap()),
-                "key" => cx.simulate_keystrokes(match s[1].as_str().unwrap() {
+                "key" => cx.simulate_keystrokes(&crate::keys(match s[1].as_str().unwrap() {
                     "selectAll" => "ctrl-a",
                     "Return" => "enter",
                     _ => "end",
-                }),
+                })),
                 "wheel" => {
                     let p = at(num(&s[1]), num(&s[2]));
                     cx.simulate_mouse_move(p, None, none);

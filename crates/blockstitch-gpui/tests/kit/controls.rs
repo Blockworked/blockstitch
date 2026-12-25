@@ -100,17 +100,17 @@ fn field_types_edits_and_undoes(cx: &mut TestAppContext) {
         serde_json::json!({"type": "field", "props": {"text": ""}}),
     );
     cx.simulate_input("héllo world");
-    cx.simulate_keystrokes("ctrl-backspace");
+    cx.simulate_keystrokes(&crate::keys("ctrl-backspace"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo ");
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
     cx.simulate_input("x");
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "x");
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo ");
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "héllo world");
-    cx.simulate_keystrokes("home shift-right shift-right ctrl-x end");
-    cx.simulate_keystrokes("ctrl-v");
+    cx.simulate_keystrokes(&crate::keys("home shift-right shift-right ctrl-x end"));
+    cx.simulate_keystrokes(&crate::keys("ctrl-v"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "llo worldhé");
 }
 
@@ -131,7 +131,7 @@ fn field_composes_with_an_input_method(cx: &mut TestAppContext) {
         })
     });
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "a日本b");
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "ab");
 }
 
@@ -204,7 +204,11 @@ fn password_field_masks_and_keeps_the_value_off_the_clipboard(cx: &mut TestAppCo
         })
     });
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into()));
-    cx.simulate_keystrokes("ctrl-a ctrl-c ctrl-x shift-delete ctrl-insert");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a ctrl-c ctrl-x"));
+    // macOS has no cut and copy on these keys.
+    if !cfg!(target_os = "macos") {
+        cx.simulate_keystrokes("shift-delete ctrl-insert");
+    }
     assert!(!view.read_with(cx, |v, _| v.can_copy()));
     assert_eq!(
         cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
@@ -212,10 +216,10 @@ fn password_field_masks_and_keeps_the_value_off_the_clipboard(cx: &mut TestAppCo
     );
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "s3cret");
     // Paste and typing still work, and a new text stays masked.
-    cx.simulate_keystrokes("ctrl-v");
+    cx.simulate_keystrokes(&crate::keys("ctrl-v"));
     assert_eq!(view.read_with(cx, |v, _| v.text()).unwrap(), "before");
     view.update(cx, |v, cx| v.set_text("next", cx));
-    cx.simulate_keystrokes("end ctrl-shift-left ctrl-c");
+    cx.simulate_keystrokes(&crate::keys("end ctrl-shift-left ctrl-c"));
     assert_eq!(
         cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
         Some("before")

@@ -73,7 +73,7 @@ fn space_lifts_a_block_and_enter_drops_it_in_one_step(cx: &mut TestAppContext) {
     assert_eq!(said(&canvas, cx), "Dropped say Hello! after repeat 3");
     assert_eq!(strands(&root, cx), [["Start", "Repeat[]", "Say"]]);
     // One gesture, one undo step.
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     assert_eq!(strands(&root, cx), [["Start", "Repeat[Say]"]]);
 }
 

@@ -82,10 +82,10 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
     assert_eq!((g.strands[0].x, g.strands[0].y), (240, 140));
 
     // Undo puts it back, redo moves it again.
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     frame(cx);
     assert_eq!((graph(cx).strands[0].x, graph(cx).strands[0].y), (40, 40));
-    cx.simulate_keystrokes("ctrl-shift-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-shift-z"));
     frame(cx);
     assert_eq!((graph(cx).strands[0].x, graph(cx).strands[0].y), (240, 140));
 
@@ -96,7 +96,7 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
     let p = point(px(win(say).0 as f32), px(win(say).1 as f32));
     cx.simulate_click(p, Modifiers::none());
     frame(cx);
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
     cx.simulate_input("Hi there");
     cx.simulate_keystrokes("enter");
     frame(cx);
@@ -142,7 +142,7 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
 
     // Four undos walk back to the document we started with.
     for _ in 0..4 {
-        cx.simulate_keystrokes("ctrl-z");
+        cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     }
     frame(cx);
     let g = graph(cx);
@@ -178,7 +178,7 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
             text: Value::text("Hello!")
         }
     );
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     frame(cx);
     assert_eq!(graph(cx).strands.len(), 1);
 
@@ -189,7 +189,7 @@ fn gestures_edit_the_core_document(cx: &mut TestAppContext) {
     });
     drag(cx, win(repeat), (100.0, 250.0));
     assert_eq!(kinds(&graph(cx).strands[0].instructions), ["Start"]);
-    cx.simulate_keystrokes("ctrl-z");
+    cx.simulate_keystrokes(&crate::keys("ctrl-z"));
     frame(cx);
     assert_eq!(
         kinds(&graph(cx).strands[0].instructions),
