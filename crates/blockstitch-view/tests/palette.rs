@@ -174,3 +174,34 @@ fn every_config_matches_qml() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+#[test]
+fn names_rank_ahead_of_help_and_search_can_offer_creation_actions() {
+    let mut registry = Registry::default();
+    registry
+        .help
+        .insert("Forever".into(), "Repeat until stopped".into());
+    registry
+        .help
+        .insert("Repeat".into(), "Loop a fixed number of times".into());
+    let config:Config=serde_json::from_value(serde_json::json!({
+        "instructionTypes":["Forever","Repeat"],
+        "sections":[{"category":"flow","items":["Forever","Repeat"]},{"category":"data","action":"makeVariable","items":["@variables"]}],
+        "searchActions":{"makeVariable":"save score counter"}
+    })).unwrap();
+    let palette = Palette {
+        registry: &registry,
+        config: &config,
+    };
+    let results = palette.results(&palette.search("repeat"));
+    let names = results
+        .iter()
+        .flat_map(|s| s.items.iter().map(|i| i.name.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["Repeat", "Forever"]);
+    assert_eq!(
+        palette.matching_actions(&palette.search("score")),
+        [("makeVariable".into(), "Make a Variable".into())]
+    );
+    assert!(palette.matching_actions(&palette.search("")).is_empty());
+}

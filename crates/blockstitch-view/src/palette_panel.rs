@@ -799,12 +799,72 @@ impl Paint<'_, '_> {
         h
     }
 
+    // A full-size, interactive preview opens on hover. Mark the clipped
+    // edge on long entries so the visible fragment never looks complete.
+    fn overflow_hint(&mut self, x: f64, y: f64, node: &Node) {
+        let edge = self.s.width;
+        if self.v.palette.registry.help.is_empty() || x + node.w <= edge || edge - x < 50. {
+            return;
+        }
+        self.rect((edge - 21., y, 21., node.h), self.c("panel"), 0.);
+        let (_, h) = self.measure("…", 15., BOLD);
+        let t = self.text(
+            "…",
+            15.,
+            BOLD,
+            self.c("textDim"),
+            (edge - 18., y + centred(node.h, h) - 2.),
+            None,
+            0.,
+        );
+        self.out.items.push(Item::Text(t));
+    }
+
+    /// Show a short explanation under the live block even on touchscreens.
+    fn search_hint(&mut self, name: &str, x: f64, mut y: f64) -> f64 {
+        let Some(help) = self.v.palette.registry.help.get(name) else {
+            return 0.;
+        };
+        let max = self.s.width - x - 10.;
+        if max < 75. {
+            return 0.;
+        }
+        let start = y;
+        let first = help
+            .split_once(". ")
+            .map_or(help.as_str(), |(s, _)| &help[..s.len() + 1]);
+        let mut words = first.split_whitespace().peekable();
+        for i in 0..3 {
+            let Some(word) = words.next() else {
+                break;
+            };
+            let mut line = word.to_string();
+            while let Some(word) = words.peek() {
+                let next = format!("{line} {word}");
+                if self.v.cx.measure.advance(&next, 12., NORMAL) > max {
+                    break;
+                }
+                line = next;
+                words.next();
+            }
+            if i == 2 && words.peek().is_some() {
+                line.push('…');
+            }
+            let mut t = self.text(&line, 12., NORMAL, self.c("textDim"), (x, y), Some(max), 0.);
+            t.elide = true;
+            y += t.h;
+            self.out.items.push(Item::Text(t));
+        }
+        y - start + 5.
+    }
+
     fn block_entry(&mut self, x: f64, y: f64, ins: &Value, spec: Value) -> Out<f64> {
         let node = match self.v.cx.block(ins) {
             Err(_) if self.skip_unsupported => return Ok(0.0),
             result => result?,
         };
         self.v.painter.paint(&node, x, y, &mut self.out.items);
+        self.overflow_hint(x, y, &node);
         let h = node.h;
         self.hit(
             (x, y, node.w, node.h),
@@ -838,6 +898,7 @@ impl Paint<'_, '_> {
             result => result?,
         };
         self.v.painter.paint(&node, x, y, &mut self.out.items);
+        self.overflow_hint(x, y, &node);
         let h = node.h;
         self.hit(
             (x, y, node.w, node.h),
@@ -989,7 +1050,8 @@ impl Paint<'_, '_> {
     fn list(&mut self, x: f64, y: f64, only: &str) -> Out<f64> {
         let p = self.v.palette;
         let searching = self.searching();
-        let sections = p.resolved_sections();
+        let sections = p.results(&self.search);
+        let actions = p.matching_actions(&self.search);
         let config = p.config;
         let mut cy = y;
         let mut any = false;
@@ -1002,6 +1064,17 @@ impl Paint<'_, '_> {
                     any = true;
                 }
             }};
+        }
+        for (action, label) in &actions {
+            child!(|at: f64| -> Out<f64> {
+                Ok(self.label_row(
+                    x,
+                    at,
+                    0.,
+                    "",
+                    Some((label.clone(), Some("plus"), Target::Action(action.clone()))),
+                ))
+            });
         }
         for (si, sec) in sections.iter().enumerate() {
             let visible = if searching {
@@ -1092,7 +1165,12 @@ impl Paint<'_, '_> {
                             "Make a dict, then check it to open its editor on the canvas.",
                         ),
                     };
-                    put(&mut sy, h, &mut sany);
+                    let hint = if searching && h > 0. {
+                        self.search_hint(&item.name, x, sy + h)
+                    } else {
+                        0.
+                    };
+                    put(&mut sy, h + hint, &mut sany);
                 }
                 Ok(if sany { sy - 8.0 - at } else { 0.0 })
             });
@@ -1169,7 +1247,7 @@ impl Paint<'_, '_> {
                 Ok(py - at)
             });
         }
-        if self.search.no_results() {
+        if self.search.no_results() && actions.is_empty() {
             let text = format!("No blocks match \"{}\"", self.s.search.trim());
             child!(|at: f64| -> Out<f64> {
                 let t = self.text(&text, 12.0, NORMAL, self.c("textDim"), (x, at), None, 8.0);

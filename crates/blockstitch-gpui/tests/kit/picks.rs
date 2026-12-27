@@ -44,6 +44,9 @@ fn pickers(cx: &mut TestAppContext) -> (Entity<StitchCanvas>, &mut VisualTestCon
     let rows: HashMap<String, Row> = serde_json::from_value(geo.document["rows"].clone()).unwrap();
     let mut registry = Registry::default();
     registry.register_rows(rows);
+    registry
+        .help
+        .insert("Say".into(), "Speak to the player".into());
     let mut join = registry.operator("Join").unwrap().clone();
     join.pick_arg = Some(OpPick {
         index: Some(0),
@@ -171,6 +174,15 @@ fn canvas_tooltips_wait_their_delay_and_take_host_text(cx: &mut TestAppContext) 
     let pick = view
         .read_with(cx, |v, _| v.node_rect(|k| matches!(k, Kind::Pick { .. })))
         .unwrap();
+
+    let (x, y, _, _) = view
+        .read_with(cx, |v, _| {
+            v.node_rect(|kind| matches!(kind,Kind::Block{ty,..} if ty == "Say"))
+        })
+        .unwrap();
+    hover(cx, (x + 15., y + 20.));
+    wait(cx, 520);
+    assert_eq!(shown(cx).as_deref(), Some("Speak to the player"));
 
     // The registry's tip, after Qt's 500 ms.
     hover(cx, centre(pick));

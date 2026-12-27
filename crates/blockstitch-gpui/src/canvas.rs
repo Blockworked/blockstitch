@@ -800,11 +800,48 @@ impl StitchCanvas {
         Some((hit, button))
     }
 
+    fn block_help(&self, at: (f64, f64)) -> Option<(String, Point<Pixels>, Duration)> {
+        if self.registry.help.is_empty() || self.typing.is_some() || self.card_at(at).is_some() {
+            return None;
+        }
+        let (x, y) = self.world(at);
+        let mut hit = None;
+        for strand in &self.strands {
+            strand.walk(0., 0., &mut |node, nx, ny| {
+                if x < nx || y < ny || x >= nx + node.w || y >= ny + node.h {
+                    return;
+                }
+                match &node.kind {
+                    Kind::Block { ty, surface, .. }
+                        if blockstitch_view::drag::hit_test(surface, x - nx, y - ny) =>
+                    {
+                        hit = self.registry.help.get(ty).map(|s| (s, ny));
+                    }
+                    Kind::Chip { .. } => {
+                        if let Some(op) = node.held.as_ref().and_then(|v| v["op"].as_str()) {
+                            hit = self.registry.help.get(op).map(|s| (s, ny));
+                        }
+                    }
+                    _ => {}
+                }
+            });
+        }
+        let (help, y) = hit?;
+        let anchor = self.window_origin.get()
+            + point(
+                px(at.0 as f32),
+                px((y * self.zoom.zoom - self.view.content_y) as f32),
+            );
+        Some((help.clone(), anchor, crate::tooltip::TOOLTIP_DELAY))
+    }
+
     /// Points the tooltip at what sits under `at` (view pixels), or hides it.
     fn hover_tip(&mut self, at: Option<(f64, f64)>, cx: &mut Context<Self>) {
         let mut button = None;
         let target = at.and_then(|at| {
-            let (hit, over) = self.tip_at(at)?;
+            let Some((hit, over)) = self.tip_at(at) else {
+                return self.block_help(at);
+            };
             button = over;
             let target = hit.target;
             let strand = self.run.strand_mark.as_ref().map(|m| m.text.as_str());
@@ -2965,6 +3002,18 @@ impl StitchCanvas {
             self.palette_cancel(cx);
         }
         cx.notify();
+    }
+
+    /// A visible, editable position for a host's example stack.
+    pub fn insertion_point(&self) -> Option<(i32, i32)> {
+        if self.palette_locked || self.palette.is_some() {
+            return None;
+        }
+        let (x, y) = self.world((self.view.width.min(320.) / 6., 60.));
+        Some((
+            (x - WORLD_PAD).round() as i32,
+            (y - WORLD_PAD).round() as i32,
+        ))
     }
 
     /// Adds a palette entry near the top-left of the current viewport.

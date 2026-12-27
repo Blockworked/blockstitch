@@ -114,6 +114,8 @@ pub struct Config {
     pub extra_categories: HashMap<String, String>,
     pub app_categories: Vec<Category>,
     pub sections: Vec<SectionSpec>,
+    /// Section and custom-block actions that should also surface in search.
+    pub search_actions: std::collections::BTreeMap<String, String>,
     pub variables: Vec<String>,
     /// Adds the host-handled Set value action to variable chip menus.
     pub offer_set_variable_value: bool,
@@ -582,6 +584,96 @@ impl Palette<'_> {
         out
     }
 
+    /// Keep the host's category order for browsing. A query can find hundreds
+    /// of descriptions, so put block names and visible labels ahead of them.
+    pub fn results(&self, search: &Search) -> Vec<Section> {
+        let sections = self.resolved_sections();
+        if !search.searching() || self.registry.help.is_empty() {
+            return sections;
+        }
+        let mut items: Vec<_> = sections
+            .into_iter()
+            .flat_map(|s| s.items)
+            .filter(|item| search.item_matches(item))
+            .collect();
+        items.sort_by_cached_key(|item| {
+            let name = &item.name;
+            let human = humanize(name);
+            if search.label_is(&human) {
+                return 0;
+            }
+            let mut labels = vec![human];
+            match item.kind {
+                ItemKind::Instruction => {
+                    if let Some(row) = self.registry.row(name) {
+                        for piece in &row.head {
+                            if let Piece::Label { text } = piece {
+                                labels.push(text.clone());
+                            }
+                        }
+                    }
+                }
+                ItemKind::Operator => {
+                    if let Some(op) = self.registry.operator(name) {
+                        labels.push(op.prefix.clone());
+                        labels.extend(op.infix.iter().cloned());
+                        labels.push(op.suffix.clone());
+                    }
+                }
+                ItemKind::Variables => return 1,
+                _ => {}
+            }
+            if labels.iter().any(|label| search.label_is(label)) {
+                return 1;
+            }
+            if search.matches(&labels.join(" ")) {
+                return 2;
+            }
+            if let Some(keys) = self.registry.keywords.get(name) {
+                labels.push(keys.clone());
+                if search.matches(&labels.join(" ")) {
+                    return 3;
+                }
+            }
+            4
+        });
+        vec![Section {
+            category: String::new(),
+            title: String::new(),
+            action: String::new(),
+            action_text: String::new(),
+            items,
+        }]
+    }
+
+    pub fn matching_actions(&self, search: &Search) -> Vec<(String, String)> {
+        if !search.searching() || search.tokens.iter().map(Vec::len).sum::<usize>() < 3 {
+            return vec![];
+        }
+        self.config
+            .search_actions
+            .iter()
+            .filter_map(|(action, keywords)| {
+                let label = if action == "makeBlock" {
+                    "Make a Block".to_string()
+                } else {
+                    Self::action_text(
+                        action,
+                        &self
+                            .config
+                            .sections
+                            .iter()
+                            .find(|s| &s.action == action)?
+                            .action_text,
+                    )
+                };
+                search
+                    .matches(&format!("{label} {keywords}"))
+                    .then(|| (action.clone(), label))
+            })
+            .collect()
+    }
+
     /// The search index and every other entry a search can show.
     pub fn search(&self, text: &str) -> Search {
         let mut index = HashMap::new();
@@ -729,6 +821,16 @@ impl Search {
         s.no_results = searching && s.near && !entries.iter().any(|e| s.near_match(e));
         s
     }
+    fn label_is(&self, label: &str) -> bool {
+        let lower = label.to_lowercase();
+        let mut words = lower.split_whitespace();
+        self.tokens.iter().all(|t| {
+            words
+                .next()
+                .is_some_and(|word| word.encode_utf16().eq(t.iter().copied()))
+        }) && words.next().is_none()
+    }
+
     pub fn searching(&self) -> bool {
         !self.tokens.is_empty()
     }

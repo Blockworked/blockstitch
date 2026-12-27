@@ -238,8 +238,17 @@ The GPUI canvas has these host hooks too:
 ### Palette guidance and editable choices
 
 A host can set `Registry.help` and `Registry.keywords` by palette name.
-Search checks both. Only the help text appears on hover. For open-ended
-inputs, set `Registry.suggestions` to a callback that returns choices for
+Search checks both. With help enabled, results prioritize names and labels
+and show the first sentence below each match. The full text appears on
+hover in the palette and on placed blocks. Row controls keep their own
+tooltips. Long previews have an ellipsis at the palette edge.
+
+Set `Config.search_actions` to action IDs and keywords to show matching
+section buttons even before a variable, list or dictionary exists. Use
+`StitchCanvas::insertion_point` for a visible, editable position when a
+host wants to add a whole example stack.
+
+For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside the text input. The same location still
 accepts typing and expressions. Use ordinary dropdowns for closed enums.
