@@ -1917,6 +1917,11 @@ impl StitchCanvas {
     }
 
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Search input bubbles through the canvas before the IME inserts it.
+        // Space in a menu must not pick up the block behind the search field.
+        if self.choice_menu.is_some() {
+            return;
+        }
         if self.key_move.is_some() {
             let k = &ev.keystroke;
             if !k.modifiers.modified() && self.key_move_key(&k.key, cx) {

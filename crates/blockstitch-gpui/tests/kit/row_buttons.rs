@@ -177,3 +177,48 @@ fn a_menu_eases_open_at_the_animation_speed(cx: &mut TestAppContext) {
         assert_eq!(entered(cx), 1.0);
     }
 }
+
+#[gpui::test]
+fn typing_a_space_in_a_placed_key_menu_leaves_the_block_in_place(cx: &mut TestAppContext) {
+    let mut registry = Registry::default();
+    registry.key_menus.push("Key".into());
+    registry.register_rows(HashMap::from([(
+        "Key".into(),
+        serde_json::from_value(json!({
+            "head":[{"kind":"dropdown","key":"key","options":[
+                {"value":"space","label":"Space"},{"value":"right arrow","label":"Right arrow"}
+            ]}]
+        }))
+        .unwrap(),
+    )]));
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            Document {
+                strands: vec![json!({"id":"s","x":40,"y":40,
+                    "instructions":[{"id":"key","type":"Key","key":"space"}]})],
+                ..Default::default()
+            },
+            (900., 560.),
+            (0., 0.),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(900.), px(560.)));
+    cx.run_until_parked();
+    let (_, at) = middle(&view, cx, |k| matches!(k, Kind::Combo { .. }));
+    cx.simulate_click(at, Modifiers::none());
+    view.update(cx, |canvas, cx| canvas.set_current_block(Some("key"), cx));
+    cx.run_until_parked();
+    cx.simulate_input("right");
+    cx.simulate_keystrokes("space");
+    cx.simulate_input("arrow");
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let canvas = view.read(app);
+        assert!(!canvas.moving_with_keys());
+        let menu = canvas.open_choice_menu().unwrap();
+        assert_eq!(menu.read(app).highlighted, Some(1));
+    });
+}
