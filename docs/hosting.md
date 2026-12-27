@@ -251,6 +251,12 @@ using the view crate directly can set `Registry.row_width` in document
 units. With neither option enabled, all blocks keep their original size.
 List the buttons allowed to change a draft in `Config.entry_actions`.
 
+For an exact phrase like "move left", a host can put an instruction
+or operator patch in `Config.search_presets`. Use a lowercase alias with
+single spaces as the key. Include `type` (instruction) or `op` (operator)
+and the fields to replace on a configured prefab. Users can edit the
+preview for each phrase without changing their regular palette draft.
+
 Set `Config.search_actions` to action IDs and keywords to show matching
 section buttons even before a variable, list or dictionary exists. Use
 `StitchCanvas::insertion_point` for a visible, editable position when a

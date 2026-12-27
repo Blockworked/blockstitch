@@ -859,13 +859,15 @@ impl Paint<'_, '_> {
     }
 
     fn block_entry(&mut self, x: f64, y: f64, ins: &Value, spec: Value) -> Out<f64> {
-        let mut node = match self.v.cx.block(ins) {
+        let width = if self.v.palette.config.wrap_entries {
+            Some(self.s.width - x - 8.)
+        } else {
+            self.v.cx.registry.row_width
+        };
+        let node = match self.v.cx.block_at_width(ins, width) {
             Err(_) if self.skip_unsupported => return Ok(0.0),
             result => result?,
         };
-        if self.v.palette.config.wrap_entries {
-            node.fit_row(self.s.width - x - 8., self.v.cx.measure);
-        }
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         self.overflow_hint(x, y, &node);
         let h = node.h;

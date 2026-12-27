@@ -426,6 +426,7 @@ impl Painter<'_> {
             }
             Kind::Chip {
                 boolean,
+                wrapped,
                 boxed,
                 call,
                 branches,
@@ -435,7 +436,11 @@ impl Painter<'_> {
             } => {
                 // A drop target shows its box even as a bare leaf.
                 if *boxed || *boolean || *lit == Edge::Target {
-                    let svg = chip_outline(w, h, *boolean, *branches);
+                    let svg = if *wrapped && *boolean {
+                        chip_outline_n(w, h, 12.)
+                    } else {
+                        chip_outline(w, h, *boolean, *branches)
+                    };
                     // A custom call's edge is its color, quietened toward the border.
                     let edge = match (lit, call) {
                         (Edge::Lit | Edge::Target, _) => self.tone(reference),

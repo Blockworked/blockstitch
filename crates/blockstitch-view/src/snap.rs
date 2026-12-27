@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::layout::{Context, FOOT_HEIGHT, HEAD_HEIGHT, MID_HEIGHT, Out, SPINE, TAB_DEPTH, str_of};
+use crate::layout::{Context, FOOT_HEIGHT, MID_HEIGHT, Out, SPINE, TAB_DEPTH, str_of};
 
 pub const SNAP_THRESHOLD: f64 = 36.0;
 /// How much closer another spot must be before the current snap lets go.
@@ -148,7 +148,7 @@ impl Measure<'_, '_> {
         }
         let bodies = self.cx.bodies(ins);
         let n = bodies.len();
-        let mut h = HEAD_HEIGHT
+        let mut h = self.cx.wrap_head_height(ins)?
             + FOOT_HEIGHT
             + n.saturating_sub(1) as f64 * MID_HEIGHT
             + if self.cx.is_cap(ins) { 0.0 } else { TAB_DEPTH };
@@ -197,7 +197,7 @@ impl Measure<'_, '_> {
         if !self.cx.registry.is_wrap(ty) {
             return Ok(());
         }
-        let mut top = HEAD_HEIGHT;
+        let mut top = self.cx.wrap_head_height(ins)?;
         for (k, body) in self.cx.bodies(ins).into_iter().enumerate() {
             let (cx, cy) = (x + SPINE, y + top);
             let base = with_slot(path, k);

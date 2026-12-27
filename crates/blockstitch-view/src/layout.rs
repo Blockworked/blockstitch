@@ -57,6 +57,8 @@ pub enum Kind {
         call: Option<Option<String>>,
         /// It holds branches, so it draws as a big rounded box.
         branches: bool,
+        /// Keep the points of a multi-line test clear of its inputs.
+        wrapped: bool,
         /// A press on it drags its value: a box, but not an empty boolean.
         draggable: bool,
         /// How its edge is lit (hover, drag ghost, drop target).
@@ -477,12 +479,16 @@ impl Context<'_> {
     }
 
     pub fn block(&self, ins: &Value) -> Out<Node> {
+        self.block_at_width(ins, self.registry.row_width)
+    }
+
+    pub(crate) fn block_at_width(&self, ins: &Value, width: Option<f64>) -> Out<Node> {
         let id = ins.get("id").map(value_text).unwrap_or_default();
         self.trail.borrow_mut().push(Trail::Block(id));
-        let node = self.block_in(ins);
+        let node = self.block_in(ins, width);
         self.trail.borrow_mut().pop();
         let mut node = node?;
-        if let Some(width) = self.registry.row_width {
+        if let Some(width) = width {
             node.fit_row(width, self.measure);
         }
         Ok(node)
@@ -546,7 +552,7 @@ impl Context<'_> {
         Ok(chip)
     }
 
-    fn block_in(&self, ins: &Value) -> Out<Node> {
+    fn block_in(&self, ins: &Value, width: Option<f64>) -> Out<Node> {
         let ty = str_of(ins, "type");
         let reg = self.registry;
         let custom = matches!(ty, "CallBlock" | "BranchCallBlock" | "BlockHeader");
@@ -728,7 +734,18 @@ impl Context<'_> {
                 head.push((p, Anchor::Top));
             }
         }
-        let head = row(7.0, head);
+        let mut head = row(7.0, head);
+        let mut head_height = HEAD_HEIGHT;
+        let mut minimum = 218.;
+        let mut padding = 42.;
+        if let Some(width) = width.filter(|w| *w >= 132. && flow::control(ty)) {
+            if let Some((fitted, height)) = flow::fit_control(&head, width, self.measure) {
+                head = fitted;
+                head_height = height;
+            }
+            minimum = width.min(218.);
+            padding = (width - head.w).clamp(28., 42.);
+        }
         let bodies = self.bodies(ins);
         let slots = bodies.len();
         let mut mouths = Vec::with_capacity(slots);
@@ -756,7 +773,7 @@ impl Context<'_> {
                 let rows = c.children.iter().take(l.keep.unwrap_or(usize::MAX));
                 rows.fold(m.max(l.min_width), |m, r| m.max(r.w))
             });
-        let mut w = 218.0_f64.max(head.w + 42.0).max(SPINE + body_width + 24.0);
+        let mut w = minimum.max(head.w + padding).max(SPINE + body_width + 24.0);
         if let Some(shown) = self.look.and_then(|l| l.widths.get(&id)) {
             w = *shown;
         }
@@ -769,14 +786,14 @@ impl Context<'_> {
         } else {
             eff.iter().sum::<f64>()
         };
-        let h = HEAD_HEIGHT
+        let h = head_height
             + mouth_total
             + slots.saturating_sub(1) as f64 * MID_HEIGHT
             + FOOT_HEIGHT
             + if cap { 0.0 } else { TAB_DEPTH };
-        let hy = js_round((HEAD_HEIGHT - head.h) / 2.0);
+        let hy = js_round((head_height - head.h) / 2.0);
         let mut children = vec![head.at(14.0, hy)];
-        let mut top = HEAD_HEIGHT;
+        let mut top = head_height;
         let flat: Vec<bool> = mouths.iter().map(|m| m.2).collect();
         for (k, (content, height, _)) in mouths.into_iter().enumerate() {
             let mut kids = vec![content.at(SPINE, 0.0)];
@@ -795,7 +812,8 @@ impl Context<'_> {
             children.push(Node::new(Kind::Mouth, w, height).at(0.0, top).with(kids));
             top += eff[k] + MID_HEIGHT;
         }
-        let surface = surface("wrap", w, h, eff, flat, !cap, self.parts(ty, slots));
+        let mut surface = surface("wrap", w, h, eff, flat, !cap, self.parts(ty, slots));
+        surface.head_height = head_height;
         children.insert(
             0,
             Node::new(
@@ -1597,6 +1615,7 @@ impl Context<'_> {
                         .then(|| serde_json::json!({"kind": "Number", "value": 0}))
                 });
             let blank = Kind::Chip {
+                wrapped: false,
                 boolean: false,
                 boxed: restored.is_none(),
                 flat: opts.flat_leaf,
@@ -1823,6 +1842,7 @@ impl Context<'_> {
             })
             .unwrap_or_default();
         let chip_kind = Kind::Chip {
+            wrapped: false,
             boolean,
             boxed: show_box,
             flat: opts.flat_leaf,

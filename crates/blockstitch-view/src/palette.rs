@@ -118,6 +118,8 @@ pub struct Config {
     pub extra_categories: HashMap<String, String>,
     pub app_categories: Vec<Category>,
     pub sections: Vec<SectionSpec>,
+    /// Partial instruction or operator drafts for an exact search phrase.
+    pub search_presets: HashMap<String, Value>,
     /// Section and custom-block actions that should also surface in search.
     pub search_actions: std::collections::BTreeMap<String, String>,
     pub variables: Vec<String>,

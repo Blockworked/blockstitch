@@ -1221,3 +1221,78 @@ fn quick_add_search_enter_uses_the_visible_draft_and_ignores_no_match(cx: &mut T
     );
     assert!(cx.update(|_, app| view.read(app).state.search.is_empty()));
 }
+
+#[gpui::test]
+fn a_search_preset_keeps_its_edits_separate_from_the_regular_draft(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use serde_json::json;
+    let mut registry = Registry::default();
+    registry
+        .aliases
+        .insert("If".into(), vec!["always".into(), "never".into()]);
+    registry.conditions.replace(vec![(
+        "Yes".into(),
+        json!({"kind":"Op","op":"True","args":[]}),
+    )]);
+    let mut config = Config {
+        instruction_types: vec!["If".into()],
+        prefabs: HashMap::from([("If".into(), json!({"body":[],"condition":{"kind":"Bool"}}))]),
+        ..Default::default()
+    };
+    config.search_presets.insert(
+        "always".into(),
+        json!({"type":"If","condition":{"kind":"Op","op":"True","args":[]}}),
+    );
+    config.search_presets.insert(
+        "never".into(),
+        json!({"type":"If","condition":{"kind":"Op","op":"False","args":[]}}),
+    );
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        StitchPalette::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            config,
+            window,
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(400.), px(760.)));
+    cx.run_until_parked();
+    let show = |query: &str, cx: &mut VisualTestContext| {
+        view.update(cx, |palette, cx| palette.set_search(query, cx));
+        cx.run_until_parked();
+        let panel = cx.update(|_, app| view.read(app).panel());
+        for hit in panel.hits {
+            if let Target::Entry { spec, node, .. } = hit.target
+                && spec["instruction"]["type"] == "If"
+            {
+                let mut hole = None;
+                node.walk(hit.x, hit.y, &mut |n, x, y| {
+                    if matches!(
+                        n.kind,
+                        Kind::Chip {
+                            boolean: true,
+                            draggable: false,
+                            ..
+                        }
+                    ) {
+                        hole = Some(point(px((x + n.w / 2.) as f32), px((y + n.h / 2.) as f32)));
+                    }
+                });
+                assert_eq!(spec["instruction"]["body"], json!([]));
+                return (spec["instruction"]["condition"].clone(), hole);
+            }
+        }
+        panic!("No If preview for {query}");
+    };
+    assert_eq!(show("  NEVER ", cx).0["op"], "False");
+    let (_, hole) = show("if", cx);
+    cx.simulate_click(hole.unwrap(), Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(show("if", cx).0["op"], "True");
+    assert_eq!(show("never", cx).0["op"], "False");
+    assert_eq!(show("always", cx).0["op"], "True");
+    assert_eq!(show("", cx).0["op"], "True");
+}

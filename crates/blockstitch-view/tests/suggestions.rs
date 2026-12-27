@@ -268,3 +268,83 @@ fn condition_menu_hits_the_nested_input_and_preserves_its_empty_value() {
         assert_eq!(seen, 1);
     }
 }
+
+#[test]
+fn a_wrapped_if_else_keeps_the_two_drop_targets_below_its_condition() {
+    use blockstitch_view::{snap, value_drag::slots};
+    let mut registry = Registry::default();
+    registry.operators.insert(
+        "Key".into(),
+        serde_json::from_value(json!({
+            "prefix":"key", "suffix":"held?", "result":"bool",
+            "enumArg": {"index":0,"options":[{"value":"space","label":"Space"}]}
+        }))
+        .unwrap(),
+    );
+    let key = json!({"kind":"Op","op":"Key","args":[{"kind":"Text","value":"space"}]});
+    let condition = json!({"kind":"Op", "op":"And", "args":[key,key]});
+    let blocks = [
+        json!({"type":"IfElse","id":"i","condition":condition,
+            "then_body":[{"type":"Repeat","id":"r","count":{"kind":"Number","value":2},"body":[]}],
+            "else_body":[]}),
+        json!({"type":"While","id":"w","condition":condition,"body":[]}),
+    ];
+    let strands = [StrandRef {
+        id: "s",
+        x: 0.,
+        y: 0.,
+        blocks: &blocks,
+    }];
+    for width in [256., 184., 560.] {
+        registry.row_width = Some(width);
+        let cx = Context {
+            registry: &registry,
+            measure: &Metrics,
+            variables: &[],
+            lists: &[],
+            dicts: &[],
+            definitions: &[],
+            origin: Default::default(),
+            look: None,
+            trail: Default::default(),
+        };
+        let nodes = [cx.strand("s", 0., 0., &blocks).unwrap()];
+        let board = Board {
+            strands: &strands,
+            nodes: &nodes,
+            origin: (0., 0.),
+        };
+        let targets = snap::containers(&cx, &strands, &[], (0., 0.), None).unwrap();
+        assert_eq!(targets.len(), 5);
+        let mut mouths = vec![];
+        nodes[0].walk(0., 0., &mut |node, x, y| {
+            if matches!(node.kind, Kind::Mouth) {
+                mouths.push(y);
+            }
+            if let Kind::Block { surface, ty, .. } = &node.kind {
+                if ty != "Repeat" {
+                    assert_eq!(surface.head_height > 50., width < 560.);
+                }
+            }
+            if matches!(node.kind, Kind::Combo { .. }) {
+                assert!(
+                    x >= 0. && x + node.w <= width,
+                    "key outside {width}: {x} {}",
+                    node.w
+                );
+            }
+        });
+        assert_eq!(mouths, targets[1..].iter().map(|c| c.y).collect::<Vec<_>>());
+        let tops = &nodes[0].children;
+        assert_eq!(targets[0].heights, [tops[0].h, tops[1].h]);
+        assert_eq!(tops[1].y, tops[0].h - 8.);
+        let args = slots(&cx, &board);
+        let keys: Vec<_> = args.iter().filter(|s| s.value["op"] == "Key").collect();
+        assert_eq!(keys.len(), 4);
+        assert_eq!(keys[0].location.path(), &[0]);
+        assert_eq!(keys[1].location.path(), &[1]);
+        if width < 560. {
+            assert!(keys[0].y + keys[0].h <= keys[1].y);
+        }
+    }
+}

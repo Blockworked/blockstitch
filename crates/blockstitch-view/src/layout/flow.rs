@@ -1,10 +1,60 @@
 //! Lay out long headers, actions and values on multiple lines before
 //! positioning the stack. A field and its suggestion button stay together.
-use super::{Anchor, Kind, Node, TextMeasure, row};
+use super::{Anchor, Context, HEAD_HEIGHT, Kind, Node, Out, TextMeasure, Value, row, str_of};
+
+pub(super) fn control(ty: &str) -> bool {
+    matches!(ty, "If" | "IfElse" | "Repeat" | "Forever" | "While")
+}
+
+// Snap positions must use the same header as paint. Measure just the test,
+// so a deeply nested script does not lay out all its bodies again here.
+impl Context<'_> {
+    pub(crate) fn wrap_head_height(&self, ins: &Value) -> Out<f64> {
+        let ty = str_of(ins, "type");
+        let Some(width) = self
+            .registry
+            .row_width
+            .filter(|w| *w >= 132. && control(ty))
+        else {
+            return Ok(HEAD_HEIGHT);
+        };
+        let icon = self.icon(self.registry.icon_for(ty), 16.);
+        let head = row(
+            7.,
+            vec![
+                (icon, Anchor::Centre),
+                (self.control_head(ins, ty)?, Anchor::Centre),
+            ],
+        );
+        Ok(fit_control(&head, width, self.measure).map_or(HEAD_HEIGHT, |(_, h)| h))
+    }
+}
+
+pub(super) fn fit_control(
+    fields: &Node,
+    width: f64,
+    measure: &dyn TextMeasure,
+) -> Option<(Node, f64)> {
+    let [icon, test] = fields.children.as_slice() else {
+        return None;
+    };
+    if fields.w + 28. <= width || !matches!(test.kind, Kind::Group) {
+        return None;
+    }
+    let mut parts = Node::new(Kind::Group, 0., 0.);
+    parts.children.push(icon.clone());
+    parts.children.extend_from_slice(&test.children);
+    let head = flow(&parts, width - 28., measure)?;
+    let height = HEAD_HEIGHT.max(head.h + 16.);
+    Some((head, height))
+}
 
 impl Node {
     pub(crate) fn fit_row(&mut self, width: f64, measure: &dyn TextMeasure) {
-        if self.w <= width || width < 132. {
+        if self.w <= width
+            || width < 96.
+            || (width < 132. && matches!(self.kind, Kind::Block { .. }))
+        {
             return;
         }
         match (&mut self.kind, self.children.as_mut_slice()) {
@@ -31,6 +81,7 @@ impl Node {
             (
                 Kind::Chip {
                     boolean,
+                    wrapped,
                     branches: false,
                     ..
                 },
@@ -40,6 +91,7 @@ impl Node {
                 let Some(mut next) = flow(fields, width - pad, measure) else {
                     return;
                 };
+                *wrapped = true;
                 self.w = next.w + pad;
                 self.h = next.h + 10.;
                 next.x = pad / 2.;
@@ -52,7 +104,7 @@ impl Node {
 }
 
 fn flow(fields: &Node, max: f64, measure: &dyn TextMeasure) -> Option<Node> {
-    if !matches!(fields.kind, Kind::Group) || fields.children.len() < 2 {
+    if !matches!(fields.kind, Kind::Group) || fields.children.is_empty() {
         return None;
     }
     let gap = 5.;
@@ -90,7 +142,25 @@ fn flow(fields: &Node, max: f64, measure: &dyn TextMeasure) -> Option<Node> {
                 available = max;
             }
         } else {
-            parts.push(field.clone());
+            let mut part = field.clone();
+            if part.w > max {
+                // Each operator argument is a row of its own. Reflow a test
+                // inside that row but never separate a leaf from its menu.
+                if matches!(part.kind, Kind::Group)
+                    && part
+                        .children
+                        .iter()
+                        .any(|n| matches!(n.kind, Kind::Chip { .. }))
+                {
+                    let inner = flow(&part, max, measure)?;
+                    part.w = inner.w;
+                    part.h = inner.h;
+                    part.children = inner.children;
+                } else if matches!(part.kind, Kind::Chip { .. }) {
+                    part.fit_row(max, measure);
+                }
+            }
+            parts.push(part);
         }
     }
     let mut lines = vec![];

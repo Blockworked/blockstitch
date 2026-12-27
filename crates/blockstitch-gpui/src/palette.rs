@@ -134,6 +134,10 @@ fn same_catalog(a: &Config, b: &Config) -> bool {
                 && a.action_text == b.action_text
                 && a.items == b.items
         })
+        && a.wrap_entries == b.wrap_entries
+        && a.entry_actions == b.entry_actions
+        && a.search_actions == b.search_actions
+        && a.search_presets == b.search_presets
         && a.custom_prefabs == b.custom_prefabs
         && a.prefabs == b.prefabs
         && a.operator_prefabs == b.operator_prefabs
@@ -583,6 +587,7 @@ pub struct StitchPalette {
     drafts: HashMap<String, Value>,
     custom_drafts: HashMap<String, Value>,
     operator_drafts: HashMap<String, Value>,
+    search_drafts: HashMap<String, Value>,
     entry_menu: Option<(Entity<StitchMenu>, Subscription)>,
     entry_field: Option<EntryField>,
     key_press: Option<RowPress<blockstitch_view::value_drag::Location>>,
@@ -650,6 +655,7 @@ impl StitchPalette {
             drafts: HashMap::new(),
             custom_drafts: HashMap::new(),
             operator_drafts: HashMap::new(),
+            search_drafts: HashMap::new(),
             entry_menu: None,
             entry_field: None,
             key_press: None,
@@ -921,7 +927,52 @@ impl StitchPalette {
                 .operator_prefabs
                 .extend(self.operator_drafts.clone());
         }
+        // A goal such as "move left" may need different defaults from
+        // "move up". Keep edits to each phrase out of the regular palette.
+        if let Some((phrase, preset)) = self.search_preset(&state.search) {
+            let draft = self.search_drafts.get(phrase).unwrap_or(preset);
+            let (name, base, output) = if let Some(ty) = preset["type"].as_str() {
+                (ty, &self.config.prefabs, &mut config.to_mut().prefabs)
+            } else if let Some(op) = preset["op"].as_str() {
+                (
+                    op,
+                    &self.config.operator_prefabs,
+                    &mut config.to_mut().operator_prefabs,
+                )
+            } else {
+                return self.with_view(&config, paint);
+            };
+            if let (Some(template), Some(changes)) =
+                (base.get(name).and_then(Value::as_object), draft.as_object())
+            {
+                let mut fields = template.clone();
+                fields.extend(changes.clone());
+                output.insert(name.to_string(), Value::Object(fields));
+            }
+        }
         self.with_view(&config, paint)
+    }
+
+    fn search_preset(&self, text: &str) -> Option<(&String, &Value)> {
+        if self.config.search_presets.is_empty() || text.is_empty() {
+            return None;
+        }
+        let query = text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        self.config.search_presets.get_key_value(&query)
+    }
+
+    fn save_operator_draft(&mut self, name: String, draft: Value) {
+        if let Some((phrase, preset)) = self.search_preset(&self.state.search)
+            && preset["op"] == name
+        {
+            self.search_drafts.insert(phrase.clone(), draft);
+        } else {
+            self.operator_drafts.insert(name, draft);
+        }
     }
 
     // The shared trash overlay is independent of the catalog behind it.
@@ -1334,7 +1385,11 @@ impl StitchPalette {
         let Some(kind) = instruction["type"].as_str() else {
             return;
         };
-        if matches!(kind, "CallBlock" | "BranchCallBlock")
+        if let Some((phrase, preset)) = self.search_preset(&self.state.search)
+            && preset["type"] == kind
+        {
+            self.search_drafts.insert(phrase.clone(), instruction);
+        } else if matches!(kind, "CallBlock" | "BranchCallBlock")
             && let Some(id) = instruction["block_id"].as_str()
         {
             self.custom_drafts.insert(id.into(), instruction);
@@ -1371,7 +1426,7 @@ impl StitchPalette {
                 path,
             } => {
                 if value_drag::fill_condition(&mut draft, &path, value) {
-                    self.operator_drafts.insert(name, draft);
+                    self.save_operator_draft(name, draft);
                 }
             }
             DraftField::Instruction { .. } => {}
@@ -1409,7 +1464,7 @@ impl StitchPalette {
                 path,
             } => {
                 if value_drag::edit_argument_text(&mut value, &path, text) {
-                    self.operator_drafts.insert(name, value);
+                    self.save_operator_draft(name, value);
                 }
             }
         }
