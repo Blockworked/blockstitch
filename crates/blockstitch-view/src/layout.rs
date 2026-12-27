@@ -1674,6 +1674,12 @@ impl Context<'_> {
                 }
                 items.push((name, Anchor::Centre));
             }
+            "Bool" if !reg.conditions.entries().is_empty() => {
+                items.push((
+                    toned(self.icon("chevron-down", 14.), Tone::Dim),
+                    Anchor::Centre,
+                ));
+            }
             "Bool" => {}
             "Structured" => {
                 let text = match value.get("value") {

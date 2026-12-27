@@ -1130,3 +1130,94 @@ fn entry_help_follows_the_visible_row_and_clears_on_press(cx: &mut TestAppContex
     cx.run_until_parked();
     cx.update(|_, cx| assert_eq!(view.read(cx).shown_tooltip(), None));
 }
+
+#[gpui::test]
+fn quick_add_search_enter_uses_the_visible_draft_and_ignores_no_match(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::Kind;
+    use serde_json::json;
+    let registry = Registry {
+        quick_add: true,
+        ..Default::default()
+    };
+    registry.conditions.replace(vec![(
+        "Always".into(),
+        json!({"kind":"Op","op":"True","args":[]}),
+    )]);
+    let config = Config {
+        instruction_types: vec!["If".into()],
+        prefabs: HashMap::from([("If".into(), json!({"body":[],"condition":{"kind":"Bool"}}))]),
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        StitchPalette::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            config,
+            window,
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(400.), px(760.)));
+    cx.run_until_parked();
+    let activated = Rc::new(RefCell::new(vec![]));
+    let panel = cx.update(|_, app| {
+        let events = activated.clone();
+        app.subscribe(&view, move |_, event: &PaletteEvent, _| {
+            if let PaletteEvent::Activated(spec) = event {
+                events.borrow_mut().push(spec.clone());
+            }
+        })
+        .detach();
+        view.read(app).panel()
+    });
+    let search = point(
+        px((panel.search_rect.0 + 26.) as f32),
+        px((panel.search_rect.1 + 14.) as f32),
+    );
+    cx.simulate_click(search, Modifiers::none());
+    cx.simulate_input("zzmissing");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(activated.borrow().is_empty());
+    cx.simulate_keystrokes(&crate::keys("ctrl-a"));
+    cx.simulate_input("if");
+    cx.run_until_parked();
+    let mut hole = None;
+    for hit in cx.update(|_, app| view.read(app).panel()).hits {
+        if let Target::Entry { spec, node, .. } = hit.target
+            && spec["instruction"]["type"] == "If"
+        {
+            node.walk(hit.x, hit.y, &mut |child, x, y| {
+                if matches!(
+                    child.kind,
+                    Kind::Chip {
+                        boolean: true,
+                        draggable: false,
+                        ..
+                    }
+                ) {
+                    hole = Some(point(
+                        px((x + child.w / 2.) as f32),
+                        px((y + child.h / 2.) as f32),
+                    ));
+                }
+            });
+        }
+    }
+    cx.simulate_click(hole.expect("condition preview"), Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.update(|_, app| view.read(app).open_menu().is_some()));
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.simulate_click(search, Modifiers::none());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let activated = activated.borrow();
+    assert_eq!(activated.len(), 1);
+    assert_eq!(activated[0]["instruction"]["condition"]["op"], "True");
+    assert_eq!(
+        activated[0]["instruction"]["condition"]["saved"]["kind"],
+        "Bool"
+    );
+    assert!(cx.update(|_, app| view.read(app).state.search.is_empty()));
+}

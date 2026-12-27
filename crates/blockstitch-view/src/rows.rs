@@ -413,11 +413,30 @@ impl std::fmt::Debug for Arguments {
     }
 }
 
+/// Ready-to-use boolean expressions supplied by the host. The palette and
+/// canvas share the list even when their widths and draft fields differ.
+#[derive(Debug, Clone, Default)]
+pub struct Conditions(Rc<std::cell::RefCell<Vec<(String, Value)>>>);
+
+impl Conditions {
+    pub fn replace(&self, values: Vec<(String, Value)>) {
+        self.0.replace(values);
+    }
+
+    pub fn entries(&self) -> std::cell::Ref<'_, Vec<(String, Value)>> {
+        self.0.borrow()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Registry {
+    pub conditions: Conditions,
     /// Optional width in document units for block rows and floating values.
     /// Inputs stay intact even if a single field exceeds the limit.
     pub row_width: Option<f64>,
+    /// Enter adds the first palette result. Activated entries use free space
+    /// or the end of the only visible script when the connection is valid.
+    pub quick_add: bool,
     pub suggestions: Option<Suggestions>,
     pub arguments: Option<Arguments>,
     /// Instructions and operators whose dropdown selects a keyboard key.
@@ -443,6 +462,8 @@ impl Default for Registry {
     fn default() -> Self {
         Self {
             row_width: None,
+            quick_add: false,
+            conditions: Conditions::default(),
             suggestions: None,
             arguments: None,
             key_menus: vec![],

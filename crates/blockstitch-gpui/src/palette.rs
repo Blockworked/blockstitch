@@ -619,11 +619,14 @@ impl StitchPalette {
             ..Default::default()
         });
         let search = cx.new(|cx| StitchControl::new(field, kit.clone(), window, cx));
-        let sub = cx.subscribe(&search, |this: &mut Self, _, ev: &ControlEvent, cx| {
-            if let ControlEvent::Edited(text) = ev {
-                this.queue_search(text, cx);
-            }
-        });
+        let sub = cx.subscribe(
+            &search,
+            |this: &mut Self, _, ev: &ControlEvent, cx| match ev {
+                ControlEvent::Edited(text) => this.queue_search(text, cx),
+                ControlEvent::Accepted if this.registry.quick_add => this.accept_search(cx),
+                _ => {}
+            },
+        );
         StitchPalette {
             kit,
             registry,
@@ -715,6 +718,37 @@ impl StitchPalette {
             });
             self.pending_query = Some((text.to_owned(), task));
         }
+    }
+
+    fn accept_search(&mut self, cx: &mut Context<Self>) {
+        // A fast Enter can arrive before the last keystroke's debounce.
+        if let Some((query, _)) = self.pending_query.take() {
+            self.search_changed(&query, cx);
+        }
+        if self.state.search.trim().is_empty() {
+            return;
+        }
+        let catalog = self.catalog();
+        let first = catalog
+            .panel
+            .hits
+            .iter()
+            .filter(|h| {
+                matches!(
+                    h.target,
+                    Target::Entry { .. } | Target::Action(_) | Target::MakeBlock
+                )
+            })
+            .min_by(|a, b| a.y.total_cmp(&b.y));
+        let Some(hit) = first else { return };
+        let event = match &hit.target {
+            Target::Entry { spec, .. } => PaletteEvent::Activated(spec.clone()),
+            Target::Action(action) => PaletteEvent::Action(action.clone()),
+            Target::MakeBlock => PaletteEvent::Action("makeBlock".into()),
+            _ => return,
+        };
+        self.set_search("", cx);
+        cx.emit(event);
     }
 
     fn search_changed(&mut self, text: &str, cx: &mut Context<Self>) {
@@ -1158,7 +1192,9 @@ impl StitchPalette {
             return true;
         }
         let draft = match &control.target {
-            RowControl::Value(location) => value_draft(location.clone()),
+            RowControl::Value(location) | RowControl::Condition { location, .. } => {
+                value_draft(location.clone())
+            }
             _ => None,
         };
         if control.choices.is_empty() {
@@ -1199,7 +1235,11 @@ impl StitchPalette {
             match event {
                 MenuEvent::Triggered(selected) => {
                     if let Some(draft) = &draft {
-                        this.apply_draft(draft.clone(), &control.choices[*selected].value);
+                        if let RowControl::Condition { expressions, .. } = &control.target {
+                            this.choose_condition(draft.clone(), expressions[*selected].clone());
+                        } else {
+                            this.apply_draft(draft.clone(), &control.choices[*selected].value);
+                        }
                         cx.notify();
                         return;
                     }
@@ -1300,6 +1340,41 @@ impl StitchPalette {
             self.custom_drafts.insert(id.into(), instruction);
         } else {
             self.drafts.insert(kind.into(), instruction);
+        }
+    }
+
+    fn choose_condition(&mut self, target: DraftField, value: Value) {
+        use blockstitch_view::palette_drag::{PaletteEdit, apply};
+        self.invalidate_catalog();
+        match target {
+            DraftField::InstructionValue {
+                instruction,
+                location,
+            } => {
+                let mut strands =
+                    vec![serde_json::json!({"id":PALETTE_STRAND,"instructions":[instruction]})];
+                let lists = names(&self.config.lists);
+                let dicts = names(&self.config.dicts);
+                if apply(
+                    &self.layout(&lists, &dicts),
+                    &mut strands,
+                    &mut vec![],
+                    &PaletteEdit::PutValue { location, value },
+                    String::new,
+                ) {
+                    self.save_draft(strands[0]["instructions"][0].take());
+                }
+            }
+            DraftField::Operator {
+                name,
+                value: mut draft,
+                path,
+            } => {
+                if value_drag::fill_condition(&mut draft, &path, value) {
+                    self.operator_drafts.insert(name, draft);
+                }
+            }
+            DraftField::Instruction { .. } => {}
         }
     }
 
@@ -1457,7 +1532,12 @@ impl StitchPalette {
         let text = self.registry.help.get(name)?;
         let anchor = self.window_origin.get()
             + point(px(at.0 as f32), px((hit.y - self.state.scroll) as f32));
-        Some((text.clone(), anchor, crate::tooltip::TOOLTIP_DELAY))
+        let text = if self.registry.quick_add {
+            format!("{text}\nDrag to place or double-click to add.")
+        } else {
+            text.clone()
+        };
+        Some((text, anchor, crate::tooltip::TOOLTIP_DELAY))
     }
 
     fn hover_option(&mut self, hit: Option<&OptionHit>, cx: &mut Context<Self>) {

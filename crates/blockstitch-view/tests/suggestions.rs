@@ -190,3 +190,81 @@ fn numeric_presets_show_labels_but_edit_the_original_value() {
         json!({"kind":"Number","value":0})
     );
 }
+
+#[test]
+fn condition_menu_hits_the_nested_input_and_preserves_its_empty_value() {
+    use blockstitch_view::value_drag::fill_condition;
+    let registry = Registry::default();
+    let empty = json!({"kind":"Bool"});
+    let test = json!({"kind":"Op","op":"True","args":[]});
+    let mut draft = json!({"kind":"Op","op":"And","args":[test,empty]});
+    let blocks = [json!({"type":"If","id":"i","condition":draft,"body":[]})];
+    let cx = Context {
+        registry: &registry,
+        measure: &Metrics,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    for enabled in [false, true] {
+        if enabled {
+            registry
+                .conditions
+                .replace(vec![("Yes".into(), test.clone())]);
+        }
+        let nodes = [cx.strand("s", 0., 0., &blocks).unwrap()];
+        let board = Board {
+            strands: &[StrandRef {
+                id: "s",
+                x: 0.,
+                y: 0.,
+                blocks: &blocks,
+            }],
+            nodes: &nodes,
+            origin: (0., 0.),
+        };
+        let mut seen = 0;
+        nodes[0].walk(0., 0., &mut |node, x, y| {
+            if !matches!(
+                node.kind,
+                Kind::Chip {
+                    boolean: true,
+                    draggable: false,
+                    ..
+                }
+            ) {
+                return;
+            }
+            seen += 1;
+            let target = pick_row_control(&cx, &board, x + node.w / 2., y + node.h / 2.);
+            if !enabled {
+                assert!(target.is_none());
+                return;
+            }
+            let menu = target.expect("empty test menu");
+            assert_eq!(menu.choices[0].label, "Yes");
+            let RowControl::Condition {
+                location,
+                expressions,
+            } = menu.target
+            else {
+                panic!()
+            };
+            assert_eq!(location.path(), &[1]);
+            assert!(fill_condition(
+                &mut draft,
+                location.path(),
+                expressions[0].clone()
+            ));
+            assert_eq!(draft["args"][0], test);
+            assert_eq!(draft["args"][1]["saved"], empty);
+            assert!(!fill_condition(&mut draft, location.path(), test.clone()));
+            assert!(!fill_condition(&mut draft, &[8], test.clone()));
+        });
+        assert_eq!(seen, 1);
+    }
+}

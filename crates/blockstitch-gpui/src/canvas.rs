@@ -46,6 +46,7 @@ use serde_json::Value;
 mod access;
 mod drag_paint;
 mod key_move;
+mod quick_add;
 pub use access::BlockEntry;
 use drag_paint::DragPaint;
 pub use key_move::move_command;
@@ -2180,6 +2181,13 @@ impl StitchCanvas {
                         | RowControl::Action { .. } => {
                             return;
                         }
+                        RowControl::Condition {
+                            location,
+                            expressions,
+                        } => CanvasEvent::Palette(PaletteEdit::PutValue {
+                            location: location.clone(),
+                            value: expressions[*index].clone(),
+                        }),
                         RowControl::Value(location) => CanvasEvent::Value(ValueEdit::ValueEdited {
                             location: location.clone(),
                             text: value,
@@ -3034,7 +3042,7 @@ impl StitchCanvas {
         ))
     }
 
-    /// Adds a palette entry near the top-left of the current viewport.
+    /// Adds a palette entry using the host's placement preference.
     pub fn palette_activate(&mut self, spec: &Value, id: &str, cx: &mut Context<Self>) {
         if self.palette_locked {
             return;
@@ -3047,8 +3055,14 @@ impl StitchCanvas {
         let Some(entry) = self.palette_factories.entry(spec, id) else {
             return;
         };
-        let (x, y) = self.world((80.0, 80.0));
-        let mut edit = entry.add_at(x - WORLD_PAD, y - WORLD_PAD, &self.doc.variables);
+        let mut edit = if self.registry.quick_add {
+            let edit = self.quick_add(spec, entry);
+            cx.notify();
+            edit
+        } else {
+            let (x, y) = self.world((80.0, 80.0));
+            entry.add_at(x - WORLD_PAD, y - WORLD_PAD, &self.doc.variables)
+        };
         edit.resolve_variable_fields(&self.registry, &self.doc.variables);
         cx.emit(CanvasEvent::Palette(edit));
     }

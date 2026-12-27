@@ -3258,3 +3258,116 @@ fn wrapped_rows_keep_fields_clickable_and_stacks_connected(cx: &mut TestAppConte
         })
     });
 }
+
+#[gpui::test]
+fn quick_add_respects_connections_empty_conditions_and_existing_stacks(cx: &mut TestAppContext) {
+    use blockstitch_view::{layout::Kind, palette_drag::PaletteEdit};
+    use serde_json::json;
+    let mut registry = Registry {
+        quick_add: true,
+        ..Default::default()
+    };
+    registry.register_rows(
+        serde_json::from_value(json!({
+            "Start":{"shape":"header","head":[{"kind":"label","text":"WHEN RUN"}]},
+            "Move":{"head":[{"kind":"label","text":"move"}]},
+            "Finish":{"shape":"cap","head":[{"kind":"label","text":"finish"}]}
+        }))
+        .unwrap(),
+    );
+    let yes = json!({"kind":"Op","op":"True","args":[]});
+    registry
+        .conditions
+        .replace(vec![("Always".into(), yes.clone())]);
+    let start = json!({"id":"start","type":"Start"});
+    let when = json!({"id":"if","type":"If","condition":{"kind":"Bool"},"body":[]});
+    let strand = json!({"id":"s","x":20,"y":20,"instructions":[start,when]});
+    let doc = |strands| Document {
+        strands,
+        ..Default::default()
+    };
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            Rc::new(registry),
+            doc(vec![strand.clone()]),
+            (650., 520.),
+            (0., 0.),
+            cx,
+        )
+    });
+    cx.simulate_resize(size(px(650.), px(520.)));
+    cx.run_until_parked();
+    let log = Rc::new(RefCell::new(vec![]));
+    let point = cx.update(|_, app| {
+        let events = log.clone();
+        app.subscribe(&view, move |_, event: &CanvasEvent, _| {
+            if let CanvasEvent::Palette(edit) = event {
+                events.borrow_mut().push(edit.clone());
+            }
+        })
+        .detach();
+        let (x, y, w, h) = view
+            .read(app)
+            .node_rect(|k| {
+                matches!(
+                    k,
+                    Kind::Chip {
+                        boolean: true,
+                        draggable: false,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        point(px((x + w / 2.) as f32), px((y + h / 2.) as f32))
+    });
+    cx.simulate_click(point, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    let picked = log.borrow_mut().pop().expect("empty condition has a menu");
+    assert!(matches!(&picked, PaletteEdit::PutValue{value,..} if value==&yes));
+    let add = |cx: &mut gpui::VisualTestContext, spec: Value| {
+        cx.update(|_, app| {
+            view.update(app, |canvas, cx| {
+                canvas.palette_activate(&spec, "fresh", cx)
+            })
+        });
+        cx.run_until_parked();
+        log.borrow_mut().pop().unwrap()
+    };
+    let test = json!({"kind":"value","value":yes});
+    assert_eq!(add(cx, test.clone()), picked);
+    let action = json!({"instruction":{"type":"Move"}});
+    assert!(
+        matches!(add(cx,action.clone()),PaletteEdit::InsertInstruction{strand_id,path,instruction,..}
+        if strand_id=="s" && path.len()==1 && path[0].index==2 && instruction["id"]=="fresh")
+    );
+    assert!(
+        matches!(add(cx,json!({"instruction":{"type":"Start"}})),PaletteEdit::AddStrand{x,..} if x>200.)
+    );
+    let mut other = strand.clone();
+    other["x"] = json!(360);
+    other["id"] = json!("b");
+    other["instructions"][0]["id"] = json!("start2");
+    other["instructions"][1]["id"] = json!("if2");
+    cx.update(|_, app| {
+        view.update(app, |canvas, _| {
+            canvas.set_document(doc(vec![strand.clone(), other]))
+        })
+    });
+    assert!(matches!(
+        add(cx, test.clone()),
+        PaletteEdit::CreateFloatingValue { .. }
+    ));
+    assert!(matches!(add(cx,action.clone()),PaletteEdit::AddStrand{y,..} if y>150.));
+    let mut closed = strand;
+    closed["instructions"][1] = json!({"id":"stop","type":"Finish"});
+    cx.update(|_, app| view.update(app, |canvas, _| canvas.set_document(doc(vec![closed]))));
+    assert!(matches!(add(cx, action), PaletteEdit::AddStrand { .. }));
+    assert!(matches!(
+        add(cx, test),
+        PaletteEdit::CreateFloatingValue { .. }
+    ));
+}

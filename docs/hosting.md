@@ -256,6 +256,18 @@ section buttons even before a variable, list or dictionary exists. Use
 `StitchCanvas::insertion_point` for a visible, editable position when a
 host wants to add a whole example stack.
 
+Opt into `Registry.quick_add` for Enter in a filtered palette and automatic
+placement on activation. A block can connect to the end of a single visible
+script or fill a single empty yes/no input when compatible. Other blocks go
+into open space. The user can still drag to an exact location.
+
+To offer a searchable menu on empty yes/no slots, supply
+`registry.conditions.replace(...)` with pairs of labels and complete
+expression values. Share the registry between the canvas and the palette.
+Refresh the choices along with the catalog when the project changes.
+The condition menu uses the same value edit as dragging an expression.
+With no conditions supplied, the empty hexagon keeps its original behavior.
+
 For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside text and number inputs. Use numeric

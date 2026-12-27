@@ -384,6 +384,11 @@ pub enum RowControl {
         index: Option<crate::rows::PieceIndex>,
     },
     Value(Location),
+    /// Choose a full expression for an empty boolean slot.
+    Condition {
+        location: Location,
+        expressions: Vec<Value>,
+    },
     KeyCapture(Location),
     Screen {
         at: InstructionAt,
@@ -462,6 +467,16 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
                     hit = Some((&node.kind, block, at, nx, ny, node.w, ny + node.h));
                     picked = chip_value.clone();
                 }
+                Kind::Chip {
+                    boolean: true,
+                    draggable: false,
+                    ..
+                } if over
+                    && chip_value.as_ref().is_some_and(|v| v["kind"] == "Bool")
+                    && !cx.registry.conditions.entries().is_empty() =>
+                {
+                    hit = Some((&node.kind, block, at, nx, ny, node.w, ny + node.h));
+                }
                 Kind::Chip { .. } if over => hit = None,
                 kind if over && takes_press(kind) => hit = None,
                 _ => {}
@@ -532,6 +547,34 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         ),
         Kind::Combo { choices, .. } | Kind::EnumLeaf { choices, .. } => {
             (RowControl::Value(location(&ids, &at?)?), choices.clone())
+        }
+        Kind::Chip {
+            boolean: true,
+            draggable: false,
+            ..
+        } => {
+            let (choices, expressions) = cx
+                .registry
+                .conditions
+                .entries()
+                .iter()
+                .map(|(label, value)| {
+                    (
+                        crate::rows::Choice {
+                            value: label.clone(),
+                            label: label.clone(),
+                        },
+                        value.clone(),
+                    )
+                })
+                .unzip();
+            (
+                RowControl::Condition {
+                    location: location(&ids, &at?)?,
+                    expressions,
+                },
+                choices,
+            )
         }
         Kind::Keycap => (RowControl::KeyCapture(location(&ids, &at?)?), vec![]),
         Kind::ReporterSettings { screen, .. } => (
@@ -1076,6 +1119,23 @@ pub fn field_value<'v>(registry: &Registry, ins: &'v Value, field: &str) -> Opti
 pub fn value_argument<'v>(value: &'v Value, path: &[usize]) -> Option<&'v Value> {
     path.iter()
         .try_fold(value, |value, index| value.get("args")?.get(*index))
+}
+
+/// Fill an empty condition in a reporter draft without changing any other
+/// arguments. If it is dragged back out later, restore the empty slot.
+pub fn fill_condition(value: &mut Value, path: &[usize], mut expression: Value) -> bool {
+    let Some(slot) = path
+        .iter()
+        .try_fold(value, |v, i| v.get_mut("args")?.get_mut(*i))
+    else {
+        return false;
+    };
+    if str_of(slot, "kind") != "Bool" || !expression.is_object() {
+        return false;
+    }
+    expression["saved"] = slot.take();
+    *slot = expression;
+    true
 }
 
 /// Commits text into an inline reporter argument.
