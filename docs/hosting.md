@@ -253,8 +253,10 @@ host wants to add a whole example stack.
 
 For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
-nonempty result adds a menu beside the text input. The same location still
-accepts typing and expressions. Use ordinary dropdowns for closed enums.
+nonempty result adds a menu beside text and number inputs. Use numeric
+strings as the keys for numeric inputs. The chosen label appears until
+the user edits the value. Six-digit hex colors get a swatch. The same
+location still accepts typing and expressions. Use ordinary dropdowns for closed enums.
 With this callback installed, the GPUI kit offers keyboard search on long
 choice lists. Menus return the original index even while filtered.
 For a dropdown that selects a single keyboard key, add its instruction

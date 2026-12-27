@@ -66,6 +66,9 @@ pub enum Kind {
     },
     Leaf {
         text: String,
+        /// Display a friendly name until the user edits the original literal.
+        label: Option<String>,
+        swatch: bool,
         flat: bool,
         /// It has the keyboard: an accent border.
         focused: bool,
@@ -1328,7 +1331,9 @@ impl Context<'_> {
                     boxed: *bool,
                     force_boolean: *bool && str_of(&value, "kind") == "Bool",
                     flat_leaf: unit.is_some(),
-                    suggestions: if options.is_none() && str_of(&value, "kind") == "Text" {
+                    suggestions: if options.is_none()
+                        && matches!(str_of(&value, "kind"), "Text" | "Number")
+                    {
                         self.suggestions(ins, Input::Slot(field))
                     } else {
                         vec![]
@@ -1630,7 +1635,7 @@ impl Context<'_> {
             "" if value.is_null() => {}
             "Number" | "Text" => {
                 items.push((self.leaf(value, opts)?, Anchor::Centre));
-                if kind == "Text" && !opts.suggestions.is_empty() {
+                if !opts.suggestions.is_empty() {
                     items.push((
                         Node::new(
                             Kind::Combo {
@@ -1758,7 +1763,7 @@ impl Context<'_> {
                     } else {
                         let nested = ChipOptions {
                             text_hint: ui.placeholder,
-                            suggestions: if str_of(arg, "kind") == "Text" {
+                            suggestions: if matches!(str_of(arg, "kind"), "Text" | "Number") {
                                 self.suggestions(value, Input::Argument(i))
                             } else {
                                 vec![]
@@ -2130,13 +2135,28 @@ impl Context<'_> {
             .text_hint
             .as_deref()
             .filter(|s| is_text && text.is_empty() && !s.is_empty() && !focused);
-        let cw = self
-            .measure
-            .input(hint.unwrap_or(&text), BLOCK_TEXT, NORMAL);
-        let w = 36.0_f64.max(600.0_f64.min(cw + 18.0 + if expand { 20.0 } else { 0.0 }));
+        let color = |v: &str| {
+            v.len() == 7
+                && v.starts_with('#')
+                && v.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+        };
+        let swatch = !focused && color(&text) && opts.suggestions.iter().any(|c| color(&c.value));
+        let label = if focused || text.is_empty() || swatch {
+            None
+        } else {
+            opts.suggestions
+                .iter()
+                .find(|c| c.value == text && c.label != text)
+                .map(|c| c.label.clone())
+        };
+        let displayed = hint.or(label.as_deref()).unwrap_or(&text);
+        let cw = self.measure.input(displayed, BLOCK_TEXT, NORMAL);
+        let w = 36.0_f64.max(600.0_f64.min(cw + 18.0 + if expand || swatch { 20.0 } else { 0.0 }));
         let mut leaf = Node::new(
             Kind::Leaf {
                 text,
+                label,
+                swatch,
                 flat: opts.flat_leaf,
                 focused,
                 expand,

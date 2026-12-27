@@ -261,6 +261,8 @@ impl Painter<'_> {
             }
             Kind::Leaf {
                 text,
+                label,
+                swatch,
                 flat,
                 focused,
                 expand,
@@ -269,8 +271,22 @@ impl Painter<'_> {
                     let border = if *focused { "accent" } else { "border" };
                     out.push(rect(self.c("field"), 5.0, Some(self.c(border))));
                 }
+                if *swatch {
+                    out.push(Item::Rect {
+                        x: x + 7.,
+                        y: y + 6.,
+                        w: 15.,
+                        h: 15.,
+                        color: text.clone(),
+                        radius: 3.,
+                        border_width: 1.,
+                        border: Some(self.c("border")),
+                        opacity: 1.,
+                    });
+                }
                 if !text.is_empty() {
-                    out.push(self.input(text, x, y, w, h, 7.0, 2.0));
+                    let inset = if *swatch { 27. } else { 7. };
+                    out.push(self.input(label.as_ref().unwrap_or(text), x, y, w, h, inset, 2.0));
                 }
                 if *expand {
                     // centerIn rounds its offset to whole pixels.

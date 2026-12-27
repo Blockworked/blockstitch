@@ -111,3 +111,82 @@ fn suggestions_preserve_typing_and_target_the_same_slot() {
     assert_eq!(seen, ["news", "reader", "word"]);
     assert_eq!(leaves, ["other", "hello", "world"]);
 }
+
+#[test]
+fn numeric_presets_show_labels_but_edit_the_original_value() {
+    use blockstitch_view::value_drag::edit_field_text;
+    let mut registry = Registry::default();
+    registry.rows.insert(
+        "Mode".into(),
+        serde_json::from_value(json!({"head":[
+            {"kind":"value","key":"enabled","field":"ModeValue"}
+        ]}))
+        .unwrap(),
+    );
+    registry.suggestions = Some(Suggestions(Rc::new(|_, input| {
+        assert!(matches!(input, Input::Slot("ModeValue")));
+        vec![
+            Choice {
+                value: "1".into(),
+                label: "On".into(),
+            },
+            Choice {
+                value: "0".into(),
+                label: "Off".into(),
+            },
+        ]
+    })));
+    let cx = Context {
+        registry: &registry,
+        measure: &Metrics,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    let blocks = [json!({"type":"Mode","id":"m","enabled":{"kind":"Number","value":1}})];
+    let nodes = [cx.strand("s", 0., 0., &blocks).unwrap()];
+    let board = Board {
+        strands: &[StrandRef {
+            id: "s",
+            x: 0.,
+            y: 0.,
+            blocks: &blocks,
+        }],
+        nodes: &nodes,
+        origin: (0., 0.),
+    };
+    let mut changed = [json!({"id":"s","instructions":blocks})];
+    let mut seen = false;
+    nodes[0].walk(0., 0., &mut |node, x, y| {
+        let (x, y) = (x + node.w / 2., y + node.h / 2.);
+        match &node.kind {
+            Kind::Leaf { label, .. } => {
+                assert_eq!(label.as_deref(), Some("On"));
+                assert_eq!(pick_leaf(&cx, &board, x, y).unwrap().text, "1");
+                seen = true;
+            }
+            Kind::Combo { .. } => {
+                let menu = pick_row_control(&cx, &board, x, y).unwrap();
+                let RowControl::Value(loc) = menu.target else {
+                    panic!("missing numeric menu")
+                };
+                assert!(edit_field_text(
+                    &cx,
+                    &mut changed,
+                    &loc,
+                    &menu.choices[1].value
+                ));
+            }
+            _ => {}
+        }
+    });
+    assert!(seen);
+    assert_eq!(
+        changed[0]["instructions"][0]["enabled"],
+        json!({"kind":"Number","value":0})
+    );
+}
