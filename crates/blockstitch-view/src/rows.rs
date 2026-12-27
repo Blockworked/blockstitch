@@ -393,12 +393,37 @@ impl std::fmt::Debug for Suggestions {
     }
 }
 
+/// Presentation for one reporter argument, addressed by its saved index.
+#[derive(Default)]
+pub struct Argument {
+    pub hidden: bool,
+    pub placeholder: Option<String>,
+    pub infix: Option<String>,
+    pub options: Option<Vec<Choice>>,
+}
+
+type FormatArgument = dyn Fn(&Value, usize) -> Argument;
+
+#[derive(Clone)]
+pub struct Arguments(pub Rc<FormatArgument>);
+
+impl std::fmt::Debug for Arguments {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Arguments")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Registry {
     pub suggestions: Option<Suggestions>,
+    pub arguments: Option<Arguments>,
+    /// Instructions and operators whose dropdown selects a keyboard key.
+    pub key_menus: Vec<String>,
     /// Short descriptions shown on hover, indexed alongside host search terms.
     pub help: HashMap<String, String>,
     pub keywords: HashMap<String, String>,
+    /// Everyday phrases that should match as closely as the displayed name.
+    pub aliases: HashMap<String, Vec<String>>,
     pub rows: HashMap<String, Row>,
     /// Tried before `rows` for a block on the canvas.
     pub resolver: Option<Resolver>,
@@ -415,8 +440,11 @@ impl Default for Registry {
     fn default() -> Self {
         Self {
             suggestions: None,
+            arguments: None,
+            key_menus: vec![],
             help: HashMap::new(),
             keywords: HashMap::new(),
+            aliases: HashMap::new(),
             rows: HashMap::new(),
             resolver: None,
             builtin_rows: builtin_rows(),

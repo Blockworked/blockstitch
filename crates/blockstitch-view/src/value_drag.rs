@@ -417,6 +417,7 @@ pub enum RowControl {
 }
 
 pub struct RowControlAt {
+    pub keycap: bool,
     pub target: RowControl,
     pub choices: Vec<crate::rows::Choice>,
     pub x: f64,
@@ -593,6 +594,7 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         _ => return None,
     };
     Some(RowControlAt {
+        keycap: matches!(kind, Kind::Combo { keycap: true, .. }),
         target,
         choices,
         x,

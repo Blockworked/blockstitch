@@ -35,10 +35,10 @@ use blockstitch_view::snap::{Step, StrandRef};
 pub use blockstitch_view::tips::TipTarget as CanvasTip;
 use blockstitch_view::value_drag::{self, Expand, LeafAt, SlotRect, ValueDrag, ValueEdit};
 use gpui::{
-    App, BackgroundExecutor, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
-    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    Pixels, Point, Render, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas, div,
-    point, prelude::*, px, size,
+    App, BackgroundExecutor, Bounds, Context, CursorStyle, ElementInputHandler, Entity,
+    EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels,
+    Point, Render, ScrollEvent, Subscription, Task, UTF16Selection, Window, canvas, div, point,
+    prelude::*, px, size,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -2147,7 +2147,9 @@ impl StitchCanvas {
             pos
         };
         let kit = self.kit.clone();
-        let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
+        let guided = self.registry.suggestions.is_some();
+        let entity = cx
+            .new(|cx| StitchMenu::for_choices(kit, items, pos, guided, choice.keycap, window, cx));
         let events = cx.subscribe_in(
             &entity,
             window,
@@ -2674,7 +2676,7 @@ impl StitchCanvas {
                     // X11 and Wayland's primary selection, as Qt keeps it.
                     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
                     if let Some(s) = t.field.edit.copy() {
-                        cx.write_to_primary(ClipboardItem::new_string(s));
+                        cx.write_to_primary(gpui::ClipboardItem::new_string(s));
                     }
                 }
                 return;

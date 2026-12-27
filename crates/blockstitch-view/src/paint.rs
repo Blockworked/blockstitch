@@ -203,6 +203,7 @@ impl Painter<'_> {
                     }));
                 }
             }
+            Kind::Combo { keycap: true, .. } => out.push(field()),
             Kind::Combo { text, .. } | Kind::EnumLeaf { text, .. } => {
                 out.push(rect(self.c("panelRaised"), 5.0, Some(self.c("border"))));
                 out.push(self.icon(

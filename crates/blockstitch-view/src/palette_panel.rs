@@ -859,10 +859,13 @@ impl Paint<'_, '_> {
     }
 
     fn block_entry(&mut self, x: f64, y: f64, ins: &Value, spec: Value) -> Out<f64> {
-        let node = match self.v.cx.block(ins) {
+        let mut node = match self.v.cx.block(ins) {
             Err(_) if self.skip_unsupported => return Ok(0.0),
             result => result?,
         };
+        if self.v.palette.config.wrap_entries {
+            node.fit_palette(self.s.width - x - 8., self.v.cx.measure);
+        }
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         self.overflow_hint(x, y, &node);
         let h = node.h;
@@ -886,7 +889,7 @@ impl Paint<'_, '_> {
         spec: Value,
         operator: Option<String>,
     ) -> Out<f64> {
-        let node = match self.v.cx.chip(
+        let mut node = match self.v.cx.chip(
             value,
             &ChipOptions {
                 boxed: true,
@@ -897,6 +900,9 @@ impl Paint<'_, '_> {
             Err(_) if self.skip_unsupported => return Ok(0.0),
             result => result?,
         };
+        if self.v.palette.config.wrap_entries {
+            node.fit_palette(self.s.width - x - 8., self.v.cx.measure);
+        }
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         self.overflow_hint(x, y, &node);
         let h = node.h;
@@ -1165,7 +1171,12 @@ impl Paint<'_, '_> {
                             "Make a dict, then check it to open its editor on the canvas.",
                         ),
                     };
-                    let hint = if searching && h > 0. {
+                    let clipped = config.wrap_entries
+                        && self.out.hits.last().is_some_and(|hit| {
+                            matches!(hit.target, Target::Entry { .. })
+                                && hit.x + hit.w > self.s.width
+                        });
+                    let hint = if (searching || clipped) && h > 0. {
                         self.search_hint(&item.name, x, sy + h)
                     } else {
                         0.

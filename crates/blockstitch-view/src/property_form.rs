@@ -236,6 +236,15 @@ pub fn shown(v: Option<&Value>) -> String {
     js_number_string(p)
 }
 
+// Give choices readable labels without changing the values an edit writes.
+fn option_label(field: &Value, key: String) -> String {
+    field["ui"]["option_labels"]
+        .get(&key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or(key)
+}
+
 /// "bar_color" reads as "Bar color".
 pub fn label_of(field: &Value) -> String {
     if let Some(l) = field.pointer("/ui/label").and_then(Value::as_str)
@@ -998,7 +1007,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         let options: Vec<String> =
                             arr(field.get("options").unwrap_or(&Value::Null))
                                 .iter()
-                                .map(js_string)
+                                .map(|value| option_label(field, js_string(value)))
                                 .collect();
                         let current = arr(field.get("options").unwrap_or(&Value::Null))
                             .iter()
@@ -1010,7 +1019,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         let names: Vec<String> = variants.iter().map(name_of).collect();
                         let current = variant_of(field, value).map(|v| name_of(&v));
                         let at = current.and_then(|c| names.iter().position(|n| *n == c));
-                        self.combo(names, at, t(What::Variant))
+                        let labels = names
+                            .into_iter()
+                            .map(|name| option_label(field, name))
+                            .collect();
+                        self.combo(labels, at, t(What::Variant))
                     }
                     "optional" => {
                         let on = !value.is_null();

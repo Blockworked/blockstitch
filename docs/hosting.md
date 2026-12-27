@@ -237,11 +237,14 @@ The GPUI canvas has these host hooks too:
 
 ### Palette guidance and editable choices
 
-A host can set `Registry.help` and `Registry.keywords` by palette name.
-Search checks both. With help enabled, results prioritize names and labels
+A host can set `Registry.help`, `Registry.aliases` and `Registry.keywords`
+by palette name. Set aliases to common names or complete phrases like
+"change color". With guidance enabled, results prioritize names and aliases
 and show the first sentence below each match. The full text appears on
 hover in the palette and on placed blocks. Row controls keep their own
-tooltips. Long previews have an ellipsis at the palette edge.
+tooltips. Set `Config.wrap_entries` to reflow long previews in a narrow
+palette. The placed block keeps its full size. An ellipsis marks overflow.
+List the buttons allowed to change a draft in `Config.entry_actions`.
 
 Set `Config.search_actions` to action IDs and keywords to show matching
 section buttons even before a variable, list or dictionary exists. Use
@@ -252,6 +255,20 @@ For open-ended inputs, set `Registry.suggestions` to a callback that returns cho
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside the text input. The same location still
 accepts typing and expressions. Use ordinary dropdowns for closed enums.
+With this callback installed, the GPUI kit offers keyboard search on long
+choice lists. Menus return the original index even while filtered.
+For a dropdown that selects a single keyboard key, add its instruction
+or reporter name to `Registry.key_menus` to draw a keycap with a searchable
+menu. Users can also press a key to select the matching label.
+
+Set `Registry.arguments` when labels, choices or visible inputs depend on
+a reporter's arguments or the project. The callback receives the whole
+value and an argument index. A hidden argument still owns its original
+position in the saved value and other inputs keep their wire indices.
+
+For property forms, `ui.option_labels` maps choice keys and enum variant
+names to display text. The saved value still uses the original key. A host
+using a custom editor for these fields should also respect that map.
 
 After changing the names behind the callback, invalidate the palette with
 `invalidate_catalog()`, notify its view and call `refresh_suggestions(cx)`

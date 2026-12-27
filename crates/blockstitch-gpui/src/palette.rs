@@ -451,6 +451,7 @@ pub(crate) struct Preview {
     width: f64,
     height: f64,
     edge: f64,
+    overflow_hint: bool,
     top: f64,
     panel: gpui::Hsla,
 }
@@ -511,7 +512,12 @@ impl Preview {
         let mut origin = bounds.origin + point(px(self.x as f32), px(self.y as f32));
         // Normally paint only the missing end, keeping the original pixels
         // (including the text and outline) untouched on the palette side.
-        let mut left = edge;
+        // Include the overflow hint in the region replaced by the preview.
+        let mut left = if self.overflow_hint {
+            edge - px(21.)
+        } else {
+            edge
+        };
         let scaled;
         let items = if scale < 1. {
             // A very long entry can exceed the whole editor on a narrow window.
@@ -1040,10 +1046,21 @@ impl StitchPalette {
         let dicts = names(&self.config.dicts);
         let layout = self.layout(&lists, &dicts);
         let floating = if operator.is_some() {
-            let Ok(node) = layout.floating(PALETTE_STRAND, &spec["value"], 0.0, 0.0) else {
+            let Ok(mut floating) = layout.floating(PALETTE_STRAND, &spec["value"], 0.0, 0.0) else {
                 return false;
             };
-            Some(node)
+            // Use the preview's wrapped coordinates with the floating
+            // value's original slot address.
+            if self.config.wrap_entries
+                && let Some(chip) = floating.children.first_mut()
+            {
+                chip.children.clone_from(&node.children);
+                chip.w = node.w;
+                chip.h = node.h;
+                floating.w = node.w;
+                floating.h = node.h;
+            }
+            Some(floating)
         } else {
             None
         };
@@ -1089,6 +1106,16 @@ impl StitchPalette {
         let Some(control) = pick_row_control(&layout, &board, x, y) else {
             return false;
         };
+        if let RowControl::Action { action, .. } = &control.target
+            && self.config.entry_actions.contains(action)
+        {
+            self.tip.clear(cx);
+            self.hover_option(None, cx);
+            self.invalidate_catalog();
+            cx.emit(PaletteEvent::Action(action.clone()));
+            cx.notify();
+            return true;
+        }
         if let RowControl::KeyCapture(location) = control.target {
             self.key_press = Some(RowPress::new(at, location));
             return true;
@@ -1165,7 +1192,9 @@ impl StitchPalette {
             .filter(|_| matches!(control.target, RowControl::Components { .. }));
         self.clear_hover(cx);
         let kit = self.kit.clone();
-        let entity = cx.new(|cx| StitchMenu::new(kit, items, pos, window, cx));
+        let guided = self.registry.suggestions.is_some();
+        let entity = cx
+            .new(|cx| StitchMenu::for_choices(kit, items, pos, guided, control.keycap, window, cx));
         let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| {
             match event {
                 MenuEvent::Triggered(selected) => {
@@ -1559,6 +1588,7 @@ impl StitchPalette {
             width: hit.w,
             height: hit.h,
             edge: self.state.width,
+            overflow_hint: !self.registry.help.is_empty(),
             top: catalog.list.as_ref().map_or(0., |list| list.top),
             panel: self.kit.c("panel"),
         }));

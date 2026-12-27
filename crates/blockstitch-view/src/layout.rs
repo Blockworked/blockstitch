@@ -3,6 +3,8 @@
 //! Quick's own positioning rules, so both canvases put every piece on the same
 //! pixel. `tests/layout.rs` holds it to a geometry dump of the real QML.
 
+mod palette;
+
 use serde_json::Value;
 
 use crate::measure::{DEMI_BOLD, NORMAL, TextMeasure};
@@ -71,6 +73,7 @@ pub enum Kind {
         expand: bool,
     },
     Combo {
+        keycap: bool,
         text: String,
         key: Option<String>,
         index: Option<PieceIndex>,
@@ -1238,6 +1241,38 @@ impl Context<'_> {
             .map_or_else(Vec::new, |f| (f.0)(owner, field))
     }
 
+    // Closed key lists use the same face as a captured shortcut.
+    fn key_menu(&self, name: &str) -> bool {
+        self.registry.key_menus.iter().any(|n| n == name)
+    }
+
+    fn combo(&self, kind: Kind, w: f64, h: f64) -> Node {
+        if let Kind::Combo {
+            keycap: true, text, ..
+        } = &kind
+        {
+            let mut name = String::new();
+            for word in text.split_whitespace() {
+                let mut chars = word.chars();
+                if let Some(c) = chars.next() {
+                    name.extend(c.to_uppercase());
+                    name.extend(chars);
+                }
+            }
+            let cap = match name.as_str() {
+                "UpArrow" => self.icon("arrow-up", 14.),
+                "DownArrow" => self.icon("arrow-down", 14.),
+                "LeftArrow" => self.icon("arrow-left", 14.),
+                "RightArrow" => self.icon("arrow-right", 14.),
+                _ => self.text(&key_label(&name), BLOCK_TEXT, NORMAL),
+            };
+            let (w, h) = (36.0_f64.max(cap.w + 24.), 30.);
+            let (x, y) = (centred(w, cap.w), centred(h, cap.h));
+            return Node::new(kind, w, h).with(vec![cap.at(x, y)]);
+        }
+        Node::new(kind, w, h)
+    }
+
     fn piece(&self, blk: &BlockInfo, piece: &Piece, in_box: bool) -> Out<Node> {
         let ins = blk.ins;
         match piece {
@@ -1300,6 +1335,7 @@ impl Context<'_> {
                     },
                     leaf_options: options.as_ref().map(|o| self.choices(o)).transpose()?,
                     leaf_placeholder: placeholder.clone().unwrap_or_else(|| "choose".into()),
+                    text_hint: placeholder.clone(),
                     multiline: *r#box && in_box,
                     monospace: *monospace,
                     key_mode: *key_capture,
@@ -1333,8 +1369,9 @@ impl Context<'_> {
                     None => placeholder.clone().unwrap_or_else(|| "choose".into()),
                 };
                 let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
-                Ok(Node::new(
+                Ok(self.combo(
                     Kind::Combo {
+                        keycap: self.key_menu(str_of(ins, "type")),
                         text,
                         key: Some(key.clone()),
                         index: index.clone(),
@@ -1383,6 +1420,7 @@ impl Context<'_> {
                 }
                 let menu = Node::new(
                     Kind::Combo {
+                        keycap: false,
                         text: String::new(),
                         key: Some(key.clone()),
                         index: index.clone(),
@@ -1596,6 +1634,7 @@ impl Context<'_> {
                     items.push((
                         Node::new(
                             Kind::Combo {
+                                keycap: false,
                                 text: String::new(),
                                 key: None,
                                 index: None,
@@ -1664,18 +1703,31 @@ impl Context<'_> {
                 // The selector is not editable. Slots and events still use wire indices.
                 for (position, arg) in args.iter().skip(offset).enumerate() {
                     let i = position + offset;
+                    let ui = self
+                        .registry
+                        .arguments
+                        .as_ref()
+                        .map(|format| (format.0)(value, i))
+                        .unwrap_or_default();
+                    if ui.hidden {
+                        continue;
+                    }
                     let mut parts = vec![];
-                    if position > 0 && !op.infix_at(position).is_empty() {
-                        parts.push(word(op.infix_at(position), NORMAL));
+                    if position > 0 {
+                        let infix = ui.infix.as_deref().unwrap_or_else(|| op.infix_at(position));
+                        if !infix.is_empty() {
+                            parts.push(word(infix, NORMAL));
+                        }
                     }
                     let en = op
                         .enum_arg
                         .as_ref()
                         .filter(|e| e.index == position && str_of(arg, "kind") == "Text");
                     if let Some(en) = en {
-                        let choices = match &en.source {
-                            Some(source) => self.choices(&Options::Named(source.clone()))?,
-                            None => en.options.clone(),
+                        let choices = match (ui.options, &en.source) {
+                            (Some(options), _) => options,
+                            (_, Some(source)) => self.choices(&Options::Named(source.clone()))?,
+                            _ => en.options.clone(),
                         };
                         let v = arg
                             .get("value")
@@ -1689,8 +1741,9 @@ impl Context<'_> {
                         };
                         let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
                         parts.push((
-                            Node::new(
+                            self.combo(
                                 Kind::Combo {
+                                    keycap: self.key_menu(str_of(value, "op")),
                                     text,
                                     key: None,
                                     index: None,
@@ -1704,6 +1757,7 @@ impl Context<'_> {
                         ));
                     } else {
                         let nested = ChipOptions {
+                            text_hint: ui.placeholder,
                             suggestions: if str_of(arg, "kind") == "Text" {
                                 self.suggestions(value, Input::Argument(i))
                             } else {
@@ -2072,9 +2126,15 @@ impl Context<'_> {
         let focused = editing.is_some();
         // Room for the expand button while a text slot is typed into.
         let expand = focused && is_text;
-        let cw = self.measure.input(&text, BLOCK_TEXT, NORMAL);
+        let hint = opts
+            .text_hint
+            .as_deref()
+            .filter(|s| is_text && text.is_empty() && !s.is_empty() && !focused);
+        let cw = self
+            .measure
+            .input(hint.unwrap_or(&text), BLOCK_TEXT, NORMAL);
         let w = 36.0_f64.max(600.0_f64.min(cw + 18.0 + if expand { 20.0 } else { 0.0 }));
-        Ok(Node::new(
+        let mut leaf = Node::new(
             Kind::Leaf {
                 text,
                 flat: opts.flat_leaf,
@@ -2083,7 +2143,16 @@ impl Context<'_> {
             },
             w,
             27.0,
-        ))
+        );
+        if let Some(hint) = hint {
+            let mut label = self.text(hint, BLOCK_TEXT, NORMAL);
+            if let Kind::Text { tone, .. } = &mut label.kind {
+                *tone = Tone::Dim;
+            }
+            let y = centred(27., label.h);
+            leaf.children.push(label.at(8., y));
+        }
+        Ok(leaf)
     }
 }
 
@@ -2394,6 +2463,7 @@ pub struct ChipOptions {
     pub leaf_options: Option<Vec<Choice>>,
     pub suggestions: Vec<Choice>,
     pub leaf_placeholder: String,
+    pub text_hint: Option<String>,
     pub multiline: bool,
     pub monospace: bool,
     pub key_mode: bool,

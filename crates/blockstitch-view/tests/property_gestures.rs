@@ -304,3 +304,43 @@ fn same(a: &Value, b: &Value) -> bool {
         _ => a == b,
     }
 }
+
+#[test]
+fn friendly_option_names_are_used_only_for_display() {
+    use serde_json::json;
+    let measure = Loose(Table::new(&[]));
+    let icons = Icons::default();
+    let painter = Painter {
+        dark: false,
+        registry: None,
+        measure: &measure,
+        fonts: &[FontMetrics {
+            size: 12.,
+            weight: 400,
+            ascent: 11.,
+            height: 16.,
+            mono: false,
+        }],
+        icons: &icons,
+    };
+    for schema in [
+        json!({"type":"choice","options":["Front","ThirdPerson"]}),
+        json!({"type":"enum","variants":[{"name":"Front"},{"name":"ThirdPerson"}]}),
+    ] {
+        let mut field = schema;
+        field["name"] = json!("view");
+        field["ui"] = json!({"option_labels":{"ThirdPerson":"Third person"}});
+        let mut form = PropertyForm::new(vec![field], json!({"view":"Front","other":17}));
+        let paint = form.paint(&painter, (0., 0.), 400., &FormLook::default());
+        let (_, target, widget) = &paint.controls[0];
+        let Widget::Control(Control::Combo(c)) = widget else {
+            panic!("missing menu")
+        };
+        assert_eq!(c.model, ["Front", "Third person"]);
+        assert_eq!(c.current_index, 0);
+        assert_eq!(
+            form.input(target, Input::Pick(1)),
+            Some(json!({"view":"ThirdPerson","other":17}))
+        );
+    }
+}

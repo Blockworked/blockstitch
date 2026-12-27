@@ -2,6 +2,8 @@
 //! (a combo box's list lives with its combo in `controls`). blockstitch-view
 //! paints them; these run them like Qt Quick's Popup, Menu and Dialog.
 
+mod choices;
+
 use std::rc::Rc;
 use web_time::Instant;
 
@@ -125,6 +127,7 @@ pub enum MenuEvent {
 
 /// A StitchMenu open at a window point, until it emits `Closed`.
 pub struct StitchMenu {
+    options: Option<choices::Options>,
     kit: Rc<Kit>,
     pub items: Vec<MenuItem>,
     at: Point<Pixels>,
@@ -159,6 +162,7 @@ impl StitchMenu {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         StitchMenu {
+            options: None,
             kit,
             items,
             at,
@@ -265,6 +269,9 @@ impl Render for StitchMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.open {
             return div().into_any_element();
+        }
+        if self.options.is_some() {
+            return self.render_options(window, cx);
         }
         self.shown.get_or_insert_with(Instant::now);
         let entered = self.entered();

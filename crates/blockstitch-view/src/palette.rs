@@ -104,6 +104,10 @@ pub struct SectionSpec {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
+    /// Flow long palette entries onto more than one line where possible.
+    pub wrap_entries: bool,
+    /// Host buttons that also work on a draft before it is dragged out.
+    pub entry_actions: Vec<String>,
     pub instruction_types: Vec<String>,
     pub list_instruction_types: Vec<String>,
     pub dict_instruction_types: Vec<String>,
@@ -545,6 +549,9 @@ impl Palette<'_> {
 
     pub fn instruction_texts(&self, ty: &str) -> Vec<String> {
         let mut out = vec![humanize(ty)];
+        if let Some(names) = self.registry.aliases.get(ty) {
+            out.extend_from_slice(names);
+        }
         out.extend(self.registry.keywords.get(ty).cloned());
         out.extend(self.registry.help.get(ty).cloned());
         let control: &[&str] = match ty {
@@ -568,6 +575,9 @@ impl Palette<'_> {
 
     pub fn operator_texts(&self, op: &str) -> Vec<String> {
         let mut out = vec![humanize(op)];
+        if let Some(names) = self.registry.aliases.get(op) {
+            out.extend_from_slice(names);
+        }
         out.extend(self.registry.keywords.get(op).cloned());
         out.extend(self.registry.help.get(op).cloned());
         if let Some(spec) = self.registry.operator(op) {
@@ -588,7 +598,9 @@ impl Palette<'_> {
     /// of descriptions, so put block names and visible labels ahead of them.
     pub fn results(&self, search: &Search) -> Vec<Section> {
         let sections = self.resolved_sections();
-        if !search.searching() || self.registry.help.is_empty() {
+        if !search.searching()
+            || (self.registry.help.is_empty() && self.registry.aliases.is_empty())
+        {
             return sections;
         }
         let mut items: Vec<_> = sections
@@ -603,6 +615,12 @@ impl Palette<'_> {
                 return 0;
             }
             let mut labels = vec![human];
+            if let Some(names) = self.registry.aliases.get(name) {
+                if names.iter().any(|alias| search.label_is(alias)) {
+                    return 0;
+                }
+                labels.extend_from_slice(names);
+            }
             match item.kind {
                 ItemKind::Instruction => {
                     if let Some(row) = self.registry.row(name) {
