@@ -235,6 +235,19 @@ The GPUI canvas has these host hooks too:
   returns the text to show, translated, or None to hide that one.
 - `node_rect(|kind| ...)` finds a laid-out piece's box in view pixels.
 
+### Palette guidance and editable choices
+
+A host can set `Registry.help` and `Registry.keywords` by palette name.
+Search checks both. Only the help text appears on hover. For open-ended
+inputs, set `Registry.suggestions` to a callback that returns choices for
+an instruction text key, value slot ID or reporter argument index. A
+nonempty result adds a menu beside the text input. The same location still
+accepts typing and expressions. Use ordinary dropdowns for closed enums.
+
+After changing the names behind the callback, invalidate the palette with
+`invalidate_catalog()`, notify its view and call `refresh_suggestions(cx)`
+on the canvas if the document itself hasn't changed.
+
 ### Accessibility in the GPUI kit
 
 Each kit view puts its own nodes in GPUI's AccessKit tree, so a host

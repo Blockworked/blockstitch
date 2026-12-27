@@ -543,6 +543,8 @@ impl Palette<'_> {
 
     pub fn instruction_texts(&self, ty: &str) -> Vec<String> {
         let mut out = vec![humanize(ty)];
+        out.extend(self.registry.keywords.get(ty).cloned());
+        out.extend(self.registry.help.get(ty).cloned());
         let control: &[&str] = match ty {
             "If" => &["if", "then"],
             "IfElse" => &["if", "then", "else"],
@@ -564,6 +566,8 @@ impl Palette<'_> {
 
     pub fn operator_texts(&self, op: &str) -> Vec<String> {
         let mut out = vec![humanize(op)];
+        out.extend(self.registry.keywords.get(op).cloned());
+        out.extend(self.registry.help.get(op).cloned());
         if let Some(spec) = self.registry.operator(op) {
             out.push(spec.prefix.clone());
             out.push(spec.suffix.clone());

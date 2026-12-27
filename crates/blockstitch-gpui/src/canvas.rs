@@ -1302,6 +1302,12 @@ impl StitchCanvas {
             .collect()
     }
 
+    /// Refresh host suggestions without ending an inline edit or resetting the view.
+    pub fn refresh_suggestions(&mut self, cx: &mut Context<Self>) {
+        self.lay_out();
+        cx.notify();
+    }
+
     fn lay_out(&mut self) {
         let look = Look {
             lit: self.hovered_chip.clone(),

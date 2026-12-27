@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::measure::{DEMI_BOLD, NORMAL, TextMeasure};
-use crate::rows::{Choice, Component, Options, Piece, PieceIndex, Registry, Row};
+use crate::rows::{Choice, Component, Input, Options, Piece, PieceIndex, Registry, Row};
 use crate::silhouette::Surface;
 use crate::tokens::BLOCK_TEXT;
 
@@ -1231,6 +1231,13 @@ impl Context<'_> {
         })
     }
 
+    fn suggestions(&self, owner: &Value, field: Input<'_>) -> Vec<Choice> {
+        self.registry
+            .suggestions
+            .as_ref()
+            .map_or_else(Vec::new, |f| (f.0)(owner, field))
+    }
+
     fn piece(&self, blk: &BlockInfo, piece: &Piece, in_box: bool) -> Out<Node> {
         let ins = blk.ins;
         match piece {
@@ -1286,6 +1293,11 @@ impl Context<'_> {
                     boxed: *bool,
                     force_boolean: *bool && str_of(&value, "kind") == "Bool",
                     flat_leaf: unit.is_some(),
+                    suggestions: if options.is_none() && str_of(&value, "kind") == "Text" {
+                        self.suggestions(ins, Input::Slot(field))
+                    } else {
+                        vec![]
+                    },
                     leaf_options: options.as_ref().map(|o| self.choices(o)).transpose()?,
                     leaf_placeholder: placeholder.clone().unwrap_or_else(|| "choose".into()),
                     multiline: *r#box && in_box,
@@ -1354,7 +1366,7 @@ impl Context<'_> {
                     .unwrap_or(200.0)
                     .min(min_width.unwrap_or(64.0).max(cw + 20.0));
                 let placeholder = placeholder.clone().unwrap_or_default();
-                Ok(Node::new(
+                let input = Node::new(
                     Kind::TextField {
                         text,
                         placeholder,
@@ -1364,6 +1376,24 @@ impl Context<'_> {
                     },
                     w,
                     28.0,
+                );
+                let choices = self.suggestions(ins, Input::Text(key));
+                if choices.is_empty() {
+                    return Ok(input);
+                }
+                let menu = Node::new(
+                    Kind::Combo {
+                        text: String::new(),
+                        key: Some(key.clone()),
+                        index: index.clone(),
+                        choices,
+                    },
+                    30.,
+                    28.,
+                );
+                Ok(row(
+                    2.,
+                    vec![(input, Anchor::Centre), (menu, Anchor::Centre)],
                 ))
             }
             Piece::Button {
@@ -1560,7 +1590,24 @@ impl Context<'_> {
         let mut items = vec![];
         match kind {
             "" if value.is_null() => {}
-            "Number" | "Text" => items.push((self.leaf(value, opts)?, Anchor::Centre)),
+            "Number" | "Text" => {
+                items.push((self.leaf(value, opts)?, Anchor::Centre));
+                if kind == "Text" && !opts.suggestions.is_empty() {
+                    items.push((
+                        Node::new(
+                            Kind::Combo {
+                                text: String::new(),
+                                key: None,
+                                index: None,
+                                choices: opts.suggestions.clone(),
+                            },
+                            30.,
+                            27.,
+                        ),
+                        Anchor::Centre,
+                    ));
+                }
+            }
             "Var" | "Param" => {
                 let mut name = self.text(str_of(value, "name"), BLOCK_TEXT, DEMI_BOLD);
                 // ValueChip.referenceColor: a parameter takes its definition's color.
@@ -1657,6 +1704,11 @@ impl Context<'_> {
                         ));
                     } else {
                         let nested = ChipOptions {
+                            suggestions: if str_of(arg, "kind") == "Text" {
+                                self.suggestions(value, Input::Argument(i))
+                            } else {
+                                vec![]
+                            },
                             boxed: matches!(str_of(arg, "kind"), "Op" | "Var" | "Param" | "Call"),
                             ..Default::default()
                         };
@@ -2340,6 +2392,7 @@ pub struct ChipOptions {
     pub force_boolean: bool,
     pub flat_leaf: bool,
     pub leaf_options: Option<Vec<Choice>>,
+    pub suggestions: Vec<Choice>,
     pub leaf_placeholder: String,
     pub multiline: bool,
     pub monospace: bool,

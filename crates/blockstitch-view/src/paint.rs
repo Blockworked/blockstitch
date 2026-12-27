@@ -207,7 +207,7 @@ impl Painter<'_> {
                 out.push(rect(self.c("panelRaised"), 5.0, Some(self.c("border"))));
                 out.push(self.icon(
                     "chevron-down",
-                    x + w - 24.0,
+                    x + w - if text.is_empty() { (w + 15.) / 2. } else { 24. },
                     y + (h - 15.0) / 2.0,
                     15.0,
                     &Tone::Text,
@@ -216,7 +216,7 @@ impl Painter<'_> {
                 out.push(Item::Text(Text {
                     x: x + 8.0,
                     y,
-                    w: w - 34.0,
+                    w: (w - 34.0).max(0.),
                     h,
                     text: text.clone(),
                     color: self.c("text"),

@@ -714,6 +714,7 @@ impl StitchPalette {
     fn search_changed(&mut self, text: &str, cx: &mut Context<Self>) {
         self.finish_entry_field(cx);
         if self.state.search != text {
+            self.tip.clear(cx);
             self.hover_option(None, cx);
             self.hover_rail(None, cx);
             self.reset_scroll();
@@ -732,6 +733,7 @@ impl StitchPalette {
     /// Back at the top whenever the category changes.
     pub fn set_category(&mut self, category: &str, cx: &mut Context<Self>) {
         if self.state.category != category {
+            self.tip.clear(cx);
             self.hover_option(None, cx);
             self.finish_entry_field(cx);
             self.state.category = category.into();
@@ -786,7 +788,8 @@ impl StitchPalette {
         })
     }
 
-    fn invalidate_catalog(&mut self) {
+    /// Rebuild completion menus when project names change without a config edit.
+    pub fn invalidate_catalog(&mut self) {
         self.catalog = None;
         self.unfiltered = None;
         self.closed_rail = None;
@@ -1120,6 +1123,7 @@ impl StitchPalette {
         }
         if let RowControl::RemoveComponent { mut at, component } = control.target {
             component.set(&mut at.instruction, false);
+            self.tip.clear(cx);
             self.hover_option(None, cx);
             self.invalidate_catalog();
             self.save_draft(at.instruction);
@@ -1412,9 +1416,27 @@ impl StitchPalette {
         })
     }
 
+    fn entry_help(&self, at: (f64, f64)) -> Option<(String, Point<Pixels>, std::time::Duration)> {
+        let catalog = self.displayed_catalog()?;
+        let hit = catalog.panel.hits.get(catalog.hit(&self.state, at)?)?;
+        let Target::Entry { spec, operator, .. } = &hit.target else {
+            return None;
+        };
+        let name = operator
+            .as_deref()
+            .or_else(|| spec["instruction"]["type"].as_str())?;
+        let text = self.registry.help.get(name)?;
+        let anchor = self.window_origin.get()
+            + point(px(at.0 as f32), px((hit.y - self.state.scroll) as f32));
+        Some((text.clone(), anchor, crate::tooltip::TOOLTIP_DELAY))
+    }
+
     fn hover_option(&mut self, hit: Option<&OptionHit>, cx: &mut Context<Self>) {
         let button = hit.map(|h| h.button);
         if button == self.component {
+            if button.is_none() && self.state.hover.is_none() {
+                self.tip.clear(cx);
+            }
             return;
         }
         self.component = button;
@@ -1543,6 +1565,7 @@ impl StitchPalette {
     }
 
     fn clear_hover(&mut self, cx: &mut Context<Self>) {
+        self.tip.clear(cx);
         self.hover_option(None, cx);
         self.hover_rail(None, cx);
         if self.state.hover.take().is_some() {
@@ -1628,6 +1651,7 @@ impl StitchPalette {
             _ => {}
         }
         if matches!(p, Pointer::Down { .. }) {
+            self.tip.clear(cx);
             self.hover_option(None, cx);
             self.option_press = None;
             self.finish_entry_field(cx);
@@ -1707,6 +1731,14 @@ impl StitchPalette {
                 }
                 let option = self.option_at(at, inside);
                 self.hover_option(option.as_ref(), cx);
+                if option.is_none() && !self.registry.help.is_empty() {
+                    let target = if inside && self.pressed.is_none() && !self.state.dragging {
+                        self.entry_help(at)
+                    } else {
+                        None
+                    };
+                    self.tip.hover(target, |p: &mut Self| &mut p.tip, cx);
+                }
                 let hover = if self.preview.as_ref().is_some_and(|p| p.contains(at)) {
                     self.state.hover
                 } else {
@@ -2040,6 +2072,7 @@ impl Render for StitchPalette {
                 .as_ref()
                 .is_some_and(|p| !p.source.ptr_eq(&Rc::downgrade(&catalog)))
         {
+            self.tip.clear(cx);
             self.hover_option(None, cx);
         }
         self.update_preview(&catalog);

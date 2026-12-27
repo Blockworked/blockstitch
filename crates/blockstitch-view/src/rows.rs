@@ -374,8 +374,31 @@ impl std::fmt::Debug for Resolver {
     }
 }
 
+/// Optional completions next to editable text, separate from closed enums.
+#[derive(Clone, Copy)]
+pub enum Input<'a> {
+    Text(&'a str),
+    Slot(&'a str),
+    Argument(usize),
+}
+
+type Suggest = dyn Fn(&Value, Input<'_>) -> Vec<Choice>;
+
+#[derive(Clone)]
+pub struct Suggestions(pub Rc<Suggest>);
+
+impl std::fmt::Debug for Suggestions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Suggestions")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Registry {
+    pub suggestions: Option<Suggestions>,
+    /// Short descriptions shown on hover, indexed alongside host search terms.
+    pub help: HashMap<String, String>,
+    pub keywords: HashMap<String, String>,
     pub rows: HashMap<String, Row>,
     /// Tried before `rows` for a block on the canvas.
     pub resolver: Option<Resolver>,
@@ -391,6 +414,9 @@ pub struct Registry {
 impl Default for Registry {
     fn default() -> Self {
         Self {
+            suggestions: None,
+            help: HashMap::new(),
+            keywords: HashMap::new(),
             rows: HashMap::new(),
             resolver: None,
             builtin_rows: builtin_rows(),

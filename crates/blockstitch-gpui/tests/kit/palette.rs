@@ -70,7 +70,14 @@ fn open<'a>(
     cx: &'a mut TestAppContext,
     dump: &Dump,
 ) -> (Entity<StitchPalette>, &'a mut VisualTestContext) {
-    let mut registry = Registry::default();
+    open_with_registry(cx, dump, Registry::default())
+}
+
+fn open_with_registry<'a>(
+    cx: &'a mut TestAppContext,
+    dump: &Dump,
+    mut registry: Registry,
+) -> (Entity<StitchPalette>, &'a mut VisualTestContext) {
     registry.register_rows(dump.document.rows.clone());
     registry.register_operators(dump.document.operators.clone());
     let registry = Rc::new(registry);
@@ -1096,4 +1103,30 @@ fn scrolling_a_pressed_row_away_does_not_drag_it(cx: &mut TestAppContext) {
     assert!(cx.update(|_, app| view.read(app).state.scroll > 0.));
     cx.simulate_mouse_move(point(px(380.), px(400.)), MouseButton::Left, none);
     assert!(!cx.update(|_, app| view.read(app).state.dragging));
+}
+
+#[gpui::test]
+fn entry_help_follows_the_visible_row_and_clears_on_press(cx: &mut TestAppContext) {
+    let dump = load();
+    let mut registry = Registry::default();
+    for name in &dump.document.config.instruction_types {
+        registry.help.insert(name.clone(), "Start here".into());
+    }
+    let (view, cx) = open_with_registry(cx, &dump, registry);
+    let panel = cx.update(|_, cx| view.read(cx).panel());
+    let hit = panel
+        .hits
+        .iter()
+        .find(|h| matches!(h.target, Target::Entry { operator: None, .. }))
+        .unwrap();
+    let at = point(px((hit.x + 10.) as f32), px((hit.y + 12.) as f32));
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(510));
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(view.read(cx).shown_tooltip(), Some("Start here")));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(view.read(cx).shown_tooltip(), None));
 }
