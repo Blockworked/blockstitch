@@ -6,11 +6,28 @@ use std::rc::Rc;
 
 pub(super) struct Options {
     keycap: bool,
-    recording: bool,
+    recording: Recording,
     search: Entity<StitchControl>,
     matches: Vec<usize>,
     scroll: UniformListScrollHandle,
     _events: Subscription,
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Recording {
+    Off,
+    Waiting,
+    Unsupported,
+}
+
+impl Recording {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Record a key",
+            Self::Waiting => "Press a key (Esc to cancel)",
+            Self::Unsupported => "Key unavailable. Try another key.",
+        }
+    }
 }
 
 fn matches(items: &[MenuItem], query: &str) -> Vec<usize> {
@@ -36,6 +53,25 @@ fn swatch(label: &str) -> Option<u32> {
     u32::from_str_radix(value, 16).ok()
 }
 
+// Only key menus accept these aliases. A project can have assets called
+// "Return" or "Control", and those menus must keep their own labels.
+fn key_search(query: &str) -> String {
+    let query = query.trim().to_ascii_lowercase();
+    match query.as_str() {
+        "ctrl" => "control",
+        "return" => "enter",
+        "esc" => "escape",
+        "spacebar" | "space bar" => "space",
+        "option" => "alt",
+        "↑" => "up arrow",
+        "↓" => "down arrow",
+        "←" => "left arrow",
+        "→" => "right arrow",
+        _ => return query,
+    }
+    .to_string()
+}
+
 fn key_name(key: &str) -> &str {
     match key {
         "left" => "left arrow",
@@ -43,6 +79,8 @@ fn key_name(key: &str) -> &str {
         "up" => "up arrow",
         "down" => "down arrow",
         "return" => "enter",
+        "ctrl" => "control",
+        "option" => "alt",
         " " => "space",
         other => other,
     }
@@ -85,22 +123,31 @@ impl StitchMenu {
             .max(245.)
             .min(f64::from(window.viewport_size().width) - 8.)
             .max(1.);
+        let prompt = if keycap {
+            "Search keys"
+        } else {
+            "Search choices"
+        };
         let field = Control::Field(Field {
-            placeholder_text: "Search choices".into(),
+            placeholder_text: prompt.into(),
             enabled: true,
             ..Default::default()
         });
         let search = cx.new(|cx| StitchControl::new(field, kit, window, cx));
         search.update(cx, |view, cx| {
             view.size = Some(((menu.width - 14.).max(1.), 34.));
-            view.set_accessible_name(Some("Search choices".into()), cx)
+            view.set_accessible_name(Some(prompt.into()), cx)
         });
         window.focus(&search.focus_handle(cx), cx);
         let events = cx.subscribe(&search, |this: &mut Self, _, ev, cx| {
             if let ControlEvent::Edited(query) = ev
                 && let Some(list) = &mut this.options
             {
-                list.matches = matches(&this.items, query);
+                list.matches = if list.keycap {
+                    matches(&this.items, &key_search(query))
+                } else {
+                    matches(&this.items, query)
+                };
                 this.highlighted = list.matches.first().copied();
                 list.scroll.scroll_to_item(0, ScrollStrategy::Top);
                 cx.notify();
@@ -108,7 +155,7 @@ impl StitchMenu {
         });
         menu.options = Some(Options {
             keycap,
-            recording: false,
+            recording: Recording::Off,
             search,
             matches: (0..menu.items.len()).collect(),
             scroll: Default::default(),
@@ -118,25 +165,62 @@ impl StitchMenu {
         menu
     }
 
-    fn choice_key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = &self.options else {
-            return;
-        };
-        if list.recording {
-            let key = ev.keystroke.key.as_str();
-            if key == "escape" {
-                self.options.as_mut().unwrap().recording = false;
-            } else if let Some(i) = self
-                .items
-                .iter()
-                .position(|item| item.text.eq_ignore_ascii_case(key_name(key)))
-            {
-                self.trigger(i, cx);
-            } else {
-                self.options.as_mut().unwrap().recording = false;
-            }
+    fn toggle_recording(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(list) = &mut self.options {
+            list.recording = match list.recording {
+                Recording::Off => Recording::Waiting,
+                _ => Recording::Off,
+            };
+            window.focus(&list.search.focus_handle(cx), cx);
             cx.stop_propagation();
             cx.notify();
+        }
+    }
+
+    fn record(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(list) = &mut self.options else {
+            return;
+        };
+        if key == "escape" {
+            list.recording = Recording::Off;
+        } else if let Some(i) = self
+            .items
+            .iter()
+            .position(|item| item.text.eq_ignore_ascii_case(key_name(key)))
+        {
+            list.recording = Recording::Off;
+            self.trigger(i, cx);
+        } else {
+            list.recording = Recording::Unsupported;
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    // Desktop backends can report a bare Shift, Control or Alt press as
+    // a modifier change without sending a matching key-down event.
+    fn modifier_key(&mut self, ev: &ModifiersChangedEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if !self
+            .options
+            .as_ref()
+            .is_some_and(|list| list.recording != Recording::Off)
+        {
+            return;
+        }
+        let m = &ev.modifiers;
+        if m.control {
+            self.record("control", cx);
+        } else if m.alt {
+            self.record("alt", cx);
+        } else if m.shift {
+            self.record("shift", cx);
+        }
+    }
+
+    fn choice_key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = &self.options else { return };
+        if list.recording != Recording::Off {
+            self.record(&ev.keystroke.key, cx);
             return;
         }
         let len = list.matches.len();
@@ -224,7 +308,11 @@ impl StitchMenu {
         let mut body = div()
             .id("stitch-choices")
             .role(Role::Menu)
-            .aria_label("Choose a value")
+            .aria_label(if options.keycap {
+                "Choose a key"
+            } else {
+                "Choose a value"
+            })
             .flex()
             .flex_col()
             .gap_1()
@@ -239,13 +327,16 @@ impl StitchMenu {
             .occlude()
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx)))
             .capture_key_down(cx.listener(Self::choice_key))
+            .on_modifiers_changed(cx.listener(Self::modifier_key))
             .child(div().h(px(34.)).flex_none().child(options.search.clone()));
         if options.keycap {
             let hover = self.kit.c("hover");
+            let label = options.recording.label();
+            let this = cx.entity().downgrade();
             let button = div()
                 .id("record-key")
                 .role(Role::Button)
-                .aria_label("Record a key")
+                .aria_label(label)
                 .cursor_pointer()
                 .flex()
                 .flex_none()
@@ -257,20 +348,14 @@ impl StitchMenu {
                 .text_color(self.kit.c("text"))
                 .text_size(px(13.))
                 .hover(move |s| s.bg(hover))
-                .child(if options.recording {
-                    "Press a key (Esc to cancel)"
-                } else {
-                    "Record a key"
+                .child(label)
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let _ = this.update(cx, |m, cx| m.toggle_recording(window, cx));
                 })
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, window, cx| {
-                        if let Some(list) = &mut this.options {
-                            list.recording = !list.recording;
-                            window.focus(&list.search.focus_handle(cx), cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }
+                        this.toggle_recording(window, cx);
                     }),
                 );
             body = body.child(button);
@@ -281,7 +366,11 @@ impl StitchMenu {
                     .p_2()
                     .text_size(px(13.))
                     .text_color(self.kit.c("textDim"))
-                    .child("No matching choices"),
+                    .child(if options.keycap {
+                        "No matching keys"
+                    } else {
+                        "No matching choices"
+                    }),
             );
         } else {
             let rows = uniform_list(
@@ -310,7 +399,76 @@ impl StitchMenu {
 
 #[cfg(test)]
 mod tests {
-    use super::{MenuItem, matches, swatch};
+    use super::{MenuItem, key_name, key_search, matches, swatch};
+
+    #[gpui::test]
+    fn recording_can_retry_or_cancel_without_changing_the_requested_key(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use super::{Kit, Recording, StitchMenu};
+        use crate::popups::MenuEvent;
+        use gpui::{Modifiers, point, px};
+        use std::{cell::RefCell, rc::Rc};
+        let (menu, cx) = cx.add_window_view(|window, cx| {
+            let kit = Rc::new(Kit::new(cx, false, None, vec![]));
+            let items = ["space", "control", "right arrow"]
+                .into_iter()
+                .map(|key| MenuItem {
+                    text: key.into(),
+                    enabled: true,
+                    ..Default::default()
+                })
+                .collect();
+            StitchMenu::for_choices(kit, items, point(px(10.), px(10.)), true, true, window, cx)
+        });
+        let events = Rc::new(RefCell::new(vec![]));
+        let seen = events.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&menu, move |_, ev: &MenuEvent, _| {
+                seen.borrow_mut().push(ev.clone())
+            })
+            .detach();
+        });
+        cx.run_until_parked();
+        let record = point(px(110.), px(74.));
+        cx.simulate_click(record, Modifiers::none());
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(
+            cx.update(|_, app| menu.read(app).options.as_ref().unwrap().recording
+                == Recording::Unsupported)
+        );
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(events.borrow().is_empty());
+        cx.simulate_input("Ctrl");
+        cx.run_until_parked();
+        assert_eq!(cx.update(|_, app| menu.read(app).highlighted), Some(1));
+        cx.simulate_click(record, Modifiers::none());
+        cx.simulate_keystrokes("f2 right");
+        cx.run_until_parked();
+        assert_eq!(
+            *events.borrow(),
+            [MenuEvent::Triggered(2), MenuEvent::Closed]
+        );
+    }
+
+    #[test]
+    fn common_keyboard_names_resolve_to_the_hosts_original_choice() {
+        for (search, pressed, label) in [
+            ("Ctrl", "ctrl", "control"),
+            (" space bar ", " ", "space"),
+            ("Spacebar", "space", "space"),
+            ("Return", "return", "enter"),
+            ("Option", "alt", "alt"),
+            ("→", "right", "right arrow"),
+            ("Q", "q", "q"),
+        ] {
+            assert_eq!(key_search(search), label);
+            assert_eq!(key_name(pressed), label);
+        }
+    }
+
     #[test]
     fn words_match_in_any_order_and_keep_original_indices() {
         let choices: Vec<_> = [

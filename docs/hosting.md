@@ -252,7 +252,8 @@ units. With neither option enabled, all blocks keep their original size.
 List the buttons allowed to change a draft in `Config.entry_actions`.
 
 For an exact phrase like "move left", a host can put an instruction
-or operator patch in `Config.search_presets`. Use a lowercase alias with
+or operator patch in `Config.search_presets`. Borrow a static table or
+use `.to_mut().insert(...)` for new entries. Use a lowercase alias with
 single spaces as the key. Include `type` (instruction) or `op` (operator)
 and the fields to replace on a configured prefab. Users can edit the
 preview for each phrase without changing their regular palette draft.
@@ -293,7 +294,10 @@ With this callback installed, the GPUI kit offers keyboard search on long
 choice lists. Menus return the original index even while filtered.
 For a dropdown that selects a single keyboard key, add its instruction
 or reporter name to `Registry.key_menus` to draw a keycap with a searchable
-menu. Users can also press a key to select the matching label.
+menu. Search accepts common key names like Ctrl and Spacebar. Users can
+also select **Record a key** and press a key. An unsupported key leaves
+the recorder open to try again. Escape cancels recording and can itself
+be selected from the list.
 
 Set `Registry.arguments` when labels, choices or visible inputs depend on
 a reporter's arguments or the project. The callback receives the whole

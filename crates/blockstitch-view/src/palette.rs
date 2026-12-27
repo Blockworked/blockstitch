@@ -119,7 +119,8 @@ pub struct Config {
     pub app_categories: Vec<Category>,
     pub sections: Vec<SectionSpec>,
     /// Partial instruction or operator drafts for an exact search phrase.
-    pub search_presets: HashMap<String, Value>,
+    /// Hosts with static catalogs can share these across drafts and repaints.
+    pub search_presets: std::borrow::Cow<'static, HashMap<String, Value>>,
     /// Section and custom-block actions that should also surface in search.
     pub search_actions: std::collections::BTreeMap<String, String>,
     pub variables: Vec<String>,

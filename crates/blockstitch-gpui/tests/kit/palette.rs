@@ -1239,11 +1239,11 @@ fn a_search_preset_keeps_its_edits_separate_from_the_regular_draft(cx: &mut Test
         prefabs: HashMap::from([("If".into(), json!({"body":[],"condition":{"kind":"Bool"}}))]),
         ..Default::default()
     };
-    config.search_presets.insert(
+    config.search_presets.to_mut().insert(
         "always".into(),
         json!({"type":"If","condition":{"kind":"Op","op":"True","args":[]}}),
     );
-    config.search_presets.insert(
+    config.search_presets.to_mut().insert(
         "never".into(),
         json!({"type":"If","condition":{"kind":"Op","op":"False","args":[]}}),
     );
