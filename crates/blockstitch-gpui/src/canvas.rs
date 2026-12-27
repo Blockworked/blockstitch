@@ -2149,8 +2149,9 @@ impl StitchCanvas {
         };
         let kit = self.kit.clone();
         let guided = self.registry.suggestions.is_some();
-        let entity = cx
-            .new(|cx| StitchMenu::for_choices(kit, items, pos, guided, choice.keycap, window, cx));
+        let trigger = crate::popups::Trigger::from_control(&choice, self.zoom.zoom);
+        let entity =
+            cx.new(|cx| StitchMenu::for_choices(kit, items, pos, guided, trigger, window, cx));
         let events = cx.subscribe_in(
             &entity,
             window,

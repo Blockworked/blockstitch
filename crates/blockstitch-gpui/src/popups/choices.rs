@@ -1,16 +1,36 @@
 //! Search long block input menus without changing the host's choice indices.
 use super::{ControlEvent, Kit, MenuItem, StitchControl, StitchMenu};
+use crate::dropdown;
 use blockstitch_view::controls::{Control, Field};
 use gpui::{prelude::*, *};
 use std::rc::Rc;
 
+pub(crate) struct Trigger {
+    pub keycap: bool,
+    pub selected: Option<usize>,
+    pub size: Size<Pixels>,
+}
+
+impl Trigger {
+    pub fn from_control(control: &blockstitch_view::value_drag::RowControlAt, scale: f64) -> Self {
+        Self {
+            selected: control.selected,
+            keycap: control.keycap,
+            size: size(
+                px((control.width * scale) as f32),
+                px(((control.bottom - control.y) * scale) as f32),
+            ),
+        }
+    }
+}
+
 pub(super) struct Options {
-    keycap: bool,
+    trigger: Trigger,
     recording: Recording,
-    search: Entity<StitchControl>,
+    search: Option<Entity<StitchControl>>,
     matches: Vec<usize>,
     scroll: UniformListScrollHandle,
-    _events: Subscription,
+    _events: Option<Subscription>,
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -25,20 +45,29 @@ impl Recording {
         match self {
             Self::Off => "Record a key",
             Self::Waiting => "Press a key (Esc to cancel)",
-            Self::Unsupported => "Key unavailable. Try another key.",
+            Self::Unsupported => "Unavailable. Press another key.",
         }
     }
 }
 
-fn matches(items: &[MenuItem], query: &str) -> Vec<usize> {
-    let query = query.trim().to_lowercase();
+fn matches(items: &[MenuItem], query: &str, keys: bool) -> Vec<usize> {
+    let query = if keys {
+        key_search(query)
+    } else {
+        query.trim().to_lowercase()
+    };
     let mut result: Vec<_> = items
         .iter()
         .enumerate()
         .filter_map(|(index, item)| {
             let name = item.text.to_lowercase();
-            (item.selectable() && query.split_whitespace().all(|word| name.contains(word)))
-                .then_some(((name != query, !name.starts_with(&query)), index))
+            let label = (keys && query.len() > 1).then(|| key_label(&name).to_ascii_lowercase());
+            let shown = label.as_deref().unwrap_or(&name);
+            (item.selectable() && query.split_whitespace().all(|word| shown.contains(word)))
+                .then_some((
+                    (name != query && shown != query, !shown.starts_with(&query)),
+                    index,
+                ))
         })
         .collect();
     result.sort_by_key(|entry| entry.0);
@@ -63,6 +92,7 @@ fn key_search(query: &str) -> String {
         "esc" => "escape",
         "spacebar" | "space bar" => "space",
         "option" => "alt",
+        "arrows" | "arrow keys" => "arrow",
         "↑" => "up arrow",
         "↓" => "down arrow",
         "←" => "left arrow",
@@ -92,11 +122,12 @@ impl StitchMenu {
         items: Vec<MenuItem>,
         at: Point<Pixels>,
         guided: bool,
-        keycap: bool,
+        trigger: Trigger,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut menu = Self::new(kit.clone(), items, at, window, cx);
+        let keycap = trigger.keycap;
         if (!guided && !keycap)
             || menu
                 .items
@@ -105,63 +136,79 @@ impl StitchMenu {
         {
             return menu;
         }
-        let height = f64::from(window.viewport_size().height);
-        let width = menu
+        let long = keycap
+            || menu.items.len() >= 10
+            || (menu.items.len() as f32 * dropdown::ROW + dropdown::FRAME)
+                > f32::from(window.viewport_size().height) - 8.;
+        let label_width = menu
             .items
             .iter()
-            .map(|i| kit.painter().measure.advance(&i.text, 13., 400))
+            .map(|i| {
+                let extra = if swatch(&i.text).is_some() { 24. } else { 0. };
+                kit.painter().measure.advance(&i.text, 13., 400) + extra
+            })
             .fold(0., f64::max);
-        menu.width = (width + 40.)
-            .clamp(menu.width, 420.)
+        menu.width = (label_width + 58.)
+            .max(f64::from(trigger.size.width))
+            .clamp(if long { 264. } else { 136. }, 420.)
             .min(f64::from(window.viewport_size().width) - 8.)
             .max(1.);
-        if !keycap && menu.items.len() < 10 && menu.items.len() as f64 * 34. + 18. <= height {
-            return menu;
+        let search = long.then(|| {
+            let prompt = if keycap {
+                "Search keys"
+            } else {
+                "Search choices"
+            };
+            let field = Control::Field(Field {
+                placeholder_text: prompt.into(),
+                left_padding: Some(32.),
+                enabled: true,
+                ..Default::default()
+            });
+            let search = cx.new(|cx| StitchControl::new(field, kit, window, cx));
+            search.update(cx, |view, cx| {
+                view.size = Some(((menu.width - f64::from(dropdown::FRAME)).max(1.), 34.));
+                view.set_accessible_name(Some(prompt.into()), cx)
+            });
+            window.focus(&search.focus_handle(cx), cx);
+            search
+        });
+        let events = search.as_ref().map(|search| {
+            cx.subscribe(search, |this: &mut Self, _, ev, cx| {
+                if let ControlEvent::Edited(query) = ev
+                    && let Some(list) = &mut this.options
+                {
+                    list.matches = matches(&this.items, query, list.trigger.keycap);
+                    let current = list
+                        .trigger
+                        .selected
+                        .filter(|i| query.trim().is_empty() && list.matches.contains(i));
+                    this.highlighted = current.or_else(|| list.matches.first().copied());
+                    list.scroll.scroll_to_item(
+                        current.unwrap_or(0),
+                        if current.is_some() {
+                            ScrollStrategy::Nearest
+                        } else {
+                            ScrollStrategy::Top
+                        },
+                    );
+                    cx.notify();
+                }
+            })
+        });
+        let scroll = UniformListScrollHandle::default();
+        menu.highlighted = trigger.selected.or(Some(0));
+        if let Some(i) = trigger.selected {
+            scroll.scroll_to_item(i, ScrollStrategy::Nearest);
         }
-        menu.width = menu
-            .width
-            .max(245.)
-            .min(f64::from(window.viewport_size().width) - 8.)
-            .max(1.);
-        let prompt = if keycap {
-            "Search keys"
-        } else {
-            "Search choices"
-        };
-        let field = Control::Field(Field {
-            placeholder_text: prompt.into(),
-            enabled: true,
-            ..Default::default()
-        });
-        let search = cx.new(|cx| StitchControl::new(field, kit, window, cx));
-        search.update(cx, |view, cx| {
-            view.size = Some(((menu.width - 14.).max(1.), 34.));
-            view.set_accessible_name(Some(prompt.into()), cx)
-        });
-        window.focus(&search.focus_handle(cx), cx);
-        let events = cx.subscribe(&search, |this: &mut Self, _, ev, cx| {
-            if let ControlEvent::Edited(query) = ev
-                && let Some(list) = &mut this.options
-            {
-                list.matches = if list.keycap {
-                    matches(&this.items, &key_search(query))
-                } else {
-                    matches(&this.items, query)
-                };
-                this.highlighted = list.matches.first().copied();
-                list.scroll.scroll_to_item(0, ScrollStrategy::Top);
-                cx.notify();
-            }
-        });
         menu.options = Some(Options {
-            keycap,
+            trigger,
             recording: Recording::Off,
             search,
             matches: (0..menu.items.len()).collect(),
-            scroll: Default::default(),
+            scroll,
             _events: events,
         });
-        menu.highlighted = Some(0);
         menu
     }
 
@@ -171,7 +218,9 @@ impl StitchMenu {
                 Recording::Off => Recording::Waiting,
                 _ => Recording::Off,
             };
-            window.focus(&list.search.focus_handle(cx), cx);
+            if let Some(search) = &list.search {
+                window.focus(&search.focus_handle(cx), cx);
+            }
             cx.stop_propagation();
             cx.notify();
         }
@@ -226,10 +275,19 @@ impl StitchMenu {
         let len = list.matches.len();
         match ev.keystroke.key.as_str() {
             "escape" | "tab" => self.close(cx),
-            "enter" => {
+            "enter" | "space" if ev.keystroke.key == "enter" || list.search.is_none() => {
                 if let Some(i) = self.highlighted {
                     self.trigger(i, cx);
                 }
+            }
+            "home" | "end" if len > 0 && list.search.is_none() => {
+                let pos = if ev.keystroke.key == "home" {
+                    0
+                } else {
+                    len - 1
+                };
+                self.highlighted = Some(list.matches[pos]);
+                list.scroll.scroll_to_item(pos, ScrollStrategy::Nearest);
             }
             "up" | "down" if len > 0 => {
                 let current = list
@@ -255,83 +313,93 @@ impl StitchMenu {
         let list = self.options.as_ref().unwrap();
         let index = list.matches[pos];
         let item = &self.items[index];
-        let selected = self.highlighted == Some(index);
-        let hover = self.kit.c("hover");
-        let mut node = crate::access::AccessNode::new(Role::MenuItem, item.text.clone());
+        let (label, trailing) = if list.trigger.keycap {
+            let (label, cap) = key_face(&self.kit, &item.text);
+            (label, Some(cap))
+        } else {
+            let patch = swatch(&item.text).map(|color| {
+                div()
+                    .size(px(17.))
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(self.kit.c("border"))
+                    .flex_none()
+                    .bg(rgb(color))
+                    .into_any_element()
+            });
+            (item.text.clone(), patch)
+        };
+        let mut node = crate::access::AccessNode::new(Role::ListBoxOption, label.clone());
         node.position = Some((pos + 1, list.matches.len()));
+        node.selected = Some(list.trigger.selected == Some(index));
         let this = cx.entity().downgrade();
-        node.apply(div().id(("stitch-choice", index)))
-            .w_full()
-            .flex()
-            .items_center()
-            .gap_2()
-            .h(px(32.))
-            .px_2()
-            .rounded(px(5.))
-            .cursor_pointer()
-            .text_size(px(13.))
-            .text_color(self.kit.c("text"))
-            .when(selected, |el| {
-                el.bg(self.kit.c("accent").opacity(0.19))
-                    .aria_active_descendant()
-            })
-            .hover(move |s| s.bg(hover))
-            .when_some(swatch(&item.text), |el, rgb_value| {
-                el.child(
-                    div()
-                        .size(px(16.))
-                        .flex_none()
-                        .rounded(px(4.))
-                        .border_1()
-                        .border_color(self.kit.c("border"))
-                        .bg(rgb(rgb_value)),
-                )
-            })
-            .child(div().min_w_0().flex_1().truncate().child(item.text.clone()))
-            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
-                let _ = this.update(cx, |m, cx| m.trigger(index, cx));
-            })
-            .on_click(cx.listener(move |this, _, _, cx| this.trigger(index, cx)))
+        dropdown::row(
+            &self.kit,
+            node,
+            index,
+            label,
+            self.highlighted == Some(index),
+            trailing,
+        )
+        .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+            let _ = this.update(cx, |m, cx| m.trigger(index, cx));
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.trigger(index, cx)))
     }
 
     pub(super) fn render_options(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let options = self.options.as_ref().unwrap();
-        let size = window.viewport_size();
+        let opts = self.options.as_ref().unwrap();
+        let viewport = window.viewport_size();
         let width = (self.width as f32)
-            .max(245.)
-            .min(f32::from(size.width) - 8.)
+            .min(f32::from(viewport.width) - 8.)
             .max(1.);
-        let extra = if options.keycap { 36. } else { 0. };
-        let height = (options.matches.len().clamp(1, 9) as f32 * 32. + 54. + extra)
-            .min(f32::from(size.height) - 12.)
-            .max(80.);
-        let mut body = div()
+        let keys = opts.trigger.keycap;
+        let header = if opts.search.is_some() { 39. } else { 0. }
+            + if keys { 37. } else { 0. }
+            + if opts.search.is_some() { 6. } else { 0. };
+        let height =
+            (opts.matches.len().clamp(1, 9) as f32 * dropdown::ROW + dropdown::FRAME + header)
+                .min(f32::from(viewport.height) - 8.)
+                .max(1.);
+        let mut body = dropdown::panel(&self.kit, width, height)
             .id("stitch-choices")
-            .role(Role::Menu)
-            .aria_label(if options.keycap {
+            .debug_selector(|| "stitch-choices".into())
+            .track_focus(&self.focus)
+            .role(Role::Group)
+            .aria_label(if keys {
                 "Choose a key"
             } else {
                 "Choose a value"
             })
-            .flex()
-            .flex_col()
-            .gap_1()
-            .p(px(6.))
-            .w(px(width))
-            .h(px(height))
-            .bg(self.kit.c("panelRaised"))
-            .border_1()
-            .border_color(self.kit.c("border"))
-            .rounded(px(8.))
-            .shadow_lg()
-            .occlude()
+            .gap(px(5.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx)))
             .capture_key_down(cx.listener(Self::choice_key))
-            .on_modifiers_changed(cx.listener(Self::modifier_key))
-            .child(div().h(px(34.)).flex_none().child(options.search.clone()));
-        if options.keycap {
-            let hover = self.kit.c("hover");
-            let label = options.recording.label();
+            .on_modifiers_changed(cx.listener(Self::modifier_key));
+        if let Some(search) = &opts.search {
+            body = body.child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .h(px(34.))
+                    .child(search.clone())
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(10.))
+                            .top(px(10.))
+                            .child(dropdown::icon(&self.kit, "search", "textDim", 14.)),
+                    ),
+            );
+        }
+        if keys {
+            let label = opts.recording.label();
+            let listening = opts.recording != Recording::Off;
+            let tone = if opts.recording == Recording::Unsupported {
+                "danger"
+            } else {
+                "accent"
+            };
+            let accent = self.kit.c(tone);
             let this = cx.entity().downgrade();
             let button = div()
                 .id("record-key")
@@ -342,31 +410,45 @@ impl StitchMenu {
                 .flex_none()
                 .items_center()
                 .justify_center()
+                .gap(px(7.))
                 .h(px(32.))
                 .rounded(px(5.))
-                .bg(self.kit.c("field"))
-                .text_color(self.kit.c("text"))
-                .text_size(px(13.))
-                .hover(move |s| s.bg(hover))
+                .border_1()
+                .border_color(accent.opacity(if listening { 0.85 } else { 0.35 }))
+                .bg(accent.opacity(if listening { 0.18 } else { 0.08 }))
+                .font_weight(FontWeight::MEDIUM)
+                .hover(move |s| {
+                    s.bg(accent.opacity(0.17))
+                        .border_color(accent.opacity(0.65))
+                })
+                .child(dropdown::icon(&self.kit, "keyboard", tone, 16.))
                 .child(label)
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                     let _ = this.update(cx, |m, cx| m.toggle_recording(window, cx));
                 })
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|this, _, window, cx| {
-                        this.toggle_recording(window, cx);
-                    }),
+                    cx.listener(|this, _, window, cx| this.toggle_recording(window, cx)),
                 );
             body = body.child(button);
         }
-        if options.matches.is_empty() {
+        if opts.search.is_some() {
             body = body.child(
                 div()
-                    .p_2()
-                    .text_size(px(13.))
+                    .h(px(1.))
+                    .flex_none()
+                    .bg(self.kit.c("border").opacity(0.6)),
+            );
+        }
+        if opts.matches.is_empty() {
+            body = body.child(
+                div()
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .h(px(dropdown::ROW))
                     .text_color(self.kit.c("textDim"))
-                    .child(if options.keycap {
+                    .child(if keys {
                         "No matching keys"
                     } else {
                         "No matching choices"
@@ -375,26 +457,87 @@ impl StitchMenu {
         } else {
             let rows = uniform_list(
                 "stitch-choice-list",
-                options.matches.len(),
+                opts.matches.len(),
                 cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
                     range
                         .map(|i| this.option_row(i, cx).into_any_element())
                         .collect()
                 }),
             );
-            let list = crate::list_scroll::vertical_list(rows, &options.scroll, window, cx);
+            let list = dropdown::list(
+                rows,
+                &opts.scroll,
+                opts.matches.len(),
+                height - dropdown::FRAME - header,
+                &self.kit,
+                window,
+                cx,
+            );
             body = body.child(
                 div()
+                    .id("choice-results")
+                    .role(Role::ListBox)
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(list.size_full()),
+                    .child(list),
             );
         }
-        deferred(anchored().position(self.at).snap_to_window().child(body))
-            .with_priority(2)
-            .into_any_element()
+        let top = self.at - point(px(0.), opts.trigger.size.height);
+        dropdown::popup(body, Bounds::new(top, opts.trigger.size), false)
     }
+}
+
+// The menu explains the compact keycap. The original key names are
+// kept for search, recording, and the value written into the block.
+fn key_label(raw: &str) -> String {
+    match raw {
+        "space" => "Space bar".to_owned(),
+        s if s.len() == 1 && s.as_bytes()[0].is_ascii_digit() => format!("Number {s}"),
+        s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphabetic() => {
+            format!("Letter {}", s.to_ascii_uppercase())
+        }
+        s => {
+            let mut chars = s.chars();
+            chars
+                .next()
+                .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                .unwrap_or_default()
+        }
+    }
+}
+
+fn key_face(kit: &Kit, value: &str) -> (String, AnyElement) {
+    let raw = value.to_ascii_lowercase();
+    let name = key_label(&raw);
+    let mut cap = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .min_w(px(25.))
+        .h(px(21.))
+        .px(px(6.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(kit.c("border"))
+        .bg(kit.c("field"))
+        .text_size(px(11.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(kit.c("text"));
+    if let Some(arrow) = raw.strip_suffix(" arrow") {
+        cap = cap.child(dropdown::icon(kit, &format!("arrow-{arrow}"), "text", 13.));
+    } else {
+        let short = match raw.as_str() {
+            "space" => "Space".into(),
+            "control" => "Ctrl".into(),
+            "escape" => "Esc".into(),
+            _ if raw.len() == 1 => raw.to_ascii_uppercase(),
+            _ => name.clone(),
+        };
+        cap = cap.child(short);
+    }
+    (name, cap.into_any_element())
 }
 
 #[cfg(test)]
@@ -419,7 +562,19 @@ mod tests {
                     ..Default::default()
                 })
                 .collect();
-            StitchMenu::for_choices(kit, items, point(px(10.), px(10.)), true, true, window, cx)
+            StitchMenu::for_choices(
+                kit,
+                items,
+                point(px(10.), px(10.)),
+                true,
+                super::Trigger {
+                    keycap: true,
+                    selected: Some(2),
+                    size: Default::default(),
+                },
+                window,
+                cx,
+            )
         });
         let events = Rc::new(RefCell::new(vec![]));
         let seen = events.clone();
@@ -430,6 +585,7 @@ mod tests {
             .detach();
         });
         cx.run_until_parked();
+        assert_eq!(cx.update(|_, app| menu.read(app).highlighted), Some(2));
         let record = point(px(110.), px(74.));
         cx.simulate_click(record, Modifiers::none());
         cx.simulate_keystrokes("f2");
@@ -451,6 +607,47 @@ mod tests {
             *events.borrow(),
             [MenuEvent::Triggered(2), MenuEvent::Closed]
         );
+    }
+
+    #[gpui::test]
+    fn short_list_flips_above_a_field_near_the_bottom_and_stays_in_view(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use super::{Kit, StitchMenu, Trigger};
+        use gpui::{point, px, size};
+        use std::rc::Rc;
+        let (_menu, cx) = cx.add_window_view(|window, cx| {
+            let kit = Rc::new(Kit::new(cx, true, None, vec![]));
+            let items = ["Left", "Right"]
+                .into_iter()
+                .map(|label| MenuItem {
+                    text: label.into(),
+                    enabled: true,
+                    ..Default::default()
+                })
+                .collect();
+            let trigger = Trigger {
+                keycap: false,
+                selected: Some(1),
+                size: size(px(64.), px(26.)),
+            };
+            StitchMenu::for_choices(
+                kit,
+                items,
+                point(px(211.), px(162.)),
+                true,
+                trigger,
+                window,
+                cx,
+            )
+        });
+        cx.simulate_resize(size(px(280.), px(172.)));
+        cx.run_until_parked();
+        let bounds = cx.debug_bounds("stitch-choices").unwrap();
+        assert_eq!(bounds.bottom(), px(132.));
+        assert!(bounds.left() >= px(4.) && bounds.right() <= px(276.));
+        assert_eq!(bounds.size.height, px(76.));
+        assert!(cx.debug_bounds("dropdown-scrollbar").is_none());
     }
 
     #[test]
@@ -486,10 +683,12 @@ mod tests {
             ..Default::default()
         })
         .collect();
-        assert_eq!(matches(&choices, "LEFT stick"), [3, 2]);
-        assert_eq!(matches(&choices, "stick gamepad"), [2]);
-        assert!(matches(&choices, "right").is_empty());
-        assert_eq!(matches(&choices, "X"), [5, 4, 3]);
+        assert_eq!(matches(&choices, "LEFT stick", false), [3, 2]);
+        assert_eq!(matches(&choices, "stick gamepad", false), [2]);
+        assert!(matches(&choices, "right", false).is_empty());
+        assert_eq!(matches(&choices, "X", false), [5, 4, 3]);
+        assert_eq!(matches(&choices, "Letter X", true), [5]);
+        assert!(matches(&choices, "Letter X", false).is_empty());
         assert_eq!(swatch("Sky  #11aaff"), Some(0x11aaff));
         assert_eq!(swatch("Stage #1"), None);
     }

@@ -280,10 +280,6 @@ call `list_scroll::reveal_item(&handle, index)` when the selection changes.
 The index counts child elements, including headings. The next wheel
 gesture starts at the revealed row.
 
-Add an event or reporter name to `Registry.key_menus` for a keycap
-with a disclosure arrow. The key and arrow open the same searchable menu
-with **Record a key**. Ordinary shortcut capture keeps its existing face.
-
 For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside text and number inputs. Use numeric
@@ -294,10 +290,22 @@ With this callback installed, the GPUI kit offers keyboard search on long
 choice lists. Menus return the original index even while filtered.
 For a dropdown that selects a single keyboard key, add its instruction
 or reporter name to `Registry.key_menus` to draw a keycap with a searchable
-menu. Search accepts common key names like Ctrl and Spacebar. Users can
+menu. Both the key and the arrow open it. Search accepts Ctrl and Spacebar. Users can
 also select **Record a key** and press a key. An unsupported key leaves
 the recorder open to try again. Escape cancels recording and can itself
 be selected from the list.
+
+In a GPUI host that uses guided choices, set `kit.styled_choices = true`
+before sharing the kit to give form dropdowns the same menu. The check
+identifies the saved value. Arrow keys move the highlight without changing
+the check until Enter commits a new choice. Escape closes without writing.
+A short menu opens directly at the field. Key menus and long block menus
+also offer search. Choice popups flip above the field near the bottom of
+the window and scroll to keep the highlighted row in view. For custom
+hosts such as a property form over a native viewport, use
+`dropdown::{panel, list, row}` inside the host's own bounds. Pass the
+actual list height (excluding the frame and search) to `list` for the
+scrollbar. Store the saved choice in the row's `AccessNode.selected`.
 
 Set `Registry.arguments` when labels, choices or visible inputs depend on
 a reporter's arguments or the project. The callback receives the whole

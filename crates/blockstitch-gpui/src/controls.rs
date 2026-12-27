@@ -2,6 +2,8 @@
 //! paints; this drives them the way Qt Quick Controls do: pointer, keys,
 //! focus, and a text field editing through `LineEdit` with an input method.
 
+mod choices;
+
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -221,6 +223,8 @@ impl Measure {
 /// What every control shares: theme, measuring, font metrics and icons.
 pub struct Kit {
     pub dark: bool,
+    /// Match input menus in forms to the guided canvas choices.
+    pub styled_choices: bool,
     pub measure: Measure,
     pub fonts: Vec<FontMetrics>,
     pub icons: Icons,
@@ -260,6 +264,7 @@ impl Kit {
         }
         Kit {
             dark,
+            styled_choices: false,
             measure,
             fonts,
             icons: Icons::default(),
@@ -355,6 +360,7 @@ pub struct StitchControl {
     held_down: bool,
     /// A combo box's open list, and its lit row.
     list: Option<Option<usize>>,
+    menu_scroll: gpui::UniformListScrollHandle,
     /// A multi-line field's Up and Down memory.
     area: Area,
     /// Shown above it after `tooltip_delay` of hover (`ToolTip.text`).
@@ -445,6 +451,9 @@ impl StitchControl {
         });
         let blur = cx.on_blur(&focus, window, |this, _, cx| {
             this.mouse_focus = false;
+            if this.kit.styled_choices {
+                this.close_list(cx);
+            }
             if let Some(f) = &mut this.field {
                 // Qt commits a preedit and drops the selection on focus out.
                 f.commit_preedit();
@@ -458,6 +467,7 @@ impl StitchControl {
         StitchControl {
             bare: None,
             list: None,
+            menu_scroll: Default::default(),
             area: Area::default(),
             tooltip: None,
             tooltip_delay: TOOLTIP_DELAY,
@@ -661,6 +671,13 @@ impl StitchControl {
     pub fn open_list(&mut self, cx: &mut Context<Self>) {
         if let Control::Combo(c) = &self.control {
             self.list = Some(c.choosable(c.current_index).then_some(c.current_index));
+            if self.kit.styled_choices {
+                self.menu_scroll = Default::default();
+                if let Some(Some(i)) = self.list {
+                    self.menu_scroll
+                        .scroll_to_item(i, gpui::ScrollStrategy::Nearest);
+                }
+            }
             cx.emit(ControlEvent::Open);
             cx.notify();
         }
@@ -997,6 +1014,23 @@ impl StitchControl {
                 "up" | "down" => {
                     let next = c.step_from(lit, k.key == "down");
                     self.list = Some(next.or(lit));
+                    if self.kit.styled_choices
+                        && let Some(i) = next
+                    {
+                        self.menu_scroll
+                            .scroll_to_item(i, gpui::ScrollStrategy::Nearest);
+                    }
+                }
+                "home" | "end" if self.kit.styled_choices => {
+                    if let Some(i) = c.step_from(None, k.key == "home") {
+                        self.list = Some(Some(i));
+                        self.menu_scroll
+                            .scroll_to_item(i, gpui::ScrollStrategy::Nearest);
+                    }
+                }
+                "tab" if self.kit.styled_choices => {
+                    self.close_list(cx);
+                    handled = false;
                 }
                 "enter" | "space" => match lit {
                     Some(i) => self.choose(i, cx),
@@ -1027,6 +1061,7 @@ impl StitchControl {
                     cx.emit(ControlEvent::Moved(s.value));
                 }
             }
+            Control::Combo(_) if self.kit.styled_choices && k.key == "enter" => self.open_list(cx),
             Control::Combo(c) if k.key == "up" || k.key == "down" => {
                 let from = c.choosable(c.current_index).then_some(c.current_index);
                 if let Some(i) = c.step_from(from, k.key == "down")
@@ -1259,6 +1294,11 @@ impl Render for StitchControl {
         } else if bare.is_none() {
             kit.painter()
                 .paint_control(&shown, 0.0, 0.0, w, h, &mut items);
+            if kit.styled_choices
+                && let Control::Combo(c) = &shown
+            {
+                choices::style(&kit, c, &mut items);
+            }
         }
         // A multi-line field's lines, selection and caret.
         let area = lines.and_then(|lines| {
@@ -1350,6 +1390,9 @@ impl Render for StitchControl {
         let focus = self.focus.clone();
         let is_field = self.field.is_some();
         let list = match (&shown, self.list) {
+            (Control::Combo(c), Some(_)) if kit.styled_choices => {
+                Some(self.combo_popup(c, (w, h), window, cx))
+            }
             (Control::Combo(c), Some(lit)) => {
                 let painter = kit.painter();
                 let b = painter.combo_list_box(c, 0.0, 0.0, w, h);
@@ -1371,7 +1414,8 @@ impl Render for StitchControl {
                                 |this: &mut Self, p, _, cx| this.list_pointer(p, cx),
                             )),
                     )
-                    .with_priority(1),
+                    .with_priority(1)
+                    .into_any_element(),
                 )
             }
             _ => None,

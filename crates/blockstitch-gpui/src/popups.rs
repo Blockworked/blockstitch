@@ -3,6 +3,7 @@
 //! paints them; these run them like Qt Quick's Popup, Menu and Dialog.
 
 mod choices;
+pub(crate) use choices::Trigger;
 
 use std::rc::Rc;
 use web_time::Instant;

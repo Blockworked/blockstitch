@@ -402,6 +402,7 @@ fn a_key_menu_opens_from_the_key_or_its_disclosure_arrow() {
                         .unwrap();
                 assert!(found.keycap);
                 assert_eq!(found.choices.len(), 2);
+                assert_eq!(found.choices[found.selected.unwrap()].value, key);
             }
             seen = true;
         });

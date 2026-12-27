@@ -420,3 +420,67 @@ fn a_tooltip_shows_after_its_delay_and_hides_on_leave(cx: &mut TestAppContext) {
         None
     );
 }
+
+#[gpui::test]
+fn styled_choices_scroll_to_the_selection_and_preserve_disabled_rows(cx: &mut TestAppContext) {
+    let items: Vec<_> = (0..32).map(|i| format!("Layer {}", i + 1)).collect();
+    let control = Control::Combo(blockstitch_view::controls::Combo {
+        model: items,
+        current_index: 1,
+        placeholder_rows: vec![0],
+        enabled: true,
+        ..Default::default()
+    });
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut kit = Kit::new(cx, true, None, vec![]);
+        kit.styled_choices = true;
+        let mut view = StitchControl::new(control, Rc::new(kit), window, cx);
+        view.size = Some((200., 30.));
+        view
+    });
+    let seen = events(&view, cx);
+    cx.update(|window, cx| window.focus(&view.read(cx).focus_handle(cx), cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter end");
+    cx.run_until_parked();
+    let bounds = cx.debug_bounds("combo-popup").unwrap();
+    assert_eq!(bounds.origin.y, px(34.), "{bounds:?}");
+    assert_eq!(bounds.size.height, px(300.));
+    // The viewport holds nine rows. Clicking the last visible one must
+    // activate the scrolled item, not the ninth item of the original list.
+    cx.simulate_click(
+        point(px(52.), px(30. + 4. + 6. + 8. * 32. + 16.)),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        *seen.borrow(),
+        [ControlEvent::Open, ControlEvent::Selected(31)]
+    );
+    cx.simulate_keystrokes("enter home");
+    cx.run_until_parked();
+    let bar = cx.debug_bounds("dropdown-scrollbar").unwrap();
+    assert_eq!(bar.size.height, px(288.));
+    // Jump to the bottom with the scrollbar and use the mouse to
+    // re-select the same item. There should be no new change event.
+    cx.simulate_click(
+        point(bar.center().x, bar.bottom() - px(2.)),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    cx.simulate_click(point(px(52.), px(312.)), Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("combo-popup").is_none());
+    cx.simulate_keystrokes("enter home enter");
+    cx.run_until_parked();
+    assert_eq!(
+        *seen.borrow(),
+        [
+            ControlEvent::Open,
+            ControlEvent::Selected(31),
+            ControlEvent::Open,
+            ControlEvent::Open,
+            ControlEvent::Selected(1)
+        ]
+    );
+}

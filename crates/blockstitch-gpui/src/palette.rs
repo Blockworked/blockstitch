@@ -1280,8 +1280,9 @@ impl StitchPalette {
         self.clear_hover(cx);
         let kit = self.kit.clone();
         let guided = self.registry.suggestions.is_some();
-        let entity = cx
-            .new(|cx| StitchMenu::for_choices(kit, items, pos, guided, control.keycap, window, cx));
+        let trigger = crate::popups::Trigger::from_control(&control, 1.);
+        let entity =
+            cx.new(|cx| StitchMenu::for_choices(kit, items, pos, guided, trigger, window, cx));
         let sub = cx.subscribe(&entity, move |this, _, event: &MenuEvent, cx| {
             match event {
                 MenuEvent::Triggered(selected) => {

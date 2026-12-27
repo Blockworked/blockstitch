@@ -422,6 +422,8 @@ pub enum RowControl {
 }
 
 pub struct RowControlAt {
+    /// Index of the saved value, independent of keyboard focus or filtering.
+    pub selected: Option<usize>,
     pub keycap: bool,
     pub target: RowControl,
     pub choices: Vec<crate::rows::Choice>,
@@ -637,6 +639,10 @@ pub fn pick_row_control(cx: &Context, board: &Board, x: f64, y: f64) -> Option<R
         _ => return None,
     };
     Some(RowControlAt {
+        selected: match kind {
+            Kind::Combo { selected, .. } | Kind::EnumLeaf { selected, .. } => *selected,
+            _ => None,
+        },
         keycap: matches!(kind, Kind::Combo { keycap: true, .. }),
         target,
         choices,

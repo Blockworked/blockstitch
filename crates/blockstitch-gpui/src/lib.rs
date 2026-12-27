@@ -12,6 +12,7 @@ pub mod controls;
 pub mod definition;
 pub mod dialog;
 pub mod dock;
+pub mod dropdown;
 pub mod editor;
 pub mod label;
 pub mod list;

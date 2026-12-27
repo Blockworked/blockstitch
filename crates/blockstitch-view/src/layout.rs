@@ -78,6 +78,7 @@ pub enum Kind {
         expand: bool,
     },
     Combo {
+        selected: Option<usize>,
         keycap: bool,
         text: String,
         key: Option<String>,
@@ -113,6 +114,7 @@ pub enum Kind {
     RemoveComponent(Component),
     /// A value slot with fixed choices.
     EnumLeaf {
+        selected: Option<usize>,
         text: String,
         choices: Vec<Choice>,
     },
@@ -1397,14 +1399,16 @@ impl Context<'_> {
             } => {
                 let current = indexed_piece_value(ins, key, index.as_ref());
                 let choices = self.choices(options)?;
-                let text = match choices.iter().find(|c| c.value == current) {
-                    Some(c) => c.label.clone(),
+                let selected = choices.iter().position(|c| c.value == current);
+                let text = match selected {
+                    Some(i) => choices[i].label.clone(),
                     None if !current.is_empty() => current,
                     None => placeholder.clone().unwrap_or_else(|| "choose".into()),
                 };
                 let adv = self.measure.advance(&text, BLOCK_TEXT, NORMAL);
                 Ok(self.combo(
                     Kind::Combo {
+                        selected,
                         keycap: self.key_menu(str_of(ins, "type")),
                         text,
                         key: Some(key.clone()),
@@ -1437,6 +1441,8 @@ impl Context<'_> {
                     .unwrap_or(200.0)
                     .min(min_width.unwrap_or(64.0).max(cw + 20.0));
                 let placeholder = placeholder.clone().unwrap_or_default();
+                let choices = self.suggestions(ins, Input::Text(key));
+                let selected = choices.iter().position(|c| c.value == text);
                 let input = Node::new(
                     Kind::TextField {
                         text,
@@ -1448,12 +1454,12 @@ impl Context<'_> {
                     w,
                     28.0,
                 );
-                let choices = self.suggestions(ins, Input::Text(key));
                 if choices.is_empty() {
                     return Ok(input);
                 }
                 let menu = Node::new(
                     Kind::Combo {
+                        selected,
                         keycap: false,
                         text: String::new(),
                         key: Some(key.clone()),
@@ -1666,9 +1672,11 @@ impl Context<'_> {
             "Number" | "Text" => {
                 items.push((self.leaf(value, opts)?, Anchor::Centre));
                 if !opts.suggestions.is_empty() {
+                    let current = value_text(&value["value"]);
                     items.push((
                         Node::new(
                             Kind::Combo {
+                                selected: opts.suggestions.iter().position(|c| c.value == current),
                                 keycap: false,
                                 text: String::new(),
                                 key: None,
@@ -1775,8 +1783,9 @@ impl Context<'_> {
                             .filter(|v| truthy(v))
                             .map(value_text)
                             .unwrap_or_default();
-                        let text = match choices.iter().find(|c| c.value == v) {
-                            Some(c) => c.label.clone(),
+                        let selected = choices.iter().position(|c| c.value == v);
+                        let text = match selected {
+                            Some(i) => choices[i].label.clone(),
                             None if !v.is_empty() => v,
                             None => "choose".into(),
                         };
@@ -1784,6 +1793,7 @@ impl Context<'_> {
                         parts.push((
                             self.combo(
                                 Kind::Combo {
+                                    selected,
                                     keycap: self.key_menu(str_of(value, "op")),
                                     text,
                                     key: None,
@@ -2082,14 +2092,16 @@ impl Context<'_> {
             return Ok(Node::new(Kind::Keycap, w, h).with(vec![inner.at(x, y)]));
         }
         if let Some(choices) = opts.leaf_options.as_ref().filter(|_| is_text) {
-            let shown = match choices.iter().find(|c| c.value == text) {
-                Some(c) => c.label.clone(),
+            let selected = choices.iter().position(|c| c.value == text);
+            let shown = match selected {
+                Some(i) => choices[i].label.clone(),
                 None if !text.is_empty() => text,
                 None => opts.leaf_placeholder.clone(),
             };
             let adv = self.measure.advance(&shown, BLOCK_TEXT, NORMAL);
             return Ok(Node::new(
                 Kind::EnumLeaf {
+                    selected,
                     text: shown,
                     choices: choices.clone(),
                 },
