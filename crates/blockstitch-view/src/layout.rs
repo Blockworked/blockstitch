@@ -1294,9 +1294,13 @@ impl Context<'_> {
                 "RightArrow" => self.icon("arrow-right", 14.),
                 _ => self.text(&key_label(&name), BLOCK_TEXT, NORMAL),
             };
-            let (w, h) = (36.0_f64.max(cap.w + 24.), 30.);
-            let (x, y) = (centred(w, cap.w), centred(h, cap.h));
-            return Node::new(kind, w, h).with(vec![cap.at(x, y)]);
+            // A key menu accepts both a list choice and a recorded key.
+            // Keep the key face and the disclosure arrow in one hit target.
+            let arrow = toned(self.icon("chevron-down", 12.), Tone::Dim);
+            let (w, h) = (38.0_f64.max(cap.w + 28.), 30.);
+            let (x, y) = (centred(w - 12., cap.w), centred(h, cap.h));
+            return Node::new(kind, w, h)
+                .with(vec![cap.at(x, y), arrow.at(w - 17., centred(h, 12.))]);
         }
         Node::new(kind, w, h)
     }

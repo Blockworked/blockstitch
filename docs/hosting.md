@@ -279,6 +279,10 @@ call `list_scroll::reveal_item(&handle, index)` when the selection changes.
 The index counts child elements, including headings. The next wheel
 gesture starts at the revealed row.
 
+Add an event or reporter name to `Registry.key_menus` for a keycap
+with a disclosure arrow. The key and arrow open the same searchable menu
+with **Record a key**. Ordinary shortcut capture keeps its existing face.
+
 For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside text and number inputs. Use numeric

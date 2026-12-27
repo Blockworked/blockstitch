@@ -348,3 +348,63 @@ fn a_wrapped_if_else_keeps_the_two_drop_targets_below_its_condition() {
         }
     }
 }
+
+#[test]
+fn a_key_menu_opens_from_the_key_or_its_disclosure_arrow() {
+    let mut registry = Registry::default();
+    registry.key_menus.push("WhenKey".into());
+    registry.rows.insert(
+        "WhenKey".into(),
+        serde_json::from_value(json!({
+            "head":[{"kind":"dropdown","key":"key","options":[
+                {"value":"space","label":"Space"},{"value":"left arrow","label":"Left arrow"}
+            ]}]
+        }))
+        .unwrap(),
+    );
+    let cx = Context {
+        registry: &registry,
+        measure: &Metrics,
+        variables: &[],
+        lists: &[],
+        dicts: &[],
+        definitions: &[],
+        origin: Default::default(),
+        look: None,
+        trail: Default::default(),
+    };
+    for key in ["space", "left arrow"] {
+        let blocks = [json!({"type":"WhenKey","id":"event","key":key})];
+        let nodes = [cx.strand("s", 0., 0., &blocks).unwrap()];
+        let board = Board {
+            strands: &[StrandRef {
+                id: "s",
+                x: 0.,
+                y: 0.,
+                blocks: &blocks,
+            }],
+            nodes: &nodes,
+            origin: (0., 0.),
+        };
+        let mut seen = false;
+        nodes[0].walk(0., 0., &mut |node, x, y| {
+            if !matches!(node.kind, Kind::Combo { keycap: true, .. }) {
+                return;
+            }
+            let [cap, arrow] = node.children.as_slice() else {
+                panic!("missing key or arrow")
+            };
+            assert!(matches!(&arrow.kind,Kind::Icon{name,..} if name=="chevron-down"));
+            assert!(cap.x + cap.w < arrow.x && arrow.x + arrow.w <= node.w);
+            for hit in [cap, arrow] {
+                let found =
+                    pick_row_control(&cx, &board, x + hit.x + hit.w / 2., y + hit.y + hit.h / 2.)
+                        .unwrap();
+                assert!(found.keycap);
+                assert_eq!(found.choices.len(), 2);
+            }
+            seen = true;
+        });
+        assert!(seen);
+    }
+}
