@@ -1,9 +1,9 @@
-//! Fit a palette preview into its column. Keep each input intact, including
-//! its suggestion button, and leave the canvas and drag geometry alone.
+//! Lay out long headers, actions and values on multiple lines before
+//! positioning the stack. A field and its suggestion button stay together.
 use super::{Anchor, Kind, Node, TextMeasure, row};
 
 impl Node {
-    pub(crate) fn fit_palette(&mut self, width: f64, measure: &dyn TextMeasure) {
+    pub(crate) fn fit_row(&mut self, width: f64, measure: &dyn TextMeasure) {
         if self.w <= width || width < 132. {
             return;
         }
@@ -118,7 +118,7 @@ fn flow(fields: &Node, max: f64, measure: &dyn TextMeasure) -> Option<Node> {
         used += field.w + gap;
         line.push((field, Anchor::Centre));
     }
-    if line.is_empty() || lines.len() >= 5 {
+    if line.is_empty() {
         return None;
     }
     lines.push(row(gap, line));

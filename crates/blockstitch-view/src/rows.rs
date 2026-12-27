@@ -415,6 +415,9 @@ impl std::fmt::Debug for Arguments {
 
 #[derive(Debug, Clone)]
 pub struct Registry {
+    /// Optional width in document units for block rows and floating values.
+    /// Inputs stay intact even if a single field exceeds the limit.
+    pub row_width: Option<f64>,
     pub suggestions: Option<Suggestions>,
     pub arguments: Option<Arguments>,
     /// Instructions and operators whose dropdown selects a keyboard key.
@@ -439,6 +442,7 @@ pub struct Registry {
 impl Default for Registry {
     fn default() -> Self {
         Self {
+            row_width: None,
             suggestions: None,
             arguments: None,
             key_menus: vec![],

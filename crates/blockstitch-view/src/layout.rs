@@ -3,7 +3,7 @@
 //! Quick's own positioning rules, so both canvases put every piece on the same
 //! pixel. `tests/layout.rs` holds it to a geometry dump of the real QML.
 
-mod palette;
+mod flow;
 
 use serde_json::Value;
 
@@ -481,7 +481,11 @@ impl Context<'_> {
         self.trail.borrow_mut().push(Trail::Block(id));
         let node = self.block_in(ins);
         self.trail.borrow_mut().pop();
-        node
+        let mut node = node?;
+        if let Some(width) = self.registry.row_width {
+            node.fit_row(width, self.measure);
+        }
+        Ok(node)
     }
 
     /// `FloatingValue`: a boxed chip at `(x, y)`, its slots addressed from
@@ -499,7 +503,10 @@ impl Context<'_> {
             },
         );
         self.trail.borrow_mut().pop();
-        let chip = chip?;
+        let mut chip = chip?;
+        if let Some(width) = self.registry.row_width {
+            chip.fit_row(width, self.measure);
+        }
         Ok(Node::new(Kind::Floating { id: id.into() }, chip.w, chip.h)
             .at(x, y)
             .with(vec![chip]))

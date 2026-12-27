@@ -864,7 +864,7 @@ impl Paint<'_, '_> {
             result => result?,
         };
         if self.v.palette.config.wrap_entries {
-            node.fit_palette(self.s.width - x - 8., self.v.cx.measure);
+            node.fit_row(self.s.width - x - 8., self.v.cx.measure);
         }
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         self.overflow_hint(x, y, &node);
@@ -901,7 +901,7 @@ impl Paint<'_, '_> {
             result => result?,
         };
         if self.v.palette.config.wrap_entries {
-            node.fit_palette(self.s.width - x - 8., self.v.cx.measure);
+            node.fit_row(self.s.width - x - 8., self.v.cx.measure);
         }
         self.v.painter.paint(&node, x, y, &mut self.out.items);
         self.overflow_hint(x, y, &node);

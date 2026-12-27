@@ -243,7 +243,12 @@ by palette name. Set aliases to common names or complete phrases like
 and show the first sentence below each match. The full text appears on
 hover in the palette and on placed blocks. Row controls keep their own
 tooltips. Set `Config.wrap_entries` to reflow long previews in a narrow
-palette. The placed block keeps its full size. An ellipsis marks overflow.
+palette. An ellipsis marks overflow. Separately, call
+`StitchCanvas::set_wrap_rows(true)` to wrap long rows on the canvas as
+well. This uses the viewport size independently of zoom. It leaves the
+document coordinates and the contents of each input alone. Clients
+using the view crate directly can set `Registry.row_width` in document
+units. With neither option enabled, all blocks keep their original size.
 List the buttons allowed to change a draft in `Config.entry_actions`.
 
 Set `Config.search_actions` to action IDs and keywords to show matching

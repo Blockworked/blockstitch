@@ -3166,3 +3166,95 @@ fn a_dropped_block_hovers_without_another_move(cx: &mut TestAppContext) {
     host(cx, doc(40, 40));
     check(cx, p(310.0, 110.0), false);
 }
+
+#[gpui::test]
+fn wrapped_rows_keep_fields_clickable_and_stacks_connected(cx: &mut TestAppContext) {
+    use blockstitch_view::layout::{Kind, ROW_HEIGHT, TAB_DEPTH};
+    use serde_json::json;
+
+    let mut registry = Registry::default();
+    registry.register_rows(HashMap::from([(
+        "Mix".into(),
+        serde_json::from_value(json!({"head": [
+            {"kind":"label","text":"play sound"},
+            {"kind":"text","key":"sound"},
+            {"kind":"label","text":"volume"},
+            {"kind":"text","key":"volume"},
+            {"kind":"label","text":"channel"},
+            {"kind":"text","key":"channel"},
+            {"kind":"label","text":"caption"},
+            {"kind":"text","key":"caption"}
+        ]}))
+        .unwrap(),
+    )]));
+    let source = Rc::new(registry);
+    let first = json!({"id":"first","type":"Mix","sound":"bounce.wav","volume":"50 percent",
+        "channel":"effects","caption":"bouncing ball"});
+    let second = json!({"id":"second","type":"Mix","sound":"pop.wav"});
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut canvas = StitchCanvas::new(
+            Rc::new(Kit::new(cx, false, None, vec![])),
+            source.clone(),
+            Document {
+                strands: vec![json!({"id":"test","x":20,"y":20,"instructions":[first, second]})],
+                ..Default::default()
+            },
+            (320., 560.),
+            (0., 0.),
+            cx,
+        );
+        canvas.set_wrap_rows(true);
+        canvas
+    });
+    cx.simulate_resize(size(px(320.), px(560.)));
+    cx.run_until_parked();
+    assert_eq!(
+        source.row_width, None,
+        "a shared palette keeps its own sizing"
+    );
+    let rects = |canvas: &StitchCanvas| {
+        let (_, top, width, height) = canvas
+            .node_rect(|kind| matches!(kind, Kind::Block{id,..} if id=="first"))
+            .unwrap();
+        let (_, next, ..) = canvas
+            .node_rect(|kind| matches!(kind, Kind::Block{id,..} if id=="second"))
+            .unwrap();
+        assert_eq!(top + height - TAB_DEPTH, next);
+        (width, height)
+    };
+    let caption = cx.update(|_, app| {
+        let canvas = view.read(app);
+        let (width, height) = rects(canvas);
+        assert!(width <= 256. && height > ROW_HEIGHT, "{width} x {height}");
+        let (x, y, w, h) = canvas
+            .node_rect(|kind| matches!(kind, Kind::TextField{key,..} if key=="caption"))
+            .unwrap();
+        assert!(x + w <= 20. + width && y + h > 20. + ROW_HEIGHT && y + h < 20. + height);
+        point(px((x + w / 2.) as f32), px((y + h / 2.) as f32))
+    });
+    cx.simulate_click(caption, Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let state = view.read(app).typing_state().unwrap();
+        assert_eq!(state.2, "bouncing ball");
+    });
+    cx.simulate_click(point(px(310.), px(300.)), Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        view.update(app, |canvas, _| {
+            let narrow = rects(canvas);
+            canvas.set_zoom(0.8);
+            let (_, _, w, h) = canvas
+                .node_rect(|kind| matches!(kind, Kind::Block{id,..} if id=="first"))
+                .unwrap();
+            assert_eq!((w, h), (narrow.0 * canvas.zoom(), narrow.1 * canvas.zoom()));
+            canvas.set_zoom(1.);
+            canvas.set_size((920., 560.));
+            assert!(rects(canvas).1 < narrow.1);
+            canvas.set_size((320., 560.));
+            assert_eq!(rects(canvas), narrow);
+            canvas.set_wrap_rows(false);
+            assert_eq!(rects(canvas).1, ROW_HEIGHT);
+        })
+    });
+}

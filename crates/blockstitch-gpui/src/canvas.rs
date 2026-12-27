@@ -2942,6 +2942,22 @@ impl StitchCanvas {
     pub fn set_size(&mut self, (w, h): (f64, f64)) {
         self.view.width = w;
         self.view.height = h;
+        if self.registry.row_width.is_some() {
+            self.set_wrap_rows(true);
+        }
+    }
+
+    /// Wrap long rows to fit the available space, independently of the
+    /// palette. Zooming or panning must not move the blocks in a stack.
+    pub fn set_wrap_rows(&mut self, enabled: bool) {
+        // Reserve space for the insertion margin and a nested body.
+        // Use small steps so a moving divider rarely triggers layout.
+        let width =
+            enabled.then(|| ((self.view.width - 56.).clamp(256., 560.) / 16.).floor() * 16.);
+        if self.registry.row_width != width {
+            Rc::make_mut(&mut self.registry).row_width = width;
+            self.lay_out();
+        }
     }
 
     /// The field being typed into: its cursor, selection and text.
