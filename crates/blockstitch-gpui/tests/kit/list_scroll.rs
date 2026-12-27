@@ -1,4 +1,4 @@
-use blockstitch_gpui::list_scroll::{ListScroll, vertical_list};
+use blockstitch_gpui::list_scroll::{ListScroll, reveal_item, vertical_list};
 use gpui::{
     Context, Modifiers, ScrollDelta, ScrollEvent, ScrollHandle, ScrollSource, TestAppContext,
     TouchPhase, UniformListScrollHandle, Window, div, point, prelude::*, px, size, uniform_list,
@@ -37,7 +37,8 @@ impl Render for Nested {
                             .tracked_list_scroll(window, cx, 0., Some(self.inner.clone()))
                             .child(div().h(px(300.)).w_full()),
                     )
-                    .child(div().h(px(500.)).w_full()),
+                    .child(div().h(px(460.)).w_full())
+                    .child(div().h(px(40.)).w_full()),
             )
             .child(
                 vertical_list(list, &self.rows, window, cx)
@@ -86,4 +87,19 @@ fn nested_lists_consume_one_delta_then_chain_at_the_boundary(cx: &mut TestAppCon
     assert_eq!(rows.offset().y, px(-19.5));
     send(310., ScrollDelta::Pixels(point(px(50.), px(0.))));
     assert_eq!(rows.offset().y, px(-19.5));
+}
+
+#[gpui::test]
+fn keyboard_reveals_rows_in_a_tracked_list(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(|_, _| Nested::default());
+    cx.simulate_resize(size(px(520.), px(360.)));
+    cx.run_until_parked();
+    let outer = cx.update(|_, cx| view.read(cx).outer.clone());
+    reveal_item(&outer, 2);
+    assert_eq!(outer.offset().y, px(-420.));
+    reveal_item(&outer, 1);
+    assert_eq!(outer.offset().y, px(-100.));
+    outer.set_offset(point(px(0.), px(-3.)));
+    reveal_item(&outer, 0);
+    assert_eq!(outer.offset().y, px(0.));
 }

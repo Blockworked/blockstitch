@@ -22,6 +22,9 @@ impl Motion {
         // A search, keyboard selection or resize can reposition the list.
         if self.last != offset || self.scroll.target_y > f64::from(max) {
             self.scroll.stop();
+            // Start the next gesture at the revealed item. Otherwise its
+            // first animation frame sees the same jump and cancels again.
+            self.last = offset;
         }
         View {
             content_y: offset.into(),
@@ -144,6 +147,27 @@ impl ListScroll for Stateful<Div> {
     }
 }
 
+/// Show the selected child of a tracked div with the smallest scroll.
+/// GPUI's scroll_to_item only works on Overflow::Scroll. These lists use
+/// Overflow::Hidden so GPUI and the wheel handler never apply the same delta.
+pub fn reveal_item(handle: &ScrollHandle, index: usize) {
+    let Some(item) = handle.bounds_for_item(index) else {
+        handle.scroll_to_top_of_item(index);
+        return;
+    };
+    let viewport = handle.bounds();
+    let mut offset = handle.offset();
+    if item.top() + offset.y < viewport.top() || item.size.height > viewport.size.height {
+        offset.y = viewport.top() - item.top();
+    } else if item.bottom() + offset.y > viewport.bottom() {
+        offset.y = viewport.bottom() - item.bottom();
+    } else {
+        return;
+    }
+    offset.y = offset.y.clamp(-handle.max_offset().y, px(0.));
+    handle.set_offset(offset);
+}
+
 /// Preserve the UniformList's handle for keyboard and programmatic navigation.
 pub fn vertical_list(
     mut list: UniformList,
@@ -161,4 +185,23 @@ pub fn vertical_list(
     list.track_scroll(handle).on_scroll(move |e, window, cx| {
         state.update(cx, |this, cx| this.input(e, 1., window, cx));
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wheel_can_move_back_after_a_programmatic_reveal() {
+        let mut motion = Motion::default();
+        motion.handle.set_offset(gpui::point(px(0.), px(-72.)));
+        let mut view = motion.view();
+        assert_eq!(view.content_y, 72.);
+        crate::scroll::pan(&mut motion.scroll, &mut view, 0., 72., true);
+        assert!(motion.scroll.running());
+        // The first animation frame must keep the gesture alive.
+        let mut frame = motion.view();
+        motion.scroll.tick(&mut frame, 0.05);
+        assert!(frame.content_y < 72.);
+    }
 }

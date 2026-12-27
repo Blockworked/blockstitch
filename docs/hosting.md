@@ -274,6 +274,11 @@ Refresh the choices along with the catalog when the project changes.
 The condition menu uses the same value edit as dragging an expression.
 With no conditions supplied, the empty hexagon keeps its original behavior.
 
+For a keyboard-controlled picker using `ListScroll::tracked_list_scroll`,
+call `list_scroll::reveal_item(&handle, index)` when the selection changes.
+The index counts child elements, including headings. The next wheel
+gesture starts at the revealed row.
+
 For open-ended inputs, set `Registry.suggestions` to a callback that returns choices for
 an instruction text key, value slot ID or reporter argument index. A
 nonempty result adds a menu beside text and number inputs. Use numeric
