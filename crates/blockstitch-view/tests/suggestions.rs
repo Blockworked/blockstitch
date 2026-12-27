@@ -321,10 +321,10 @@ fn a_wrapped_if_else_keeps_the_two_drop_targets_below_its_condition() {
             if matches!(node.kind, Kind::Mouth) {
                 mouths.push(y);
             }
-            if let Kind::Block { surface, ty, .. } = &node.kind {
-                if ty != "Repeat" {
-                    assert_eq!(surface.head_height > 50., width < 560.);
-                }
+            if let Kind::Block { surface, ty, .. } = &node.kind
+                && ty != "Repeat"
+            {
+                assert_eq!(surface.head_height > 50., width < 560.);
             }
             if matches!(node.kind, Kind::Combo { .. }) {
                 assert!(
