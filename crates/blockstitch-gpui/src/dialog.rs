@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::access::AccessNode;
 use crate::controls::{Bare, ControlEvent, EditAction, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
-use crate::scroll::{LINE_HEIGHT, scroll_pixels};
+use crate::scroll::{LINE_HEIGHT, LIST_TOUCHPAD_BASE, scroll_pixels_with_base};
 
 #[derive(Debug, Clone)]
 pub enum DialogEvent {
@@ -232,7 +232,9 @@ impl StitchDialog {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, window: &Window, cx: &mut Context<Self>) {
-        let dy = f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+        let dy = f64::from(
+            scroll_pixels_with_base(ev, LINE_HEIGHT, cx.compositor_name(), LIST_TOUCHPAD_BASE).y,
+        );
         if dy == 0. {
             return;
         }

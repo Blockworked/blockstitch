@@ -20,7 +20,9 @@ use serde_json::json;
 
 use crate::controls::{Bare, ControlEvent, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
-use crate::scroll::{LINE_HEIGHT, scroll_pixels};
+use crate::scroll::{
+    LINE_HEIGHT, LIST_TOUCHPAD_BASE, scroll_pixels, scroll_pixels_with_base,
+};
 
 /// What the editor tells its host: what the model sent.
 #[derive(Debug, Clone)]
@@ -733,8 +735,15 @@ impl Render for StitchDefinition {
                     l = l.child(place(x, y, w, h).on_scroll(cx.listener(
                         move |this, ev: &ScrollEvent, _, cx| {
                             cx.stop_propagation();
-                            let dy =
-                                f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+                            let dy = f64::from(
+                                scroll_pixels_with_base(
+                                    ev,
+                                    LINE_HEIGHT,
+                                    cx.compositor_name(),
+                                    LIST_TOUCHPAD_BASE,
+                                )
+                                .y,
+                            );
                             let look = &mut this.popup_look;
                             let scroll = (look.scroll - dy).clamp(0., max);
                             if scroll != look.scroll {

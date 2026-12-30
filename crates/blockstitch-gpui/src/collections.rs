@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::controls::{ControlEvent, EditAction, Kit, StitchControl};
 use crate::popups::{Pointer, surface};
-use crate::scroll::{LINE_HEIGHT, scroll_pixels};
+use crate::scroll::{LINE_HEIGHT, LIST_TOUCHPAD_BASE, scroll_pixels_with_base};
 
 /// What a card edits.
 #[derive(Debug, Clone, PartialEq)]
@@ -416,7 +416,9 @@ impl CollectionCard {
     }
 
     fn on_scroll(&mut self, ev: &ScrollEvent, cx: &mut Context<Self>) {
-        let dy = -f64::from(scroll_pixels(ev, LINE_HEIGHT, cx.compositor_name()).y);
+        let dy = -f64::from(
+            scroll_pixels_with_base(ev, LINE_HEIGHT, cx.compositor_name(), LIST_TOUCHPAD_BASE).y,
+        );
         if dy == 0. {
             return;
         }

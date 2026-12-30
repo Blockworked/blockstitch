@@ -1,5 +1,7 @@
 //! Vertical GPUI lists use the same wheel step as the block palette.
-use crate::scroll::{LINE_HEIGHT, glide, scroll_pixels};
+use crate::scroll::{
+    LINE_HEIGHT, LIST_TOUCHPAD_BASE, glide, pan, scroll_pixels_with_base,
+};
 use blockstitch_view::scroll::{SmoothScroll, View};
 use gpui::{
     App, Div, Element, Entity, InteractiveElement, Overflow, ScrollEvent, ScrollHandle, Stateful,
@@ -17,8 +19,12 @@ struct Motion {
 
 impl Motion {
     fn view(&mut self) -> View {
-        let offset = -f32::from(self.handle.offset().y);
         let max = f32::from(self.handle.max_offset().y);
+        self.view_with_max(max)
+    }
+
+    fn view_with_max(&mut self, max: f32) -> View {
+        let offset = -f32::from(self.handle.offset().y);
         // A search, keyboard selection or resize can reposition the list.
         if self.last != offset || self.scroll.target_y > f64::from(max) {
             self.scroll.stop();
@@ -64,6 +70,45 @@ impl Motion {
         });
     }
 
+    /// Applies one scroll event; returns `(moved, running)`.
+    fn apply(&mut self, event: &ScrollEvent, scale: f64, compositor: &str) -> (bool, bool) {
+        let max = f32::from(self.handle.max_offset().y);
+        self.apply_with_max(event, scale, compositor, max)
+    }
+
+    fn apply_with_max(
+        &mut self,
+        event: &ScrollEvent,
+        scale: f64,
+        compositor: &str,
+        max: f32,
+    ) -> (bool, bool) {
+        let dy = f64::from(
+            scroll_pixels_with_base(event, LINE_HEIGHT, compositor, LIST_TOUCHPAD_BASE).y,
+        );
+        if dy == 0. || !dy.is_finite() {
+            return (false, false);
+        }
+        let mut view = self.view_with_max(max);
+        let animate = glide(event, compositor) && scale > 0.;
+        let before = view.content_y;
+        self.scroll.speed = scale;
+        pan(
+            &mut self.scroll,
+            &mut view,
+            0.,
+            dy,
+            event,
+            compositor,
+            animate,
+        );
+        let moved = view.content_y != before;
+        if moved {
+            self.write(&view);
+        }
+        (moved, self.scroll.running())
+    }
+
     fn input(
         &mut self,
         event: &ScrollEvent,
@@ -71,27 +116,18 @@ impl Motion {
         window: &Window,
         cx: &mut gpui::Context<Self>,
     ) {
-        let compositor = cx.compositor_name();
-        let dy = f64::from(scroll_pixels(event, LINE_HEIGHT, compositor).y);
-        if dy == 0. || !dy.is_finite() {
+        let (moved, running) = self.apply(event, scale, cx.compositor_name());
+        if !moved && !running {
             return;
         }
-        let mut view = self.view();
-        let animate = glide(event, compositor) && scale > 0.;
-        let before = view.content_y;
-        self.scroll.speed = scale;
-        crate::scroll::pan(&mut self.scroll, &mut view, 0., dy, animate);
-        if !self.scroll.running() && view.content_y == before {
-            return;
+        if moved {
+            cx.notify();
         }
-        if self.scroll.running() {
+        if running {
             if self.frame.is_none() {
                 self.frame = Some(Instant::now());
                 Self::schedule(&cx.entity(), window);
             }
-        } else {
-            self.write(&view);
-            cx.notify();
         }
         cx.stop_propagation();
     }
@@ -197,11 +233,43 @@ mod tests {
         motion.handle.set_offset(gpui::point(px(0.), px(-72.)));
         let mut view = motion.view();
         assert_eq!(view.content_y, 72.);
-        crate::scroll::pan(&mut motion.scroll, &mut view, 0., 72., true);
+        let wheel = ScrollEvent {
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., -3.)),
+            ..Default::default()
+        };
+        crate::scroll::pan(
+            &mut motion.scroll,
+            &mut view,
+            0.,
+            72.,
+            &wheel,
+            "Wayland",
+            true,
+        );
         assert!(motion.scroll.running());
         // The first animation frame must keep the gesture alive.
         let mut frame = motion.view();
         motion.scroll.tick(&mut frame, 0.05);
         assert!(frame.content_y < 72.);
+    }
+
+    #[test]
+    fn touchpad_input_writes_its_direct_motion_before_the_frame_loop() {
+        let mut motion = Motion::default();
+        let event = ScrollEvent {
+            delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-24.))),
+            source: gpui::ScrollSource::Pointer,
+            ..Default::default()
+        };
+        let (moved, running) = motion.apply_with_max(&event, 1., "Wayland", 1200.);
+        assert!(moved && running);
+        assert_eq!(f32::from(motion.handle.offset().y), -120.);
+        let mut view = motion.view();
+        assert_eq!(view.content_y, 120.);
+        motion.scroll.tick(&mut view, 0.016);
+        assert_eq!(view.content_y, 120.);
+        motion.scroll.tick(&mut view, 0.05);
+        assert_eq!(view.content_y, 120.);
+        assert!(!motion.scroll.running());
     }
 }

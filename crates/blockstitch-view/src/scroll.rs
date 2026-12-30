@@ -2,7 +2,33 @@
 //! `CanvasZoom.qml`. Time comes in as frame steps, so a frontend drives it
 //! from its own frame clock. `tests/scroll.rs` holds it to the QML.
 
+use std::collections::VecDeque;
+
 use crate::tokens::motion;
+
+/// How long touchpad events must stay silent before they count as a release.
+const TOUCH_RELEASE_DELAY: f64 = 0.04;
+/// Pauses longer than this split one touchpad gesture into two.
+const TOUCH_STOPPED_GAP: f64 = 0.04;
+/// How far back the release-velocity estimate looks, in seconds.
+const TOUCH_VELOCITY_WINDOW: f64 = 0.10;
+const TOUCH_MAX_SAMPLES: usize = 24;
+/// Chromium's fling curve (`ui/events/gestures/fling_curve.cc`), which Brave
+/// uses too: speed falls exponentially plus constant drag.
+const FLING_ALPHA: f64 = -5707.62;
+const FLING_BETA: f64 = 172.0;
+const FLING_GAMMA: f64 = 3.7;
+const FLING_MAX_SPEED: f64 = -FLING_ALPHA * FLING_GAMMA - FLING_BETA;
+const FLING_MIN_SPEED: f64 = 80.0;
+
+fn fling_position_at_time(t: f64) -> f64 {
+    FLING_ALPHA * (-FLING_GAMMA * t).exp() - FLING_BETA * t - FLING_ALPHA
+}
+
+fn fling_time_at_velocity(v: f64) -> f64 {
+    let ratio = ((v + FLING_BETA) / (-FLING_ALPHA * FLING_GAMMA)).clamp(f64::MIN_POSITIVE, 1.0);
+    -ratio.ln() / FLING_GAMMA
+}
 
 /// What a scroll moves: a Flickable's content position inside its bounds.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -72,6 +98,18 @@ pub struct SmoothScroll {
     pub follow_y: f64,
     pub following: bool,
     pub fine_until: f64,
+    /// GPUI touchpad input in flight; the next tick checks for release.
+    pub touch_active: bool,
+    pub touch_idle: f64,
+    pub touch_total_x: f64,
+    pub touch_total_y: f64,
+    pub touch_samples: VecDeque<(f64, f64, f64)>,
+    /// Normalized fling direction while a touchpad fling coasts.
+    pub fling_x: f64,
+    pub fling_y: f64,
+    pub fling_time: f64,
+    pub fling_offset_time: f64,
+    pub fling_applied: f64,
 }
 
 impl Default for SmoothScroll {
@@ -89,6 +127,16 @@ impl Default for SmoothScroll {
             follow_y: 0.0,
             following: false,
             fine_until: 0.0,
+            touch_active: false,
+            touch_idle: 0.0,
+            touch_total_x: 0.0,
+            touch_total_y: 0.0,
+            touch_samples: VecDeque::new(),
+            fling_x: 0.0,
+            fling_y: 0.0,
+            fling_time: 0.0,
+            fling_offset_time: 0.0,
+            fling_applied: 0.0,
         }
     }
 }
@@ -111,7 +159,11 @@ impl SmoothScroll {
     }
     /// Whether a frame clock should keep ticking.
     pub fn running(&self) -> bool {
-        self.gliding() || self.following
+        self.gliding()
+            || self.following
+            || self.touch_active
+            || self.fling_x != 0.0
+            || self.fling_y != 0.0
     }
     pub fn velocity_x(&self) -> f64 {
         self.gx.map_or(0.0, |g| g.speed(self.clock))
@@ -175,6 +227,157 @@ impl SmoothScroll {
                 self.following = false;
             }
         }
+        let dt = frame_time.max(0.0);
+        if self.touch_active {
+            self.touch_idle += dt;
+            if self.touch_idle >= TOUCH_RELEASE_DELAY {
+                self.touch_active = false;
+                let (mut vx, mut vy) = self.touch_velocity();
+                self.touch_samples.clear();
+                if self.animated() {
+                    let max = vx.abs().max(vy.abs());
+                    if max < FLING_MIN_SPEED {
+                        vx = 0.0;
+                        vy = 0.0;
+                    } else if max > FLING_MAX_SPEED {
+                        let k = FLING_MAX_SPEED / max;
+                        vx *= k;
+                        vy *= k;
+                    }
+                } else {
+                    vx = 0.0;
+                    vy = 0.0;
+                }
+                let max = vx.abs().max(vy.abs());
+                if max > 0.0 {
+                    self.fling_x = vx / max;
+                    self.fling_y = vy / max;
+                    self.fling_offset_time = fling_time_at_velocity(max);
+                    self.fling_time = 0.0;
+                    self.fling_applied = 0.0;
+                }
+            }
+        }
+        if self.fling_x != 0.0 || self.fling_y != 0.0 {
+            if !self.animated() {
+                self.fling_x = 0.0;
+                self.fling_y = 0.0;
+            } else if dt > 0.0 {
+                self.fling_time += dt / self.speed;
+                let end_time = fling_time_at_velocity(0.0);
+                let time = self.fling_offset_time + self.fling_time;
+                let done = time >= end_time;
+                let at = time.min(end_time);
+                let scalar =
+                    fling_position_at_time(at) - fling_position_at_time(self.fling_offset_time);
+                let delta = (scalar - self.fling_applied).max(0.0);
+                self.fling_applied = self.fling_applied.max(scalar);
+                let (ratio_x, ratio_y) = (self.fling_x, self.fling_y);
+                if delta > 0.0 {
+                    let want_x = view.content_x + ratio_x * delta;
+                    let want_y = view.content_y + ratio_y * delta;
+                    let next_x = view.clamp_x(want_x);
+                    let next_y = view.clamp_y(want_y);
+                    let blocked_x = ratio_x != 0.0 && (next_x - view.content_x).abs() <= 1e-9;
+                    let blocked_y = ratio_y != 0.0 && (next_y - view.content_y).abs() <= 1e-9;
+                    view.content_x = next_x;
+                    view.content_y = next_y;
+                    self.target_x = view.content_x;
+                    self.target_y = view.content_y;
+                    if (ratio_x == 0.0 || blocked_x) && (ratio_y == 0.0 || blocked_y) {
+                        self.fling_x = 0.0;
+                        self.fling_y = 0.0;
+                    }
+                }
+                if done {
+                    self.fling_x = 0.0;
+                    self.fling_y = 0.0;
+                }
+            }
+        }
+    }
+
+    /// Touchpad content moved by `(dx, dy)` at `now` seconds; starts a fling
+    /// once the touchpad stream stops.
+    pub fn touch(&mut self, view: &mut View, dx: f64, dy: f64, now: f64) {
+        if !self.animated() {
+            self.stop();
+            self.scroll_by(view, dx, dy, false);
+            return;
+        }
+        let new_gesture = !self.touch_active
+            || self
+                .touch_samples
+                .back()
+                .is_none_or(|s| now - s.0 > TOUCH_STOPPED_GAP);
+        self.gx = None;
+        self.gy = None;
+        self.following = false;
+        self.fling_x = 0.0;
+        self.fling_y = 0.0;
+        self.fling_applied = 0.0;
+        if new_gesture {
+            self.touch_samples.clear();
+            self.touch_total_x = 0.0;
+            self.touch_total_y = 0.0;
+        }
+        if dx != 0.0 {
+            view.content_x = view.clamp_x(view.content_x - dx);
+        }
+        if dy != 0.0 {
+            view.content_y = view.clamp_y(view.content_y - dy);
+        }
+        self.target_x = view.content_x;
+        self.target_y = view.content_y;
+        self.touch_total_x -= dx;
+        self.touch_total_y -= dy;
+        self.touch_samples
+            .push_back((now, self.touch_total_x, self.touch_total_y));
+        while self.touch_samples.len() > TOUCH_MAX_SAMPLES {
+            self.touch_samples.pop_front();
+        }
+        self.touch_active = true;
+        self.touch_idle = 0.0;
+    }
+
+    /// Least-squares velocity of the newest touchpad samples, in content px/s.
+    fn touch_velocity(&self) -> (f64, f64) {
+        let Some(&(newest_time, _, _)) = self.touch_samples.back() else {
+            return (0.0, 0.0);
+        };
+        let mut times = Vec::new();
+        let mut xs = Vec::new();
+        let mut ys = Vec::new();
+        let mut previous = newest_time;
+        for &(time, x, y) in self.touch_samples.iter().rev() {
+            let age = newest_time - time;
+            if !age.is_finite()
+                || age < 0.0
+                || age > TOUCH_VELOCITY_WINDOW
+                || previous - time > TOUCH_STOPPED_GAP
+            {
+                break;
+            }
+            previous = time;
+            times.push(-age);
+            xs.push(x);
+            ys.push(y);
+        }
+        let endpoint = |values: &[f64]| -> f64 {
+            let elapsed = -times.last().copied().unwrap_or(0.0);
+            if elapsed <= f64::EPSILON {
+                return 0.0;
+            }
+            (values.first().copied().unwrap_or(0.0) - values.last().copied().unwrap_or(0.0))
+                / elapsed
+        };
+        if times.len() < 3 {
+            return (endpoint(&xs), endpoint(&ys));
+        }
+        (
+            quadratic_velocity(&times, &xs).unwrap_or_else(|| endpoint(&xs)),
+            quadratic_velocity(&times, &ys).unwrap_or_else(|| endpoint(&ys)),
+        )
     }
 
     /// Windows: a step that isn't a whole notch, or any step soon after one,
@@ -201,6 +404,14 @@ impl SmoothScroll {
         self.gx = None;
         self.gy = None;
         self.following = false;
+        self.touch_active = false;
+        self.touch_idle = 0.0;
+        self.touch_samples.clear();
+        self.fling_x = 0.0;
+        self.fling_y = 0.0;
+        self.fling_time = 0.0;
+        self.fling_offset_time = 0.0;
+        self.fling_applied = 0.0;
     }
 
     /// Pans by (dx, dy) from a touchpad, trailing slightly behind.
@@ -254,6 +465,14 @@ impl SmoothScroll {
     pub fn scroll_to(&mut self, view: &mut View, x: f64, y: f64, smooth: bool, vx: f64, vy: f64) {
         let glide = smooth && self.animated();
         self.following = false;
+        self.touch_active = false;
+        self.touch_idle = 0.0;
+        self.touch_samples.clear();
+        self.fling_x = 0.0;
+        self.fling_y = 0.0;
+        self.fling_time = 0.0;
+        self.fling_offset_time = 0.0;
+        self.fling_applied = 0.0;
         if !x.is_nan() {
             self.target_x = view.clamp_x(x);
             let v = if self.gx.is_some() {
@@ -283,6 +502,33 @@ impl SmoothScroll {
             }
         }
     }
+}
+
+/// Least-squares fit of `v = a0 + a1 t + a2 t²`, returning `a1` at `t = 0`.
+fn quadratic_velocity(times: &[f64], values: &[f64]) -> Option<f64> {
+    let count = times.len() as f64;
+    let (mut sum_t1, mut sum_t2, mut sum_t3, mut sum_t4) = (0.0, 0.0, 0.0, 0.0);
+    let (mut sum_v, mut sum_vt, mut sum_vt2) = (0.0, 0.0, 0.0);
+    for (&time, &value) in times.iter().zip(values) {
+        let t2 = time * time;
+        sum_t1 += time;
+        sum_t2 += t2;
+        sum_t3 += t2 * time;
+        sum_t4 += t2 * t2;
+        sum_v += value;
+        sum_vt += value * time;
+        sum_vt2 += value * t2;
+    }
+    let determinant = count * (sum_t2 * sum_t4 - sum_t3 * sum_t3)
+        - sum_t1 * (sum_t1 * sum_t4 - sum_t3 * sum_t2)
+        + sum_t2 * (sum_t1 * sum_t3 - sum_t2 * sum_t2);
+    if determinant.abs() < 1e-12 {
+        return None;
+    }
+    let linear = count * (sum_vt * sum_t4 - sum_t3 * sum_vt2)
+        - sum_v * (sum_t1 * sum_t4 - sum_t3 * sum_t2)
+        + sum_t2 * (sum_t1 * sum_vt2 - sum_vt * sum_t2);
+    Some(linear / determinant)
 }
 
 pub const MIN_ZOOM: f64 = 0.5;
@@ -467,5 +713,84 @@ pub fn canvas_wheel(scroll: &mut SmoothScroll, zoom: &mut Zoom, view: &mut View,
         scroll.follow(view, px, py);
     } else {
         scroll.scroll_by(view, px, py, true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page() -> View {
+        View {
+            content_width: 1000.,
+            content_height: 1000.,
+            width: 200.,
+            height: 200.,
+            ..View::default()
+        }
+    }
+
+    #[test]
+    fn touchpad_touch_tracks_directly_and_flings_at_release() {
+        let mut view = page();
+        let mut scroll = SmoothScroll::default();
+        let mut now = 0.0;
+        for _ in 0..5 {
+            scroll.touch(&mut view, -10., 0., now);
+            now += 0.008;
+        }
+        assert_eq!(view.content_x, 50.);
+        assert!(scroll.running());
+        scroll.tick(&mut view, 0.01);
+        assert_eq!(view.content_x, 50.);
+        assert!(scroll.running());
+        scroll.tick(&mut view, 0.05);
+        assert!(view.content_x > 50., "release starts a fling");
+        scroll.tick(&mut view, 0.05);
+        assert!(view.content_x > 50.);
+        scroll.stop();
+        assert!(!scroll.running());
+    }
+
+    #[test]
+    fn a_single_axis_fling_stops_when_it_hits_the_edge() {
+        let mut view = page();
+        view.content_x = 800.;
+        let mut scroll = SmoothScroll::default();
+        let mut now = 0.0;
+        for _ in 0..5 {
+            scroll.touch(&mut view, -10., 0., now);
+            now += 0.008;
+        }
+        scroll.tick(&mut view, 0.05);
+        assert_eq!(view.content_x, 800.);
+        assert!(!scroll.running());
+    }
+
+    #[test]
+    fn zero_animation_speed_turns_off_touchpad_flings() {
+        let mut view = page();
+        let mut scroll = SmoothScroll {
+            speed: 0.0,
+            ..SmoothScroll::default()
+        };
+        let mut now = 0.0;
+        for _ in 0..5 {
+            scroll.touch(&mut view, 0., -10., now);
+            now += 0.008;
+        }
+        assert_eq!(view.content_y, 50.);
+        assert!(!scroll.running());
+        scroll.tick(&mut view, 0.1);
+        assert_eq!(view.content_y, 50.);
+    }
+
+    #[test]
+    fn quadratic_velocity_supports_constant_and_accelerating_samples() {
+        let times: Vec<f64> = (0..5).map(|i| i as f64 * 0.01).collect();
+        let constant: Vec<f64> = times.iter().map(|t| 30. * t).collect();
+        assert!((quadratic_velocity(&times, &constant).unwrap() - 30.).abs() < 1e-6);
+        let accelerating: Vec<f64> = times.iter().map(|t| 40. * t + 500. * t * t).collect();
+        assert!((quadratic_velocity(&times, &accelerating).unwrap() - 40.).abs() < 1e-6);
     }
 }

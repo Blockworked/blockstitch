@@ -2056,9 +2056,18 @@ impl StitchPalette {
             self.view.content_height = panel.list_height;
             self.view.height = catalog.list_viewport(&self.state);
             self.view.content_y = self.state.scroll;
-            let animate = glide(ev, cx.compositor_name());
+            let compositor = cx.compositor_name();
+            let animate = glide(ev, compositor);
             let was_running = self.scroll.running();
-            pan(&mut self.scroll, &mut self.view, 0.0, step, animate);
+            pan(
+                &mut self.scroll,
+                &mut self.view,
+                0.0,
+                step,
+                ev,
+                compositor,
+                animate,
+            );
             if !was_running && !self.scroll.running() && self.state.scroll == self.view.content_y {
                 return;
             }

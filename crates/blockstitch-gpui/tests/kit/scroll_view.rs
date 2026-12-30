@@ -217,7 +217,7 @@ fn gpui_wheel_lines_and_native_pointer_pixels_are_converted_once() {
     ev.delta = ScrollDelta::Lines(point(0.25, -0.5));
     assert_eq!(
         scroll_pixels(&ev, LINE_HEIGHT, "X11"),
-        point(px(12.), px(-24.))
+        point(px(38.25), px(-81.))
     );
     assert_eq!(
         scroll_pixels(&ev, LINE_HEIGHT, "Wayland"),
@@ -233,13 +233,110 @@ fn gpui_wheel_lines_and_native_pointer_pixels_are_converted_once() {
     ev.delta = ScrollDelta::Pixels(native);
     assert_eq!(
         scroll_pixels(&ev, LINE_HEIGHT, "Wayland"),
-        point(px(0.5), px(-6.))
+        point(px(1.59375), px(-31.5))
     );
     for compositor in ["X11", ""] {
         assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, compositor), native);
     }
     ev.source = ScrollSource::Touch;
     assert_eq!(scroll_pixels(&ev, LINE_HEIGHT, "Wayland"), native);
+}
+
+#[test]
+fn lists_use_qmls_gentler_touchpad_base() {
+    use blockstitch_gpui::scroll::{
+        LINE_HEIGHT, LIST_TOUCHPAD_BASE, scroll_pixels_with_base,
+    };
+    let mut ev = ScrollEvent {
+        delta: ScrollDelta::Pixels(point(px(0.75), px(-9.))),
+        source: ScrollSource::Pointer,
+        ..Default::default()
+    };
+    assert_eq!(
+        scroll_pixels_with_base(&ev, LINE_HEIGHT, "Wayland", LIST_TOUCHPAD_BASE),
+        point(px(0.84375), px(-22.5))
+    );
+    ev.delta = ScrollDelta::Lines(point(0.25, -0.5));
+    assert_eq!(
+        scroll_pixels_with_base(&ev, LINE_HEIGHT, "X11", LIST_TOUCHPAD_BASE),
+        point(px(20.25), px(-45.))
+    );
+}
+
+#[test]
+fn touchpad_pans_accelerate_and_coast_after_release() {
+    use blockstitch_gpui::scroll::is_touchpad;
+    use blockstitch_view::scroll::{SmoothScroll, View};
+
+    let touchpad = ScrollEvent {
+        delta: ScrollDelta::Pixels(point(px(0.75), px(-9.))),
+        source: ScrollSource::Pointer,
+        ..Default::default()
+    };
+    assert!(is_touchpad(&touchpad, "Wayland"));
+    assert!(!is_touchpad(&touchpad, "X11"));
+    assert!(!is_touchpad(&touchpad, ""));
+    assert!(!is_touchpad(
+        &ScrollEvent {
+            delta: ScrollDelta::Pixels(point(px(0.75), px(-9.))),
+            source: ScrollSource::Touch,
+            ..Default::default()
+        },
+        "Wayland"
+    ));
+    assert!(is_touchpad(
+        &ScrollEvent {
+            delta: ScrollDelta::Lines(point(0.25, -0.5)),
+            source: ScrollSource::Pointer,
+            ..Default::default()
+        },
+        "X11"
+    ));
+
+    let mut scroll = SmoothScroll::default();
+    let mut view = View {
+        content_width: 4000.,
+        content_height: 4000.,
+        width: 600.,
+        height: 400.,
+        ..View::default()
+    };
+    let mut now = 0.0;
+    for _ in 0..6 {
+        scroll.touch(&mut view, 0., -10., now);
+        assert!(scroll.running());
+        now += 0.008;
+    }
+    assert_eq!(view.content_y, 60.);
+    scroll.tick(&mut view, 0.01);
+    assert_eq!(view.content_y, 60.);
+    assert!(scroll.running());
+    scroll.tick(&mut view, 0.04);
+    assert!(view.content_y > 60., "fling starts when the touch stream stops");
+    let before = view.content_y;
+    scroll.tick(&mut view, 0.1);
+    let after = view.content_y;
+    assert!(after > before);
+    let mut last = after;
+    let mut moving = true;
+    while moving {
+        scroll.tick(&mut view, 0.016);
+        assert!(view.content_y >= last);
+        last = view.content_y;
+        moving = scroll.running();
+    }
+    assert!(view.content_y > after);
+    let settled = view.content_y;
+    scroll.tick(&mut view, 0.1);
+    assert_eq!(view.content_y, settled);
+
+    scroll.touch(&mut view, 0., -10., now + 1.0);
+    assert!(scroll.running());
+    scroll.stop();
+    assert!(!scroll.running());
+    let stopped_at = view.content_y;
+    scroll.tick(&mut view, 0.1);
+    assert_eq!(view.content_y, stopped_at);
 }
 
 #[test]
@@ -289,7 +386,7 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
             "Wayland"
         ));
     }
-    assert_eq!((view.content_x, view.content_y), (284., 512.));
+    assert_eq!((view.content_x, view.content_y), (249., 436.));
     event.delta = ScrollDelta::Lines(point(-0.25, 0.125));
     assert!(scroll_canvas(
         &mut scroll,
@@ -299,7 +396,9 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         at,
         "X11"
     ));
-    assert_eq!((view.content_x, view.content_y), (296., 506.));
+    assert_eq!((view.content_x, view.content_y), (287.25, 417.4375));
+    assert!(scroll.running());
+    scroll.stop();
     assert!(!scroll.running());
     event.modifiers.shift = true;
     event.delta = ScrollDelta::Lines(point(-3., 0.));
@@ -312,8 +411,12 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         "X11"
     ));
     scroll.tick(&mut view, 0.3);
-    assert_eq!((view.content_x, view.content_y), (368., 506.));
+    assert_eq!((view.content_x, view.content_y), (359.25, 417.4375));
 
+    let anchor = (
+        (view.content_x + at.0) / zoom.zoom,
+        (view.content_y + at.1) / zoom.zoom,
+    );
     event.modifiers = Modifiers {
         control: true,
         ..Modifiers::none()
@@ -328,8 +431,8 @@ fn a_wheel_notch_glides_and_fine_diagonals_keep_every_fraction() {
         "Wayland"
     ));
     assert!((zoom.zoom - 1.12).abs() < 1e-6);
-    assert!(((view.content_x + at.0) / zoom.zoom - 498.).abs() < 1e-6);
-    assert!(((view.content_y + at.1) / zoom.zoom - 581.).abs() < 1e-6);
+    assert!(((view.content_x + at.0) / zoom.zoom - anchor.0).abs() < 1e-6);
+    assert!(((view.content_y + at.1) / zoom.zoom - anchor.1).abs() < 1e-6);
     event.delta = ScrollDelta::Lines(point(0., -3.));
     scroll_canvas(&mut scroll, &mut zoom, &mut view, &event, at, "X11");
     event.modifiers = Modifiers::none();
@@ -436,6 +539,8 @@ fn a_reverse_notch_cancels_queued_motion_even_at_the_edge() {
     assert!(view.content_y < start);
     let current = view.content_y;
     wheel(&mut scroll, &mut view, 0.125);
-    assert_eq!(view.content_y, current - 6.);
+    assert_eq!(view.content_y, current - 18.5625);
+    assert!(scroll.running());
+    scroll.tick(&mut view, 0.05);
     assert!(!scroll.running());
 }
